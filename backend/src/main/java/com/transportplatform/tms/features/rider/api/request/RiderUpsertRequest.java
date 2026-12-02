@@ -18,6 +18,8 @@ public record RiderUpsertRequest(
         @Size(max = 100, message = "Middle name must be 100 characters or fewer.") String middleName,
         @NotBlank(message = "Last name is required.") @Size(max = 100, message = "Last name must be 100 characters or fewer.") String lastName,
         LocalDate dateOfBirth,
+        Boolean medicaidEligibilityVerified,
+        LocalDate medicaidEligibilityThrough,
         RiderGender gender,
         @Email(message = "A valid email address is required.") @Size(max = 150, message = "Email must be 150 characters or fewer.") String email,
         @NotBlank(message = "Primary phone is required.") @Pattern(regexp = "^[0-9+()\\-\\s]{7,50}$", message = "Primary phone must be a valid phone number.") @Size(max = 50, message = "Primary phone must be 50 characters or fewer.") String primaryPhone,

@@ -27,7 +27,7 @@ import java.util.stream.Collectors;
 public class DriverComplianceSummaryService {
     @org.springframework.beans.factory.annotation.Autowired private DriverDocumentStorageService evidenceStorage;
 
-    private static final Set<DriverDocumentType> REQUIRED_DOCUMENT_TYPES =
+    private static final Set<DriverDocumentType> LEGACY_REQUIRED_DOCUMENT_TYPES =
             EnumSet.of(
                     DriverDocumentType.DRIVER_LICENSE,
                     DriverDocumentType.BACKGROUND_CHECK,
@@ -38,18 +38,22 @@ public class DriverComplianceSummaryService {
     private final Clock clock;
     private final com.transportplatform.tms.features.settings.application.TenantTimeService
             tenantTime;
+    private final com.transportplatform.tms.features.settings.application.TenantServiceConfigurationService
+            serviceConfiguration;
 
     public DriverComplianceSummaryService(
             DriverDocumentRepository driverDocumentRepository,
             Clock clock,
-            com.transportplatform.tms.features.settings.application.TenantTimeService tenantTime) {
+            com.transportplatform.tms.features.settings.application.TenantTimeService tenantTime,
+            com.transportplatform.tms.features.settings.application.TenantServiceConfigurationService serviceConfiguration) {
         this.driverDocumentRepository = driverDocumentRepository;
         this.clock = clock;
         this.tenantTime = tenantTime;
+        this.serviceConfiguration = serviceConfiguration;
     }
 
     public DriverComplianceSummaryResponse getSummary(String tenantId, Driver driver) {
-        return getSummaries(tenantId, List.of(driver)).getOrDefault(driver.getId(), emptySummary());
+        return getSummaries(tenantId, List.of(driver)).getOrDefault(driver.getId(), emptySummary(tenantId));
     }
 
     public Map<Long, DriverComplianceSummaryResponse> getSummaries(
@@ -66,12 +70,13 @@ public class DriverComplianceSummaryService {
                         .collect(Collectors.groupingBy(document -> document.getDriver().getId()));
 
         Map<Long, DriverComplianceSummaryResponse> summaries = new LinkedHashMap<>();
+        Set<DriverDocumentType> requiredDocuments = serviceConfiguration.requiredDriverDocuments(tenantId);
         for (Driver driver : drivers) {
             List<DriverDocument> documents =
                     documentsByDriverId.getOrDefault(driver.getId(), List.of()).stream()
                             .filter(doc -> doc.getVerificationStatus() != DriverDocumentVerificationStatus.VERIFIED
                                     || evidenceStorage.present(tenantId, driver.getId(), doc.getStoragePath())).toList();
-            var summary = buildSummary(tenantId, documents);
+            var summary = buildSummary(tenantId, documents, requiredDocuments);
             Set<String> issues = qualificationIssues(driver, documents, tenantTime.today(tenantId));
             summaries.put(
                     driver.getId(),
@@ -159,11 +164,15 @@ public class DriverComplianceSummaryService {
     }
 
     public Set<DriverDocumentType> getRequiredDocumentTypes() {
-        return Set.copyOf(REQUIRED_DOCUMENT_TYPES);
+        return Set.copyOf(LEGACY_REQUIRED_DOCUMENT_TYPES);
+    }
+
+    public Set<DriverDocumentType> getRequiredDocumentTypes(String tenantId) {
+        return serviceConfiguration.requiredDriverDocuments(tenantId);
     }
 
     private DriverComplianceSummaryResponse buildSummary(
-            String tenantId, List<DriverDocument> documents) {
+            String tenantId, List<DriverDocument> documents, Set<DriverDocumentType> requiredDocuments) {
         LocalDate today = tenantTime.today(tenantId);
         List<DriverDocument> activeDocuments =
                 documents.stream()
@@ -193,7 +202,7 @@ public class DriverComplianceSummaryService {
         boolean pendingRequiredDocument = false;
         boolean nonCompliantRequiredDocument = false;
 
-        for (DriverDocumentType documentType : REQUIRED_DOCUMENT_TYPES) {
+        for (DriverDocumentType documentType : requiredDocuments) {
             List<DriverDocument> candidates =
                     activeDocuments.stream()
                             .filter(document -> document.getDocumentType() == documentType)
@@ -249,7 +258,7 @@ public class DriverComplianceSummaryService {
                         .orElse(null);
 
         return new DriverComplianceSummaryResponse(
-                REQUIRED_DOCUMENT_TYPES.size(),
+                requiredDocuments.size(),
                 activeDocuments.size(),
                 verifiedDocumentCount,
                 expiredDocumentCount,
@@ -260,16 +269,17 @@ public class DriverComplianceSummaryService {
                 Set.of());
     }
 
-    private DriverComplianceSummaryResponse emptySummary() {
+    private DriverComplianceSummaryResponse emptySummary(String tenantId) {
+        Set<DriverDocumentType> requiredDocuments = serviceConfiguration.requiredDriverDocuments(tenantId);
         return new DriverComplianceSummaryResponse(
-                REQUIRED_DOCUMENT_TYPES.size(),
+                requiredDocuments.size(),
                 0,
                 0,
                 0,
-                REQUIRED_DOCUMENT_TYPES.size(),
+                requiredDocuments.size(),
                 DriverComplianceStatus.NON_COMPLIANT,
                 null,
-                Set.copyOf(REQUIRED_DOCUMENT_TYPES),
+                Set.copyOf(requiredDocuments),
                 Set.of());
     }
 }

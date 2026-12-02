@@ -10,6 +10,7 @@ import { RideDetailsPage } from "../../features/rides/pages/RideDetailsPage";
 import { driversApi } from "../../features/drivers/api/driversApi";
 import { ridesApi } from "../../features/rides/api/ridesApi";
 import { dispatchApi } from "../../features/dispatch/api/dispatchApi";
+import { RuntimeCapabilitiesProvider } from "../../features/runtime/context/RuntimeCapabilitiesContext";
 vi.mock("./RecordHistoryPanel", () => ({ RecordHistoryPanel: () => null }));
 vi.mock("../providers/ToastProvider", () => ({
   useToast: () => ({ showError: vi.fn(), showSuccess: vi.fn() }),
@@ -65,14 +66,16 @@ it("keeps all driver profile fields visible when documents fail to load", async 
   );
   await act(async () => {
     render(
-      <MemoryRouter initialEntries={["/company/drivers/7"]}>
-        <Routes>
-          <Route
-            path="/company/drivers/:driverId"
-            element={<DriverDetailsPage />}
-          />
-        </Routes>
-      </MemoryRouter>,
+      <RuntimeCapabilitiesProvider>
+        <MemoryRouter initialEntries={["/company/drivers/7"]}>
+          <Routes>
+            <Route
+              path="/company/drivers/:driverId"
+              element={<DriverDetailsPage />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </RuntimeCapabilitiesProvider>,
     );
   });
   expect(screen.getByText("Alex Morgan Lee")).toBeTruthy();
@@ -124,11 +127,16 @@ it("retains ride and quote details when events or location are unavailable", asy
   vi.mocked(dispatchApi.listVehicleOptions).mockResolvedValue([]);
   await act(async () => {
     render(
-      <MemoryRouter initialEntries={["/company/rides/10"]}>
-        <Routes>
-          <Route path="/company/rides/:rideId" element={<RideDetailsPage />} />
-        </Routes>
-      </MemoryRouter>,
+      <RuntimeCapabilitiesProvider>
+        <MemoryRouter initialEntries={["/company/rides/10"]}>
+          <Routes>
+            <Route
+              path="/company/rides/:rideId"
+              element={<RideDetailsPage />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </RuntimeCapabilitiesProvider>,
     );
   });
   expect(screen.getByText("TRIP-10")).toBeTruthy();

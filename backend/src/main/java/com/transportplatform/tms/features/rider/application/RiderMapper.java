@@ -19,6 +19,12 @@ public class RiderMapper {
         rider.setMiddleName(trimToNull(request.middleName()));
         rider.setLastName(request.lastName().trim());
         rider.setDateOfBirth(request.dateOfBirth());
+        if (request.medicaidEligibilityVerified() != null) {
+            rider.setMedicaidEligibilityVerified(request.medicaidEligibilityVerified());
+            rider.setMedicaidEligibilityThrough(request.medicaidEligibilityThrough());
+        } else if (request.medicaidEligibilityThrough() != null) {
+            rider.setMedicaidEligibilityThrough(request.medicaidEligibilityThrough());
+        }
         rider.setGender(request.gender());
         rider.setEmail(trimToNull(request.email()));
         rider.setPrimaryPhone(request.primaryPhone().trim());
@@ -62,6 +68,8 @@ public class RiderMapper {
                 rider.getMiddleName(),
                 rider.getLastName(),
                 rider.getDateOfBirth(),
+                rider.isMedicaidEligibilityVerified(),
+                rider.getMedicaidEligibilityThrough(),
                 rider.getGender(),
                 rider.getEmail(),
                 rider.getPrimaryPhone(),

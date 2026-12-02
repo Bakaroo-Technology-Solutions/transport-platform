@@ -35,6 +35,8 @@ public class NotificationDispatchService {
     private final PortalPushDeviceTokenService portalPushDeviceTokenService;
     private final ObjectMapper objectMapper;
     private final Clock clock;
+    private final com.transportplatform.tms.features.settings.application.TenantServiceConfigurationService
+            serviceConfiguration;
 
     public NotificationDispatchService(NotificationRepository notificationRepository,
             NotificationTemplateRepository notificationTemplateRepository,
@@ -43,7 +45,8 @@ public class NotificationDispatchService {
             PushDeliveryWorker pushDeliveryWorker,
             PortalPushDeviceTokenService portalPushDeviceTokenService,
             ObjectMapper objectMapper,
-            Clock clock) {
+            Clock clock,
+            com.transportplatform.tms.features.settings.application.TenantServiceConfigurationService serviceConfiguration) {
         this.notificationRepository = notificationRepository;
         this.notificationTemplateRepository = notificationTemplateRepository;
         this.notificationCodeGenerator = notificationCodeGenerator;
@@ -52,6 +55,7 @@ public class NotificationDispatchService {
         this.portalPushDeviceTokenService = portalPushDeviceTokenService;
         this.objectMapper = objectMapper;
         this.clock = clock;
+        this.serviceConfiguration = serviceConfiguration;
     }
 
     @Transactional
@@ -63,6 +67,9 @@ public class NotificationDispatchService {
             String fallbackTitle,
             String fallbackMessage,
             Map<String, Object> context) {
+        if (!serviceConfiguration.isNotificationChannelEnabled(tenantId, NotificationChannel.IN_APP)) {
+            return null;
+        }
         NotificationTemplate template = findActiveTemplate(tenantId, notificationType, NotificationChannel.IN_APP);
         NotificationTemplateRenderer.RenderedTemplate rendered = notificationTemplateRenderer.render(
                 template,
@@ -91,6 +98,12 @@ public class NotificationDispatchService {
             String fallbackTitle,
             String fallbackMessage,
             Map<String, Object> context) {
+        boolean accountAccessNotice = notificationType == NotificationType.COMPANY_USER_CREATED
+                || notificationType == NotificationType.COMPANY_APPLICATION_APPROVED;
+        if (!accountAccessNotice
+                && !serviceConfiguration.isNotificationChannelEnabled(tenantId, NotificationChannel.EMAIL)) {
+            return null;
+        }
         NotificationTemplate template = findActiveTemplate(tenantId, notificationType, NotificationChannel.EMAIL);
         NotificationTemplateRenderer.RenderedTemplate rendered = notificationTemplateRenderer.render(
                 template,

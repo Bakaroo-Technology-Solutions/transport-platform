@@ -26,6 +26,7 @@ import com.transportplatform.tms.features.ride.domain.RideRecurrenceStatus;
 import com.transportplatform.tms.features.ride.domain.RideRepository;
 import com.transportplatform.tms.features.ride.domain.RideTripType;
 import com.transportplatform.tms.features.rideevent.application.RideEventService;
+import com.transportplatform.tms.features.settings.application.TenantServiceConfigurationService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.DayOfWeek;
@@ -68,6 +69,9 @@ class RecurringRideScheduleServiceTest {
     @Mock
     private RideEventService rideEventService;
 
+    @Mock
+    private TenantServiceConfigurationService serviceConfiguration;
+
     @Test
     void createRecurringScheduleRejectsWeeklyPatternWithoutCadence() {
         RecurringRideScheduleService service = new RecurringRideScheduleService(
@@ -80,7 +84,9 @@ class RecurringRideScheduleServiceTest {
                 rideCodeGenerator,
                 rideEventService,
                 auditLogService,
-                Clock.fixed(Instant.parse("2026-03-31T12:00:00Z"), ZoneOffset.UTC), org.mockito.Mockito.mock(com.transportplatform.tms.features.settings.domain.TenantSettingsRepository.class));
+                Clock.fixed(Instant.parse("2026-03-31T12:00:00Z"), ZoneOffset.UTC),
+                org.mockito.Mockito.mock(com.transportplatform.tms.features.settings.domain.TenantSettingsRepository.class),
+                serviceConfiguration);
 
         Rider rider = buildRider();
 
@@ -108,7 +114,9 @@ class RecurringRideScheduleServiceTest {
                 rideCodeGenerator,
                 rideEventService,
                 auditLogService,
-                Clock.fixed(Instant.parse("2026-03-31T12:00:00Z"), ZoneOffset.UTC), org.mockito.Mockito.mock(com.transportplatform.tms.features.settings.domain.TenantSettingsRepository.class));
+                Clock.fixed(Instant.parse("2026-03-31T12:00:00Z"), ZoneOffset.UTC),
+                org.mockito.Mockito.mock(com.transportplatform.tms.features.settings.domain.TenantSettingsRepository.class),
+                serviceConfiguration);
 
         RecurringRideSchedule schedule = buildDailySchedule();
 
@@ -153,7 +161,9 @@ class RecurringRideScheduleServiceTest {
                 rideCodeGenerator,
                 rideEventService,
                 auditLogService,
-                Clock.fixed(Instant.parse("2026-03-31T12:00:00Z"), ZoneOffset.UTC), org.mockito.Mockito.mock(com.transportplatform.tms.features.settings.domain.TenantSettingsRepository.class));
+                Clock.fixed(Instant.parse("2026-03-31T12:00:00Z"), ZoneOffset.UTC),
+                org.mockito.Mockito.mock(com.transportplatform.tms.features.settings.domain.TenantSettingsRepository.class),
+                serviceConfiguration);
         Rider rider = buildRider();
 
         when(rideAccessService.requireCompanyTenantId()).thenReturn("tenant-123");
@@ -219,7 +229,9 @@ class RecurringRideScheduleServiceTest {
                 null,
                 new BigDecimal("14.50"),
                 RideBillingType.CONTRACT,
-                RideRecurrenceStatus.DRAFT);
+                RideRecurrenceStatus.DRAFT,
+                null,
+                null);
     }
 
     private RecurringRideSchedule buildDailySchedule() {

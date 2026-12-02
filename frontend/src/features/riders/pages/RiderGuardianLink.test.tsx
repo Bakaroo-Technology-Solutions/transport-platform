@@ -10,6 +10,7 @@ import {
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { guardiansApi } from "../../guardians/api/guardiansApi";
+import { RuntimeCapabilitiesProvider } from "../../runtime/context/RuntimeCapabilitiesContext";
 import { ridersApi } from "../api/ridersApi";
 import { RiderDetailsPage } from "./RiderDetailsPage";
 vi.mock("../../guardians/api/guardiansApi", async (original) => ({
@@ -82,14 +83,16 @@ afterEach(() => {
 async function openPage() {
   await act(async () => {
     render(
-      <MemoryRouter initialEntries={["/company/riders/10?link=1"]}>
-        <Routes>
-          <Route
-            path="/company/riders/:riderId"
-            element={<RiderDetailsPage />}
-          />
-        </Routes>
-      </MemoryRouter>,
+      <RuntimeCapabilitiesProvider>
+        <MemoryRouter initialEntries={["/company/riders/10?link=1"]}>
+          <Routes>
+            <Route
+              path="/company/riders/:riderId"
+              element={<RiderDetailsPage />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </RuntimeCapabilitiesProvider>,
     );
   });
   await act(async () => {

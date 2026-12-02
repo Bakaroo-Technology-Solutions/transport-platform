@@ -34,7 +34,13 @@ export default function GuardianLayout() {
         },
       }}
     >
-      <Tabs.Screen name="schedule" options={{ href: null }} />
+      <Tabs.Screen
+        name="schedule"
+        options={{
+          title: 'Book',
+          tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'calendar' : 'calendar-outline'} size={size} color={color} />,
+        }}
+      />
       <Tabs.Screen name="billing" options={{ href: null }} />
       <Tabs.Screen
         name="index"

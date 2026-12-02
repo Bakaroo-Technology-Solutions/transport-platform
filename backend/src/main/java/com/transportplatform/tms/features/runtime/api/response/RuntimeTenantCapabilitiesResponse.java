@@ -9,5 +9,6 @@ public record RuntimeTenantCapabilitiesResponse(
         RuntimeTenantSubscriptionSummaryResponse tenantSubscription,
         List<RuntimeFeatureFlagResponse> enabledFeatureFlags,
         RuntimeOperationalSettingsResponse operationalSettings,
-        RuntimeModuleAccessResponse moduleAccess) {
+        RuntimeModuleAccessResponse moduleAccess,
+        RuntimeServiceProfileResponse serviceProfile) {
 }

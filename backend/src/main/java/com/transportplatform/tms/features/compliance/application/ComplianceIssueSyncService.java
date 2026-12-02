@@ -195,8 +195,9 @@ public class ComplianceIssueSyncService {
                             "Review the driver's qualification record and verified documents before"
                                 + " dispatch."));
         }
+        var requiredDocumentTypes = driverComplianceSummaryService.getRequiredDocumentTypes(driver.getTenantId());
         for (DriverDocumentType requiredType :
-                driverComplianceSummaryService.getRequiredDocumentTypes()) {
+                requiredDocumentTypes) {
             String documentLabel = documentLabel(requiredType);
             List<DriverDocument> typedDocuments =
                     documentsByType.getOrDefault(requiredType, List.of());
@@ -259,10 +260,7 @@ public class ComplianceIssueSyncService {
                         buildDriverCandidate(
                                 driver,
                                 ComplianceIssueType.EXPIRED_DOCUMENT,
-                                isRequired(
-                                                driverComplianceSummaryService
-                                                        .getRequiredDocumentTypes(),
-                                                document.getDocumentType())
+                                isRequired(requiredDocumentTypes, document.getDocumentType())
                                         ? ComplianceIssueSeverity.CRITICAL
                                         : ComplianceIssueSeverity.HIGH,
                                 document.getDocumentType().name(),
@@ -278,10 +276,7 @@ public class ComplianceIssueSyncService {
                         buildDriverCandidate(
                                 driver,
                                 ComplianceIssueType.EXPIRING_SOON,
-                                isRequired(
-                                                driverComplianceSummaryService
-                                                        .getRequiredDocumentTypes(),
-                                                document.getDocumentType())
+                                isRequired(requiredDocumentTypes, document.getDocumentType())
                                         ? ComplianceIssueSeverity.HIGH
                                         : ComplianceIssueSeverity.MEDIUM,
                                 document.getDocumentType().name(),

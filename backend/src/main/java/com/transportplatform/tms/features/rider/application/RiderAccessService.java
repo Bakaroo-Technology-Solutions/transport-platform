@@ -37,6 +37,19 @@ public class RiderAccessService {
         return user.tenantId();
     }
 
+    public void requireTenantAdmin() {
+        AuthenticatedUser user = currentAuthenticatedUserService.requireCurrentUser();
+        boolean tenantAdmin = user.getAuthorities().stream()
+                .map(authority -> authority.getAuthority())
+                .anyMatch(RoleName.ROLE_TENANT_ADMIN.name()::equals);
+        if (!tenantAdmin || user.tenantId() == null || user.tenantId().isBlank()) {
+            throw new ApiException(
+                    ErrorCode.FORBIDDEN,
+                    HttpStatus.FORBIDDEN,
+                    "A tenant administrator is required to change Medicaid eligibility.");
+        }
+    }
+
     public Rider findRiderForCompanyScope(Long riderId) {
         String tenantId = requireCompanyTenantId();
         return riderRepository.findByIdAndTenantId(riderId, tenantId)
