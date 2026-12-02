@@ -37,12 +37,15 @@ public class ReportAccessService {
     }
     public boolean canAccess(AuthenticatedUser user, com.transportplatform.tms.features.report.domain.ReportType type) {
         var roles = user.getAuthorities().stream().map(a -> a.getAuthority()).toList();
-        if (roles.contains("ROLE_TENANT_ADMIN")) return true;
-        return switch (type) {
+        boolean roleAllowsReport = roles.contains("ROLE_TENANT_ADMIN") || switch (type) {
             case INVOICE, PAYMENT -> roles.contains("ROLE_BILLING_ADMIN");
             case COMPLIANCE, INCIDENT -> roles.contains("ROLE_COMPLIANCE_ADMIN");
             default -> false;
         };
+        return roleAllowsReport
+                && user.tenantId() != null
+                && !user.tenantId().isBlank()
+                && serviceConfiguration.isReportEnabled(user.tenantId(), type);
     }
     public AuthenticatedUser requireReport(com.transportplatform.tms.features.report.domain.ReportType type) {
         var user = currentAuthenticatedUserService.requireCurrentUser();
@@ -55,8 +58,7 @@ public class ReportAccessService {
         var user = currentAuthenticatedUserService.requireCurrentUser();
         if (user.tenantId() == null || user.tenantId().isBlank()
                 || java.util.Arrays.stream(com.transportplatform.tms.features.report.domain.ReportType.values())
-                        .noneMatch(t -> canAccess(user, t)
-                                && serviceConfiguration.isReportEnabled(user.tenantId(), t)))
+                        .noneMatch(t -> canAccess(user, t)))
             throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, "Your account cannot access reports.");
         modules.requireEnabled(user.tenantId(), "REPORTS");
         return user;

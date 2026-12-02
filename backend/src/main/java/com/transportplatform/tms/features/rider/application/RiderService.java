@@ -115,6 +115,7 @@ public class RiderService {
         rider.setTenantId(tenantId);
         rider.setRiderCode(riderCodeGenerator.generate(tenantId));
         rider.setStatus(RiderStatus.PENDING);
+        validateEligibilityChanges(rider, request);
         riderMapper.apply(rider, request);
         validateBusinessRules(rider);
         Rider saved = riderRepository.save(rider);
@@ -126,6 +127,7 @@ public class RiderService {
     public RiderResponse updateCompanyRider(Long riderId, RiderUpsertRequest request) {
         Rider rider = riderAccessService.findRiderForCompanyScope(riderId);
         serviceConfiguration.validateRiderInformation(rider.getTenantId(), request);
+        validateEligibilityChanges(rider, request);
         Object oldSnapshot = snapshot(rider);
         riderMapper.apply(rider, request);
         validateBusinessRules(rider);
@@ -279,6 +281,8 @@ public class RiderService {
         values.put("status", rider.getStatus() == null ? null : rider.getStatus().name());
         values.put("middleName", rider.getMiddleName());
         values.put("dateOfBirth", rider.getDateOfBirth());
+        values.put("medicaidEligibilityVerified", rider.isMedicaidEligibilityVerified());
+        values.put("medicaidEligibilityThrough", rider.getMedicaidEligibilityThrough());
         values.put("email", rider.getEmail());
         values.put("alternatePhone", rider.getAlternatePhone());
         values.put("homeAddressLine1", rider.getHomeAddressLine1());
@@ -304,6 +308,21 @@ public class RiderService {
         values.put("gender", rider.getGender());
         values.put("mobilityNeeds", new java.util.LinkedHashSet<>(rider.getMobilityNeeds()));
         return values;
+    }
+
+    private void validateEligibilityChanges(Rider rider, RiderUpsertRequest request) {
+        boolean verified = request.medicaidEligibilityVerified() == null
+                ? rider.isMedicaidEligibilityVerified()
+                : request.medicaidEligibilityVerified();
+        LocalDate eligibilityThrough = request.medicaidEligibilityVerified() != null
+                ? request.medicaidEligibilityThrough()
+                : request.medicaidEligibilityThrough() == null
+                        ? rider.getMedicaidEligibilityThrough()
+                        : request.medicaidEligibilityThrough();
+        if (verified != rider.isMedicaidEligibilityVerified()
+                || !java.util.Objects.equals(eligibilityThrough, rider.getMedicaidEligibilityThrough())) {
+            riderAccessService.requireTenantAdmin();
+        }
     }
 
     private String resolveSortField(String sortBy) {

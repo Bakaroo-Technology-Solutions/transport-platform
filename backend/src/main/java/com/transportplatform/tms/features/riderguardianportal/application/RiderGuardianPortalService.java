@@ -49,6 +49,8 @@ import com.transportplatform.tms.features.portalcommon.api.response.PortalRideSu
 import com.transportplatform.tms.features.ride.api.request.CancelRideRequest;
 import com.transportplatform.tms.features.ride.api.request.RideUpsertRequest;
 import com.transportplatform.tms.features.ride.application.RideCodeGenerator;
+import com.transportplatform.tms.features.ride.application.RideBusinessRuleValidator;
+import com.transportplatform.tms.features.ride.application.RideJourneyService;
 import com.transportplatform.tms.features.ride.application.RideMapper;
 import com.transportplatform.tms.features.ride.application.RideReferenceValidationService;
 import com.transportplatform.tms.features.ride.application.RideStatusWorkflow;
@@ -70,6 +72,8 @@ import com.transportplatform.tms.features.riderguardianportal.api.response.Rider
 
 @Service
 public class RiderGuardianPortalService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private RideJourneyService journeys;
     @org.springframework.beans.factory.annotation.Autowired private com.transportplatform.tms.common.security.CurrentAuthenticatedUserService mutationUsers;
     @org.springframework.beans.factory.annotation.Autowired private com.transportplatform.tms.features.tenant.domain.TenantRepository mutationTenants;
     @org.springframework.beans.factory.annotation.Autowired private com.transportplatform.tms.features.route.application.AutomaticRouteCompletionService routeCompletion;
@@ -391,8 +395,12 @@ public class RiderGuardianPortalService {
         ride.setStatus(RideStatus.REQUESTED);
         RideUpsertRequest rideRequest = toUpsertRequest(request, rider.getId(), guardianId);
         rideMapper.applyPortal(ride, rideRequest, references);
+        RideBusinessRuleValidator.validate(ride);
         Ride saved = rideRepository.save(ride);
         rideRepository.flush();
+        if (saved.getTripType() == com.transportplatform.tms.features.ride.domain.RideTripType.ROUND_TRIP) {
+            journeys.split(saved);
+        }
         rideEventService.recordRideCreated(saved, "Ride requested from the rider or guardian portal.");
         recordAudit(saved.getTenantId(), "RIDER_PORTAL", "RIDE_REQUESTED", "RIDE",
                 saved.getId().toString(), "Ride " + saved.getRideNumber() + " was requested from the portal.",
@@ -796,38 +804,6 @@ public class RiderGuardianPortalService {
                 .filter(RiderGuardian::isAuthorizedForPickup)
                 .map(link -> link.getGuardian().getId())
                 .orElse(null);
-    }
-
-    private void validateRideBusinessRules(Ride ride) {
-        if (ride.getScheduledDropoffAt() != null
-                && ride.getScheduledDropoffAt().isBefore(ride.getScheduledPickupAt())) {
-            throw new ApiException(ErrorCode.VALIDATION_FAILED, HttpStatus.BAD_REQUEST,
-                    "Scheduled dropoff time cannot be earlier than scheduled pickup time.");
-        }
-        if (ride.getTripType() == com.transportplatform.tms.features.ride.domain.RideTripType.ONE_WAY) {
-            if (ride.getReturnPickupAt() != null || ride.getReturnDropoffAt() != null) {
-                throw new ApiException(ErrorCode.VALIDATION_FAILED, HttpStatus.BAD_REQUEST,
-                        "Return trip times can only be provided for round-trip rides.");
-            }
-        } else {
-            if (ride.getReturnPickupAt() == null || ride.getReturnDropoffAt() == null) {
-                throw new ApiException(ErrorCode.VALIDATION_FAILED, HttpStatus.BAD_REQUEST,
-                        "Return pickup and return dropoff times are required for round-trip rides.");
-            }
-            if (ride.getScheduledDropoffAt() != null
-                    && ride.getReturnPickupAt().isBefore(ride.getScheduledDropoffAt())) {
-                throw new ApiException(ErrorCode.VALIDATION_FAILED, HttpStatus.BAD_REQUEST,
-                        "Return pickup time cannot be earlier than scheduled dropoff time.");
-            }
-            if (ride.getReturnDropoffAt().isBefore(ride.getReturnPickupAt())) {
-                throw new ApiException(ErrorCode.VALIDATION_FAILED, HttpStatus.BAD_REQUEST,
-                        "Return dropoff time cannot be earlier than return pickup time.");
-            }
-        }
-        if (ride.getCompanionCount() < 0) {
-            throw new ApiException(ErrorCode.VALIDATION_FAILED, HttpStatus.BAD_REQUEST,
-                    "Companion count cannot be negative.");
-        }
     }
 
     private Object snapshotRide(Ride ride) {

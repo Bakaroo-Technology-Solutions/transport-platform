@@ -15,6 +15,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { getApiErrorMessage } from "../../../shared/api/client";
 import { PageCard } from "../../../shared/components/PageCard";
 import { useToast } from "../../../shared/providers/ToastProvider";
+import { useRuntimeCapabilities } from "../../runtime/context/RuntimeCapabilitiesContext";
 import { settingsApi } from "../api/settingsApi";
 import type {
   TenantServiceConfigurationRequest,
@@ -164,6 +165,7 @@ function EnumOptions<T extends string>({
 
 export function TenantServiceProfileSettings() {
   const { showError, showSuccess } = useToast();
+  const { reloadCapabilities } = useRuntimeCapabilities();
   const [configuration, setConfiguration] = useState<Configuration>(emptyConfiguration);
   const [entitledModules, setEntitledModules] = useState<Module[]>(modules);
   const [updatedBy, setUpdatedBy] = useState<string | null>(null);
@@ -214,6 +216,7 @@ export function TenantServiceProfileSettings() {
       setEntitledModules(response.entitledModules ?? modules);
       setUpdatedBy(response.updatedBy ?? null);
       setUpdatedAt(response.updatedAt ?? null);
+      await reloadCapabilities();
       showSuccess("Tenant service settings saved.");
     } catch (caughtError) {
       showError(caughtError, "Tenant service settings could not be saved.");

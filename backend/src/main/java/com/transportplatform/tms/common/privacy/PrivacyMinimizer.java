@@ -138,6 +138,8 @@ public final class PrivacyMinimizer {
           "primaryPhone",
           "alternatePhone",
           "dateOfBirth",
+          "medicaidEligibilityVerified",
+          "medicaidEligibilityThrough",
           "gender",
           "addressLine1",
           "addressLine2",

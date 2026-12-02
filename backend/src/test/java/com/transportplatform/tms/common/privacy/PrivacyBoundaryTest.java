@@ -56,6 +56,31 @@ class PrivacyBoundaryTest {
   }
 
   @Test
+  void medicaidEligibilityAuditValuesAreRedactedButChangesRemainTraceable() {
+    var mapper = new ObjectMapper();
+    var oldValue =
+        mapper.valueToTree(
+            Map.of(
+                "medicaidEligibilityVerified", false,
+                "medicaidEligibilityThrough", "2026-03-31"));
+    var newValue =
+        mapper.valueToTree(
+            Map.of(
+                "medicaidEligibilityVerified", true,
+                "medicaidEligibilityThrough", "2026-12-31"));
+
+    var safe = PrivacyMinimizer.auditWithChanges(oldValue, newValue).toString();
+
+    assertThat(safe)
+        .contains(
+            "medicaidEligibilityVerified",
+            "medicaidEligibilityThrough",
+            "changedFields",
+            "REDACTED")
+        .doesNotContain("2026-03-31", "2026-12-31");
+  }
+
+  @Test
   void financialBasisAndLocationRetentionChangesRemainVisibleWithoutClinicalDetails() {
     var mapper = new ObjectMapper();
     var snapshot =

@@ -19,7 +19,7 @@ import {
   type RiderRecord,
 } from "../../riders/api/ridersApi";
 import {
-  rideBillingTypeOptions,
+  resolveRideBillingTypeOptions,
   rideCreateStatusOptions,
   ridePriorityOptions,
   ridesApi,
@@ -126,9 +126,7 @@ export function RideUpsertDialog({
   const allowedServiceTypes = profile?.serviceTypes?.length
     ? profile.serviceTypes
     : serviceTypeOptions;
-  const allowedBillingTypes = profile?.billingModels?.length
-    ? profile.billingModels
-    : rideBillingTypeOptions;
+  const allowedBillingTypes = resolveRideBillingTypeOptions(profile?.billingModels);
   const [dirty, setDirty] = useState(false);
   function closeForm() { if (!dirty || window.confirm("Discard unsaved ride details?")) onClose(); }
   const [reviewing, setReviewing] = useState(false);

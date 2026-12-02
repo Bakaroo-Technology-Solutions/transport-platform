@@ -3,6 +3,7 @@ package com.transportplatform.tms.features.ride.application;
 import com.transportplatform.tms.features.ride.api.request.RideUpsertRequest;
 import com.transportplatform.tms.features.ride.api.response.RideResponse;
 import com.transportplatform.tms.features.ride.domain.Ride;
+import com.transportplatform.tms.features.ride.domain.RideTripType;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -14,9 +15,7 @@ public class RideMapper {
             RideUpsertRequest request,
             RideReferenceValidationService.ResolvedReferences references) {
         schedule.validate(ride.getTenantId(),request,ride.getId() == null);
-        schedule.validateMedicaidEligibility(
-                ride.getTenantId(), request.serviceType(), references.rider(),
-                request.scheduledPickupAt().toLocalDate());
+        validateMedicaidEligibility(ride, request, references);
         applyFields(ride, request, references);
     }
 
@@ -24,10 +23,22 @@ public class RideMapper {
             RideUpsertRequest request,
             RideReferenceValidationService.ResolvedReferences references) {
         schedule.validate(ride.getTenantId(), request, true, false);
+        validateMedicaidEligibility(ride, request, references);
+        applyFields(ride, request, references);
+    }
+
+    private void validateMedicaidEligibility(
+            Ride ride,
+            RideUpsertRequest request,
+            RideReferenceValidationService.ResolvedReferences references) {
         schedule.validateMedicaidEligibility(
                 ride.getTenantId(), request.serviceType(), references.rider(),
                 request.scheduledPickupAt().toLocalDate());
-        applyFields(ride, request, references);
+        if (request.tripType() == RideTripType.ROUND_TRIP && request.returnPickupAt() != null) {
+            schedule.validateMedicaidEligibility(
+                    ride.getTenantId(), request.serviceType(), references.rider(),
+                    request.returnPickupAt().toLocalDate());
+        }
     }
 
     private void applyFields(Ride ride,

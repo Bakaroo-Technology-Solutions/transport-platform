@@ -377,6 +377,11 @@ export const rideBillingTypeOptions: RideBillingType[] = [
   "INTERNAL",
   "OTHER",
 ];
+export function resolveRideBillingTypeOptions(
+  configured: RideBillingType[] | null | undefined,
+): RideBillingType[] {
+  return configured ?? rideBillingTypeOptions;
+}
 export const recurringRideStatusOptions: RideRecurrenceStatus[] = [
   "DRAFT",
   "ACTIVE",

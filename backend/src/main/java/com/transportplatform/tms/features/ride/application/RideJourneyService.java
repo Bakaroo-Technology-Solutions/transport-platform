@@ -35,6 +35,7 @@ public class RideJourneyService {
         back.setWheelchairRequired(outbound.isWheelchairRequired());back.setEscortRequired(outbound.isEscortRequired());back.setCompanionCount(outbound.getCompanionCount());
         back.setSpecialInstructions(outbound.getSpecialInstructions());back.setInternalNotes(outbound.getInternalNotes());back.setOperationalNotes(outbound.getOperationalNotes());
         back.setPriorityLevel(outbound.getPriorityLevel());back.setBillingType(outbound.getBillingType());
+        back.setTripPurpose(outbound.getTripPurpose());back.setFundingSource(outbound.getFundingSource());
         if (outbound.getQuotedPrice()!=null) {
             var total=outbound.getQuotedPrice().setScale(2,java.math.RoundingMode.HALF_UP);
             var outboundAmount=total.divide(java.math.BigDecimal.valueOf(2),2,java.math.RoundingMode.HALF_UP);

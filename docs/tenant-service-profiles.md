@@ -28,6 +28,10 @@ Tenant configuration is checked at server-side operations, including module acce
 
 Medicaid eligibility is a tenant-admin-maintained verification flag and an eligibility-through date protected with the existing PHI converters. It is not an automated Medicaid eligibility lookup or an external verification guarantee. A configured NEMT booking is rejected unless the rider is marked verified through the trip date.
 
+Only tenant administrators can change Medicaid eligibility values; dispatchers may continue updating unrelated rider details when those values are unchanged. Eligibility values are redacted in audit snapshots while changed-field names remain traceable. NEMT eligibility is checked for both outbound and return pickup dates. Portal round trips are validated and split transactionally into independently dispatched linked legs, carrying the trip purpose and funding source to the return leg. Tenant report preferences and driver-document requirements are applied per tenant during report access and compliance synchronization.
+
+The rider and guardian mobile booking routes are available in their navigation, while tenant booking policies are checked by the backend. An explicitly empty billing-model selection remains empty in ride and recurring-ride forms; legacy billing choices are used only when no tenant list is supplied.
+
 ## Current supported options and limitations
 
 - Notification delivery currently supports `IN_APP` and `EMAIL`. SMS and WhatsApp are not selectable because delivery implementations are not available.

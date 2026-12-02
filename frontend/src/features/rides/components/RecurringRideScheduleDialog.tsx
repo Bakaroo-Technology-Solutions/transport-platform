@@ -19,7 +19,7 @@ import {
   dayOfWeekOptions,
   recurrencePatternOptions,
   recurringRideCreateStatusOptions,
-  rideBillingTypeOptions,
+  resolveRideBillingTypeOptions,
   ridesApi,
   rideTripTypeOptions,
   serviceTypeOptions,
@@ -113,9 +113,7 @@ export function RecurringRideScheduleDialog({
   const allowedServiceTypes = profile?.serviceTypes?.length
     ? profile.serviceTypes
     : serviceTypeOptions;
-  const allowedBillingTypes = profile?.billingModels?.length
-    ? profile.billingModels
-    : rideBillingTypeOptions;
+  const allowedBillingTypes = resolveRideBillingTypeOptions(profile?.billingModels);
   const [form, setForm] = useState<RecurringRideSchedulePayload>(emptyForm());
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [referenceLoading, setReferenceLoading] = useState(false);

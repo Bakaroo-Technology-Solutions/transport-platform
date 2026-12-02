@@ -1,14 +1,20 @@
 import React from 'react';
-import { render } from '@testing-library/react-native';
-import { Redirect } from 'expo-router';
+import { render, screen } from '@testing-library/react-native';
 import RiderSchedule from '../../app/(rider)/schedule';
 import GuardianSchedule from '../../app/(guardian)/schedule';
-jest.mock('expo-router', () => ({ Redirect: jest.fn(() => null) }));
-beforeEach(() => jest.clearAllMocks());
+jest.mock('../../src/screens/BookingScreen', () => ({
+  __esModule: true,
+  default: () => {
+    const React = require('react');
+    const { Text } = require('react-native');
+    return React.createElement(Text, null, 'Booking screen');
+  },
+}));
+
 it.each([
-  ['rider', RiderSchedule, '/(rider)/rides'],
-  ['guardian', GuardianSchedule, '/(guardian)/rides'],
-])('redirects legacy %s request links to the trip list', (_role, Screen, href) => {
+  ['rider', RiderSchedule],
+  ['guardian', GuardianSchedule],
+])('renders booking for the %s schedule route', (_role, Screen) => {
   render(<Screen />);
-  expect(Redirect).toHaveBeenCalledWith(expect.objectContaining({ href }), undefined);
+  expect(screen.getByText('Booking screen')).toBeTruthy();
 });
