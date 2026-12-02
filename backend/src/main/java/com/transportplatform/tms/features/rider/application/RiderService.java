@@ -45,6 +45,8 @@ public class RiderService {
     private final OrganizationValidationService organizationValidationService;
     private final AuditLogService auditLogService;
     private final Clock clock;
+    private final com.transportplatform.tms.features.settings.application.TenantServiceConfigurationService
+            serviceConfiguration;
 
     public RiderService(RiderRepository riderRepository,
             RiderGuardianRepository riderGuardianRepository,
@@ -54,8 +56,11 @@ public class RiderService {
             RiderCodeGenerator riderCodeGenerator,
             OrganizationValidationService organizationValidationService,
             AuditLogService auditLogService,
-            Clock clock, com.transportplatform.tms.common.privacy.PhiCipher privacy) {
+            Clock clock,
+            com.transportplatform.tms.common.privacy.PhiCipher privacy,
+            com.transportplatform.tms.features.settings.application.TenantServiceConfigurationService serviceConfiguration) {
         this.privacy=privacy;
+        this.serviceConfiguration = serviceConfiguration;
         this.riderRepository = riderRepository;
         this.riderGuardianRepository = riderGuardianRepository;
         this.riderMapper = riderMapper;
@@ -104,6 +109,7 @@ public class RiderService {
     @Transactional
     public RiderResponse createCompanyRider(RiderUpsertRequest request) {
         String tenantId = riderAccessService.requireCompanyTenantId();
+        serviceConfiguration.validateRiderInformation(tenantId, request);
         entitlements.requireCapacity(tenantId, com.transportplatform.tms.features.saas.application.TenantEntitlementService.Resource.RIDERS);
         Rider rider = new Rider();
         rider.setTenantId(tenantId);
@@ -119,6 +125,7 @@ public class RiderService {
     @Transactional
     public RiderResponse updateCompanyRider(Long riderId, RiderUpsertRequest request) {
         Rider rider = riderAccessService.findRiderForCompanyScope(riderId);
+        serviceConfiguration.validateRiderInformation(rider.getTenantId(), request);
         Object oldSnapshot = snapshot(rider);
         riderMapper.apply(rider, request);
         validateBusinessRules(rider);

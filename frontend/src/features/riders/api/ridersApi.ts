@@ -77,6 +77,8 @@ export interface RiderRecord {
   middleName: string | null;
   lastName: string;
   dateOfBirth: string | null;
+  medicaidEligibilityVerified: boolean;
+  medicaidEligibilityThrough: string | null;
   gender: RiderGender | null;
   email: string | null;
   primaryPhone: string;
@@ -133,6 +135,8 @@ export interface RiderPayload {
   middleName?: string | null;
   lastName: string;
   dateOfBirth?: string | null;
+  medicaidEligibilityVerified?: boolean;
+  medicaidEligibilityThrough?: string | null;
   gender?: RiderGender | null;
   email?: string | null;
   primaryPhone: string;

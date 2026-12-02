@@ -5,6 +5,7 @@ import static org.mockito.Mockito.*;
 
 import com.transportplatform.tms.features.driver.domain.*;
 import com.transportplatform.tms.features.settings.application.TenantTimeService;
+import com.transportplatform.tms.features.settings.application.TenantServiceConfigurationService;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -19,7 +20,11 @@ class DriverQualificationConsistencyTest {
         var time = mock(TenantTimeService.class);
         var today = LocalDate.of(2026, 11, 20);
         when(time.today("tenant")).thenReturn(today);
-        var service = new DriverComplianceSummaryService(repository, Clock.systemUTC(), time);
+        var serviceConfiguration = mock(TenantServiceConfigurationService.class);
+        when(serviceConfiguration.requiredDriverDocuments("tenant"))
+                .thenReturn(EnumSet.of(DriverDocumentType.DRIVER_LICENSE, DriverDocumentType.BACKGROUND_CHECK,
+                        DriverDocumentType.DRUG_TEST, DriverDocumentType.CONTRACT_AGREEMENT));
+        var service = new DriverComplianceSummaryService(repository, Clock.systemUTC(), time, serviceConfiguration);
         var storage=mock(DriverDocumentStorageService.class);
         when(storage.present(any(),any(),any())).thenReturn(true);
         org.springframework.test.util.ReflectionTestUtils.setField(service,"evidenceStorage",storage);

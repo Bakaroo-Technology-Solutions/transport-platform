@@ -57,7 +57,41 @@ public final class PrivacyMinimizer {
           "deliveryStatus",
           "cleanupEnabled",
           "legalHold",
-          "retentionReason");
+          "retentionReason",
+          "serviceProfile");
+  private static final Set<String> ENUM_COLLECTIONS =
+      Set.of(
+          "enabledModules",
+          "serviceTypes",
+          "fundingSources",
+          "requiredRiderInformation",
+          "tripPurposes",
+          "billingModels",
+          "notificationChannels",
+          "driverComplianceRequirements",
+          "reportingPreferences");
+  private static final Set<String> BOOKING_POLICY_FIELDS =
+      Set.of(
+          "riderSelfServiceBooking",
+          "guardianBooking",
+          "dispatcherCreatedBooking",
+          "tripApprovalRequired",
+          "medicaidEligibilityRequired");
+  private static final Set<String> CONFIGURATION_FIELDS =
+      Set.of(
+          "bookingPolicy",
+          "enabledModules",
+          "serviceProfile",
+          "serviceTypes",
+          "fundingSources",
+          "requiredRiderInformation",
+          "tripPurposes",
+          "billingModels",
+          "operatingHours",
+          "holidays",
+          "notificationChannels",
+          "driverComplianceRequirements",
+          "reportingPreferences");
   private static final Set<String> DATES =
       Set.of(
           "effectiveStartDate",
@@ -159,6 +193,44 @@ public final class PrivacyMinimizer {
                     name -> {
                       if (name.isTextual() && knownField(name.asText())) fields.add(name.asText());
                     });
+              } else if (ENUM_COLLECTIONS.contains(k) && v.isArray()) {
+                ArrayNode values = out.putArray(k);
+                v.forEach(
+                    item -> {
+                      if (item.isTextual() && item.asText().matches("[A-Z0-9_]{1,60}"))
+                        values.add(item.asText());
+                    });
+              } else if (k.equals("bookingPolicy") && v.isObject()) {
+                ObjectNode policy = out.putObject(k);
+                BOOKING_POLICY_FIELDS.forEach(
+                    field -> {
+                      JsonNode value = v.get(field);
+                      if (value != null && value.isBoolean()) policy.set(field, value);
+                    });
+              } else if (k.equals("operatingHours") && v.isArray()) {
+                ArrayNode hours = out.putArray(k);
+                v.forEach(
+                    entry -> {
+                      if (entry.isObject()) {
+                        ObjectNode safeEntry = hours.addObject();
+                        copyToken(entry, safeEntry, "dayOfWeek");
+                        copyTime(entry, safeEntry, "opensAt");
+                        copyTime(entry, safeEntry, "closesAt");
+                      }
+                    });
+              } else if (k.equals("holidays") && v.isArray()) {
+                ArrayNode holidays = out.putArray(k);
+                v.forEach(
+                    entry -> {
+                      if (entry.isObject()) {
+                        JsonNode date = entry.get("date");
+                        if (date != null
+                            && date.isTextual()
+                            && date.asText().matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) {
+                          holidays.addObject().set("date", date);
+                        }
+                      }
+                    });
               } else if (v.isNull()
                   && (IDS.contains(k)
                       || NUMBERS.contains(k)
@@ -184,7 +256,22 @@ public final class PrivacyMinimizer {
         || NUMBERS.contains(name)
         || TOKENS.contains(name)
         || DATES.contains(name)
-        || SENSITIVE.contains(name);
+        || SENSITIVE.contains(name)
+        || CONFIGURATION_FIELDS.contains(name);
+  }
+
+  private static void copyToken(JsonNode source, ObjectNode target, String field) {
+    JsonNode value = source.get(field);
+    if (value != null && value.isTextual() && value.asText().matches("[A-Z0-9_]{1,60}"))
+      target.put(field, value.asText());
+  }
+
+  private static void copyTime(JsonNode source, ObjectNode target, String field) {
+    JsonNode value = source.get(field);
+    if (value != null
+        && value.isTextual()
+        && value.asText().matches("(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9](?:\\.[0-9]+)?)?"))
+      target.put(field, value.asText());
   }
 
   public static JsonNode auditWithChanges(JsonNode oldValue, JsonNode newValue) {

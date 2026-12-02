@@ -12,6 +12,12 @@ export type RideBillingType =
 export type ServiceType = NonNullable<
   import("../../../shared/api/generated/contracts").RideResponse["serviceType"]
 >;
+export type RidePurpose = NonNullable<
+  import("../../../shared/api/generated/contracts").RideResponse["tripPurpose"]
+>;
+export type FundingSource = NonNullable<
+  import("../../../shared/api/generated/contracts").RideResponse["fundingSource"]
+>;
 export type RideRecurrencePatternType = "DAILY" | "WEEKLY" | "CUSTOM";
 export type RideRecurrenceStatus =
   "DRAFT" | "ACTIVE" | "PAUSED" | "INACTIVE" | "COMPLETED";
@@ -69,6 +75,8 @@ export interface RideRecord {
   operationalNotes: string | null;
   priorityLevel: RidePriorityLevel | null;
   billingType: RideBillingType | null;
+  tripPurpose: RidePurpose | null;
+  fundingSource: FundingSource | null;
   quotedPrice: number | null;
   driverId: number | null;
   vehicleId: number | null;
@@ -133,6 +141,8 @@ export interface RecurringRideScheduleRecord {
   internalNotes: string | null;
   pricePerRide: number | null;
   billingType: RideBillingType | null;
+  tripPurpose: RidePurpose | null;
+  fundingSource: FundingSource | null;
   status: RideRecurrenceStatus;
   createdBy: string;
   createdAt: string;
@@ -174,6 +184,8 @@ export interface RidePayload {
   operationalNotes?: string | null;
   priorityLevel?: RidePriorityLevel | null;
   billingType?: RideBillingType | null;
+  tripPurpose?: RidePurpose | null;
+  fundingSource?: FundingSource | null;
   status?: Extract<
     RideStatus,
     "DRAFT" | "REQUESTED" | "PENDING_REVIEW" | "SCHEDULED"
@@ -218,6 +230,8 @@ export interface RecurringRideSchedulePayload {
   internalNotes?: string | null;
   pricePerRide?: number | null;
   billingType?: RideBillingType | null;
+  tripPurpose?: RidePurpose | null;
+  fundingSource?: FundingSource | null;
   status?: Extract<RideRecurrenceStatus, "DRAFT" | "ACTIVE"> | null;
 }
 

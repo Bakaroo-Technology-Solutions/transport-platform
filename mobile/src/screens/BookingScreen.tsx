@@ -17,6 +17,8 @@ import { riderPortalApi } from '@api/riderPortalApi';
 
 type ServiceType = import('@api/generated/contracts').RiderGuardianPortalRideCreateRequest['serviceType'];
 type TripType = import('@api/generated/contracts').RiderGuardianPortalRideCreateRequest['tripType'];
+type TripPurpose = NonNullable<import('@api/generated/contracts').RiderGuardianPortalRideCreateRequest['tripPurpose']>;
+type FundingSource = NonNullable<import('@api/generated/contracts').RiderGuardianPortalRideCreateRequest['fundingSource']>;
 
 interface FormState {
   pickupAddressLine1: string;
@@ -37,10 +39,14 @@ interface FormState {
 }
 
 const SERVICE_OPTIONS: Array<{ label: string; value: ServiceType }> = [
-  { label: 'School', value: 'SCHOOL_TRANSPORT' },
-  { label: 'Medical', value: 'NEMT' },
   { label: 'General', value: 'GENERAL_TRANSPORT' },
+  { label: 'School', value: 'SCHOOL_TRANSPORT' },
+  { label: 'NEMT', value: 'NEMT' },
+  { label: 'Dialysis', value: 'DIALYSIS' },
+  { label: 'Employer commuter', value: 'EMPLOYER_COMMUTER' },
+  { label: 'ADA paratransit', value: 'ADA_PARATRANSIT' },
   { label: 'Shuttle', value: 'SHUTTLE' },
+  { label: 'Other', value: 'OTHER' },
 ];
 
 export default function RiderSchedulePage() {
@@ -51,7 +57,15 @@ export default function RiderSchedulePage() {
   const { session } = useAuth();
   const guardian = session?.identity.roles.includes('ROLE_GUARDIAN');
   const scope = guardian ? 'guardian' : 'rider';
-  const { data: capabilities } = useQuery({ queryKey: ["booking-capabilities"], queryFn: runtimeApi.capabilities });
+  const { data: capabilities, isLoading: capabilitiesLoading, isError: capabilitiesError, refetch: retryCapabilities } = useQuery({ queryKey: ["booking-capabilities"], queryFn: runtimeApi.capabilities });
+  const profile = capabilities?.serviceProfile;
+  const bookingPolicy = profile?.bookingPolicy;
+  const bookingAllowed = guardian
+    ? bookingPolicy?.guardianBooking === true
+    : bookingPolicy?.riderSelfServiceBooking === true;
+  const serviceOptions = profile?.serviceTypes?.length
+    ? SERVICE_OPTIONS.filter((option) => profile.serviceTypes?.includes(option.value))
+    : SERVICE_OPTIONS;
   const [riderId, setRiderId] = React.useState<number | undefined>();
   const [wheelchairRequired, setWheelchairRequired] = React.useState(false);
   const [escortRequired, setEscortRequired] = React.useState(false);
@@ -61,6 +75,8 @@ export default function RiderSchedulePage() {
   const qc = useQueryClient();
   const [tripType, setTripType] = React.useState<TripType>('ONE_WAY');
   const [serviceType, setServiceType] = React.useState<ServiceType>('GENERAL_TRANSPORT');
+  const [tripPurpose, setTripPurpose] = React.useState<TripPurpose | undefined>();
+  const [fundingSource, setFundingSource] = React.useState<FundingSource | undefined>();
   const [form, setForm] = React.useState<FormState>({
     pickupAddressLine1: '',
     pickupCity: '',
@@ -79,6 +95,21 @@ export default function RiderSchedulePage() {
     companionCount: '0',
   });
 
+  React.useEffect(() => {
+    if (!profile) return;
+    if (serviceOptions.length && !serviceOptions.some((option) => option.value === serviceType)) {
+      setServiceType(serviceOptions[0].value);
+    }
+    if (profile.tripPurposes?.length
+      && (!tripPurpose || !profile.tripPurposes.includes(tripPurpose))) {
+      setTripPurpose(profile.tripPurposes[0]);
+    }
+    if (profile.fundingSources?.length
+      && (!fundingSource || !profile.fundingSources.includes(fundingSource))) {
+      setFundingSource(profile.fundingSources[0]);
+    }
+  }, [profile, serviceOptions, serviceType, tripPurpose, fundingSource]);
+
   const { data: locations } = useQuery({ queryKey: ['booking-locations', riderId], queryFn: () => riderPortalApi.savedLocations(riderId), enabled: !guardian || !!riderId });
   function useLocation(side: 'pickup' | 'dropoff', location: NonNullable<typeof locations>[number]) {
     requestKey.current = createIdempotencyKey('booking');
@@ -89,7 +120,12 @@ export default function RiderSchedulePage() {
   }
   const { mutate: createRide, isPending } = useMutation({
     mutationFn: () => {
-      const payload = { ...buildPayload(form, serviceType, tripType), riderId, wheelchairRequired, escortRequired };
+      const payload = {
+        ...buildPayload(form, serviceType, tripType, tripPurpose, fundingSource),
+        riderId,
+        wheelchairRequired,
+        escortRequired,
+      };
       return riderPortalApi.createRide(payload, requestKey.current);
     },
     onSuccess: (ride) => {
@@ -110,12 +146,20 @@ export default function RiderSchedulePage() {
     setForm((prev) => ({ ...prev, [key]: value }));
   }
 
-  React.useEffect(() => { requestKey.current = createIdempotencyKey("booking"); }, [riderId, wheelchairRequired, escortRequired, tripType, serviceType]);
+  React.useEffect(() => { requestKey.current = createIdempotencyKey("booking"); }, [riderId, wheelchairRequired, escortRequired, tripType, serviceType, tripPurpose, fundingSource]);
 
   function submit() {
     const validationError = validateForm(form);
     if (validationError) {
       Alert.alert('Missing Information', validationError);
+      return;
+    }
+    if (profile?.tripPurposes?.length && !tripPurpose) {
+      Alert.alert('Missing Information', 'Choose a trip purpose.');
+      return;
+    }
+    if (profile?.fundingSources?.length && !fundingSource) {
+      Alert.alert('Missing Information', 'Choose a funding source.');
       return;
     }
     if (guardian && !riderId) { Alert.alert('Choose a rider', 'Select the rider for this booking.'); return; }
@@ -125,6 +169,38 @@ export default function RiderSchedulePage() {
     Alert.alert('Review request', `${form.pickupAddressLine1} → ${form.dropoffAddressLine1}\nPickup: ${form.scheduledPickupAt.replace('T', ' ')}${tripType === 'ROUND_TRIP' ? `\nReturn: ${form.returnPickupAt.replace('T', ' ')}` : ''}`, [
       { text: 'Edit', style: 'cancel' }, { text: 'Request ride', onPress: () => createRide() },
     ]);
+  }
+
+  if (capabilitiesLoading) {
+    return (
+      <FormScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <AppCard><Text style={styles.note}>Loading tenant booking settings…</Text></AppCard>
+      </FormScrollView>
+    );
+  }
+  if (capabilitiesError || !capabilities) {
+    return (
+      <FormScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <AppCard>
+          <Text style={styles.note}>Booking settings could not be loaded.</Text>
+          <AppButton label="Retry" onPress={() => void retryCapabilities()} />
+        </AppCard>
+      </FormScrollView>
+    );
+  }
+  if (!bookingAllowed) {
+    return (
+      <FormScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <AppCard>
+          <SectionHeader title="Booking unavailable" />
+          <Text style={styles.note}>
+            {guardian
+              ? 'Guardian booking is disabled for this transportation provider.'
+              : 'Rider self-service booking is disabled for this transportation provider.'}
+          </Text>
+        </AppCard>
+      </FormScrollView>
+    );
   }
 
   return (
@@ -157,10 +233,40 @@ export default function RiderSchedulePage() {
         </View>
       </AppCard>
 
+      {profile?.tripPurposes?.length || profile?.fundingSources?.length ? (
+        <AppCard>
+          <SectionHeader title="Trip purpose and funding" />
+          {profile.tripPurposes?.length ? (
+            <View style={styles.optionRowWrap}>
+              {profile.tripPurposes.map((purpose) => (
+                <OptionPill
+                  key={purpose}
+                  label={purpose.replace(/_/g, ' ')}
+                  active={tripPurpose === purpose}
+                  onPress={() => setTripPurpose(purpose)}
+                />
+              ))}
+            </View>
+          ) : null}
+          {profile.fundingSources?.length ? (
+            <View style={styles.optionRowWrap}>
+              {profile.fundingSources.map((source) => (
+                <OptionPill
+                  key={source}
+                  label={source.replace(/_/g, ' ')}
+                  active={fundingSource === source}
+                  onPress={() => setFundingSource(source)}
+                />
+              ))}
+            </View>
+          ) : null}
+        </AppCard>
+      ) : null}
+
       <AppCard>
         <SectionHeader title="Service" />
         <View style={styles.optionRowWrap}>
-          {SERVICE_OPTIONS.map((option) => (
+          {serviceOptions.map((option) => (
             <OptionPill
               key={option.value}
               label={option.label}
@@ -202,10 +308,10 @@ export default function RiderSchedulePage() {
       </AppCard>
 
       <AppCard>
-        <SectionHeader title="Trip time and assistance" subtitle={`Company timezone: ${capabilities?.operationalSettings.timezone ?? "loading…"}`} />
+        <SectionHeader title="Trip time and assistance" subtitle={`Company timezone: ${capabilities.operationalSettings.timezone}`} />
         <View style={styles.fields}>
-          <DateTimeField timezone={capabilities?.operationalSettings.timezone} label="Pickup" value={form.scheduledPickupAt} onChange={v => update('scheduledPickupAt', v)} />
-          {tripType === 'ROUND_TRIP' ? <><DateTimeField timezone={capabilities?.operationalSettings.timezone} label="Return pickup" value={form.returnPickupAt} onChange={v => update('returnPickupAt', v)} /><DateTimeField timezone={capabilities?.operationalSettings.timezone} label="Return drop-off" value={form.returnDropoffAt} onChange={v => update('returnDropoffAt', v)} /></> : null}
+          <DateTimeField timezone={capabilities.operationalSettings.timezone} label="Pickup" value={form.scheduledPickupAt} onChange={v => update('scheduledPickupAt', v)} />
+          {tripType === 'ROUND_TRIP' ? <><DateTimeField timezone={capabilities.operationalSettings.timezone} label="Return pickup" value={form.returnPickupAt} onChange={v => update('returnPickupAt', v)} /><DateTimeField timezone={capabilities.operationalSettings.timezone} label="Return drop-off" value={form.returnDropoffAt} onChange={v => update('returnDropoffAt', v)} /></> : null}
           <View style={styles.assistanceRow}><Text style={styles.assistanceLabel}>Wheelchair required</Text><Switch trackColor={{ false: colors.borderStrong, true: colors.primary }} thumbColor={colors.white} accessibilityLabel="Wheelchair required" value={wheelchairRequired} onValueChange={setWheelchairRequired} /></View>
           <View style={styles.assistanceRow}><Text style={styles.assistanceLabel}>Escort required</Text><Switch trackColor={{ false: colors.borderStrong, true: colors.primary }} thumbColor={colors.white} accessibilityLabel="Escort required" value={escortRequired} onValueChange={setEscortRequired} /></View>
           <AppInput
@@ -269,10 +375,18 @@ function validateForm(form: FormState): string | null {
   return null;
 }
 
-function buildPayload(form: FormState, serviceType: ServiceType, tripType: TripType) {
+function buildPayload(
+  form: FormState,
+  serviceType: ServiceType,
+  tripType: TripType,
+  tripPurpose?: TripPurpose,
+  fundingSource?: FundingSource,
+) {
   return {
     serviceType,
     tripType,
+    tripPurpose,
+    fundingSource,
     pickupAddressLine1: form.pickupAddressLine1.trim(),
     pickupCity: form.pickupCity.trim(),
     pickupState: form.pickupState.trim(),

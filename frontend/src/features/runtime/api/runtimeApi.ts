@@ -1,4 +1,5 @@
 import { apiClient, unwrapResponse } from "../../../shared/api/client";
+import type { RuntimeServiceProfileResponse } from "../../../shared/api/generated/contracts";
 
 export interface RuntimeBranding {
   displayName: string;
@@ -94,6 +95,7 @@ export interface RuntimeTenantCapabilities {
     allowRoundTripRides?: boolean;
   };
   moduleAccess: RuntimeModuleAccess;
+  serviceProfile: RuntimeServiceProfileResponse;
 }
 
 export const runtimeApi = {

@@ -13,10 +13,15 @@ public class ReportAccessService {
 
     private final CurrentAuthenticatedUserService currentAuthenticatedUserService;
     private final com.transportplatform.tms.features.saas.application.TenantModulePolicy modules;
+    private final com.transportplatform.tms.features.settings.application.TenantServiceConfigurationService
+            serviceConfiguration;
 
-    public ReportAccessService(CurrentAuthenticatedUserService currentAuthenticatedUserService, com.transportplatform.tms.features.saas.application.TenantModulePolicy modules) {
+    public ReportAccessService(CurrentAuthenticatedUserService currentAuthenticatedUserService,
+            com.transportplatform.tms.features.saas.application.TenantModulePolicy modules,
+            com.transportplatform.tms.features.settings.application.TenantServiceConfigurationService serviceConfiguration) {
         this.currentAuthenticatedUserService = currentAuthenticatedUserService;
         this.modules = modules;
+        this.serviceConfiguration = serviceConfiguration;
     }
 
     public AuthenticatedUser requireCompanyAdmin() {
@@ -48,8 +53,10 @@ public class ReportAccessService {
     }
     public AuthenticatedUser requireReportUser() {
         var user = currentAuthenticatedUserService.requireCurrentUser();
-        if (java.util.Arrays.stream(com.transportplatform.tms.features.report.domain.ReportType.values()).noneMatch(t -> canAccess(user, t))
-                || user.tenantId() == null || user.tenantId().isBlank())
+        if (user.tenantId() == null || user.tenantId().isBlank()
+                || java.util.Arrays.stream(com.transportplatform.tms.features.report.domain.ReportType.values())
+                        .noneMatch(t -> canAccess(user, t)
+                                && serviceConfiguration.isReportEnabled(user.tenantId(), t)))
             throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, "Your account cannot access reports.");
         modules.requireEnabled(user.tenantId(), "REPORTS");
         return user;

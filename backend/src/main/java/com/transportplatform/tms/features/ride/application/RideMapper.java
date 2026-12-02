@@ -14,6 +14,25 @@ public class RideMapper {
             RideUpsertRequest request,
             RideReferenceValidationService.ResolvedReferences references) {
         schedule.validate(ride.getTenantId(),request,ride.getId() == null);
+        schedule.validateMedicaidEligibility(
+                ride.getTenantId(), request.serviceType(), references.rider(),
+                request.scheduledPickupAt().toLocalDate());
+        applyFields(ride, request, references);
+    }
+
+    public void applyPortal(Ride ride,
+            RideUpsertRequest request,
+            RideReferenceValidationService.ResolvedReferences references) {
+        schedule.validate(ride.getTenantId(), request, true, false);
+        schedule.validateMedicaidEligibility(
+                ride.getTenantId(), request.serviceType(), references.rider(),
+                request.scheduledPickupAt().toLocalDate());
+        applyFields(ride, request, references);
+    }
+
+    private void applyFields(Ride ride,
+            RideUpsertRequest request,
+            RideReferenceValidationService.ResolvedReferences references) {
         ride.setRider(references.rider());
         ride.setGuardian(references.guardian());
         ride.setOrganization(references.organization());
@@ -21,6 +40,8 @@ public class RideMapper {
         ride.setServiceArea(references.serviceArea());
         ride.setServiceType(request.serviceType());
         ride.setTripType(request.tripType());
+        ride.setTripPurpose(request.tripPurpose());
+        ride.setFundingSource(request.fundingSource());
         ride.setPickupAddressLine1(request.pickupAddressLine1().trim());
         ride.setPickupAddressLine2(trimToNull(request.pickupAddressLine2()));
         ride.setPickupCity(request.pickupCity().trim());
@@ -66,6 +87,8 @@ public class RideMapper {
                 ride.getServiceArea() == null ? null : ride.getServiceArea().getName(),
                 ride.getServiceType(),
                 ride.getTripType(),
+                ride.getTripPurpose(),
+                ride.getFundingSource(),
                 ride.getPickupAddressLine1(),
                 ride.getPickupAddressLine2(),
                 ride.getPickupCity(),

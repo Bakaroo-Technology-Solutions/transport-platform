@@ -27,6 +27,7 @@ import {
   type CompanySettingsRecord,
 } from "../api/settingsApi";
 import { getApiErrorMessage } from "../../../shared/api/client";
+import { TenantServiceProfileSettings } from "../components/TenantServiceProfileSettings";
 
 function toPayload(settings: CompanySettingsRecord): CompanySettingsPayload {
   return {
@@ -217,6 +218,7 @@ export function CompanySettingsPage() {
       </Stack>
 
       {error ? <Alert severity="error">{error}</Alert> : null}
+      <TenantServiceProfileSettings />
 
       {loading ? (
         <LoadingState />

@@ -24,6 +24,7 @@ import {
   riderMobilityNeedOptions,
   riderTypeOptions,
 } from "../api/ridersApi";
+import { useRuntimeCapabilities } from "../../runtime/context/RuntimeCapabilitiesContext";
 
 interface RiderUpsertDialogProps {
   open: boolean;
@@ -40,6 +41,8 @@ function emptyForm(): RiderPayload {
     middleName: "",
     lastName: "",
     dateOfBirth: "",
+    medicaidEligibilityVerified: false,
+    medicaidEligibilityThrough: "",
     gender: null,
     email: "",
     primaryPhone: "",
@@ -86,6 +89,9 @@ export function RiderUpsertDialog({
   onClose,
   onSubmit,
 }: RiderUpsertDialogProps) {
+  const { capabilities } = useRuntimeCapabilities();
+  const requiredRiderInformation =
+    capabilities?.serviceProfile?.requiredRiderInformation ?? [];
   const [form, setForm] = useState<RiderPayload>(emptyForm());
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -104,6 +110,8 @@ export function RiderUpsertDialog({
       middleName: toFormValue(rider.middleName),
       lastName: rider.lastName,
       dateOfBirth: toFormValue(rider.dateOfBirth),
+      medicaidEligibilityVerified: rider.medicaidEligibilityVerified,
+      medicaidEligibilityThrough: toFormValue(rider.medicaidEligibilityThrough),
       gender: rider.gender,
       email: toFormValue(rider.email),
       primaryPhone: rider.primaryPhone,
@@ -161,6 +169,25 @@ export function RiderUpsertDialog({
     if (!form.lastName.trim()) {
       nextErrors.lastName = "Last name is required.";
     }
+    if (requiredRiderInformation.includes("DATE_OF_BIRTH") && !form.dateOfBirth) {
+      nextErrors.dateOfBirth = "Date of birth is required by this tenant.";
+    }
+    if (requiredRiderInformation.includes("EMAIL") && !form.email?.trim()) {
+      nextErrors.email = "Email is required by this tenant.";
+    }
+    if (requiredRiderInformation.includes("HOME_ADDRESS") && !form.homeAddressLine1?.trim()) {
+      nextErrors.homeAddressLine1 = "Home address is required by this tenant.";
+    }
+    if (requiredRiderInformation.includes("EMERGENCY_CONTACT")
+      && (!form.emergencyContactName?.trim() || !form.emergencyContactPhone?.trim())) {
+      nextErrors.emergencyContactName = "Emergency contact name and phone are required by this tenant.";
+    }
+    if (requiredRiderInformation.includes("MOBILITY_NEEDS") && !form.mobilityNeeds.length) {
+      nextErrors.mobilityNeeds = "At least one mobility need is required by this tenant.";
+    }
+    if (requiredRiderInformation.includes("ORGANIZATION") && !form.organizationId) {
+      nextErrors.organizationId = "An organization is required by this tenant.";
+    }
     if (!form.primaryPhone.trim()) {
       nextErrors.primaryPhone = "Primary phone is required.";
     } else if (!phonePattern.test(form.primaryPhone)) {
@@ -202,6 +229,9 @@ export function RiderUpsertDialog({
     ) {
       nextErrors.preferredDropoffWindowEnd =
         "Dropoff window end must be later than the start.";
+    }
+    if (form.medicaidEligibilityVerified && !form.medicaidEligibilityThrough) {
+      nextErrors.medicaidEligibilityThrough = "An eligibility-through date is required when verification is active.";
     }
     if ((form.organizationId ?? 0) < 0) {
       nextErrors.organizationId =
@@ -283,6 +313,7 @@ export function RiderUpsertDialog({
               <TextField
                 label="Date of Birth"
                 type="date"
+                required={requiredRiderInformation.includes("DATE_OF_BIRTH")}
                 value={form.dateOfBirth ?? ""}
                 onChange={(event) =>
                   updateField("dateOfBirth", event.target.value)
@@ -338,6 +369,7 @@ export function RiderUpsertDialog({
             <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
               <TextField
                 label="Email"
+                required={requiredRiderInformation.includes("EMAIL")}
                 value={form.email ?? ""}
                 onChange={(event) => updateField("email", event.target.value)}
                 error={Boolean(errors.email)}
@@ -374,10 +406,13 @@ export function RiderUpsertDialog({
             <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
               <TextField
                 label="Home Address Line 1"
+                required={requiredRiderInformation.includes("HOME_ADDRESS")}
                 value={form.homeAddressLine1 ?? ""}
                 onChange={(event) =>
                   updateField("homeAddressLine1", event.target.value)
                 }
+                error={Boolean(errors.homeAddressLine1)}
+                helperText={errors.homeAddressLine1}
                 fullWidth
               />
               <TextField
@@ -415,6 +450,34 @@ export function RiderUpsertDialog({
                 fullWidth
               />
             </Stack>
+          </Stack>
+
+          <Stack spacing={2}>
+            <Typography variant="overline" color="secondary.main">
+              Medicaid Eligibility
+            </Typography>
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={form.medicaidEligibilityVerified ?? false}
+                  onChange={(event) => updateField("medicaidEligibilityVerified", event.target.checked)}
+                />
+              }
+              label="Eligibility verified"
+            />
+            {form.medicaidEligibilityVerified ? (
+              <TextField
+                label="Eligibility Through"
+                type="date"
+                required
+                value={form.medicaidEligibilityThrough ?? ""}
+                onChange={(event) => updateField("medicaidEligibilityThrough", event.target.value)}
+                error={Boolean(errors.medicaidEligibilityThrough)}
+                helperText={errors.medicaidEligibilityThrough}
+                InputLabelProps={{ shrink: true }}
+                fullWidth
+              />
+            ) : null}
           </Stack>
 
           <Stack spacing={2}>
@@ -526,7 +589,9 @@ export function RiderUpsertDialog({
                 multiple: true,
                 renderValue: (selected) => (selected as string[]).join(", "),
               }}
-              helperText="Record the core mobility support needs relevant for future scheduling and dispatch."
+              required={requiredRiderInformation.includes("MOBILITY_NEEDS")}
+              error={Boolean(errors.mobilityNeeds)}
+              helperText={errors.mobilityNeeds ?? "Record the mobility support needs relevant for future scheduling and dispatch."}
               fullWidth
             >
               {riderMobilityNeedOptions.map((value) => (
@@ -588,14 +653,18 @@ export function RiderUpsertDialog({
             <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
               <TextField
                 label="Emergency Contact Name"
+                required={requiredRiderInformation.includes("EMERGENCY_CONTACT")}
                 value={form.emergencyContactName ?? ""}
                 onChange={(event) =>
                   updateField("emergencyContactName", event.target.value)
                 }
+                error={Boolean(errors.emergencyContactName)}
+                helperText={errors.emergencyContactName}
                 fullWidth
               />
               <TextField
                 label="Emergency Contact Phone"
+                required={requiredRiderInformation.includes("EMERGENCY_CONTACT")}
                 value={form.emergencyContactPhone ?? ""}
                 onChange={(event) =>
                   updateField("emergencyContactPhone", event.target.value)

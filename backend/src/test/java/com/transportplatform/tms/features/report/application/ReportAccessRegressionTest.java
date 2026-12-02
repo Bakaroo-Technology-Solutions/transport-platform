@@ -10,7 +10,10 @@ import static org.mockito.Mockito.*;
 import static org.junit.jupiter.api.Assertions.*;
 class ReportAccessRegressionTest {
     @Test void billingAndComplianceAreLimitedToTheirOwnReportCategories() {
-        var current=mock(CurrentAuthenticatedUserService.class);var access=new ReportAccessService(current,mock(TenantModulePolicy.class));
+        var current=mock(CurrentAuthenticatedUserService.class);
+        var configuration=mock(com.transportplatform.tms.features.settings.application.TenantServiceConfigurationService.class);
+        when(configuration.isReportEnabled(anyString(), any())).thenReturn(true);
+        var access=new ReportAccessService(current,mock(TenantModulePolicy.class),configuration);
         when(current.requireCurrentUser()).thenReturn(user("ROLE_BILLING_ADMIN"));
         assertEquals("tenant-a",access.requireReport(ReportType.INVOICE).tenantId());
         access.requireReport(ReportType.PAYMENT);

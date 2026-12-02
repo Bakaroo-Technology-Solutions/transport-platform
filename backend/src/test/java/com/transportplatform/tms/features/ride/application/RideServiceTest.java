@@ -68,7 +68,7 @@ class RideServiceTest {
                                 rideRepository,
                                 rideAccessService,
                                 rideReferenceValidationService,
-                                new RideMapper(new RideScheduleValidator(org.mockito.Mockito.mock(com.transportplatform.tms.features.settings.domain.TenantSettingsRepository.class))),
+                                new RideMapper(new RideScheduleValidator(org.mockito.Mockito.mock(com.transportplatform.tms.features.settings.domain.TenantSettingsRepository.class), org.mockito.Mockito.mock(com.transportplatform.tms.features.settings.application.TenantServiceConfigurationService.class))),
                                 rideCodeGenerator,
                                 rideEventService,
                                 auditLogService,
@@ -103,7 +103,7 @@ class RideServiceTest {
                                 rideRepository,
                                 rideAccessService,
                                 rideReferenceValidationService,
-                                new RideMapper(new RideScheduleValidator(org.mockito.Mockito.mock(com.transportplatform.tms.features.settings.domain.TenantSettingsRepository.class))),
+                                new RideMapper(new RideScheduleValidator(org.mockito.Mockito.mock(com.transportplatform.tms.features.settings.domain.TenantSettingsRepository.class), org.mockito.Mockito.mock(com.transportplatform.tms.features.settings.application.TenantServiceConfigurationService.class))),
                                 rideCodeGenerator,
                                 rideEventService,
                                 auditLogService,
@@ -134,7 +134,7 @@ class RideServiceTest {
                                 rideRepository,
                                 rideAccessService,
                                 rideReferenceValidationService,
-                                new RideMapper(new RideScheduleValidator(org.mockito.Mockito.mock(com.transportplatform.tms.features.settings.domain.TenantSettingsRepository.class))),
+                                new RideMapper(new RideScheduleValidator(org.mockito.Mockito.mock(com.transportplatform.tms.features.settings.domain.TenantSettingsRepository.class), org.mockito.Mockito.mock(com.transportplatform.tms.features.settings.application.TenantServiceConfigurationService.class))),
                                 rideCodeGenerator,
                                 rideEventService,
                                 auditLogService,
@@ -237,7 +237,9 @@ class RideServiceTest {
                                 "Operational note",
                                 RidePriorityLevel.STANDARD,
                                 RideBillingType.CONTRACT,
-                                status);
+                                status,
+                                null,
+                                null);
         }
 
         private RideUpsertRequest buildRoundTripRequestWithoutReturn() {
@@ -273,6 +275,8 @@ class RideServiceTest {
                                 null,
                                 RidePriorityLevel.STANDARD,
                                 RideBillingType.CONTRACT,
-                                RideStatus.REQUESTED);
+                                RideStatus.REQUESTED,
+                                null,
+                                null);
         }
 }

@@ -5,6 +5,8 @@ import com.transportplatform.tms.features.ride.domain.RideBillingType;
 import com.transportplatform.tms.features.ride.domain.RidePriorityLevel;
 import com.transportplatform.tms.features.ride.domain.RideStatus;
 import com.transportplatform.tms.features.ride.domain.RideTripType;
+import com.transportplatform.tms.features.ride.domain.RidePurpose;
+import com.transportplatform.tms.features.settings.domain.FundingSource;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -44,5 +46,7 @@ public record RideUpsertRequest(
         @Size(max = 2000, message = "Operational notes must be 2000 characters or fewer.") String operationalNotes,
         RidePriorityLevel priorityLevel,
         RideBillingType billingType,
-        RideStatus status) {
+        RideStatus status,
+        RidePurpose tripPurpose,
+        FundingSource fundingSource) {
 }

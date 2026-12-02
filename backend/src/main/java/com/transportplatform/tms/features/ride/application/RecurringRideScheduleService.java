@@ -19,6 +19,8 @@ import com.transportplatform.tms.features.ride.domain.RideRepository;
 import com.transportplatform.tms.features.ride.domain.RideStatus;
 import com.transportplatform.tms.features.ride.domain.RideTripType;
 import com.transportplatform.tms.features.rideevent.application.RideEventService;
+import com.transportplatform.tms.features.settings.application.TenantServiceConfigurationService;
+import com.transportplatform.tms.features.settings.domain.FundingSource;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -33,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class RecurringRideScheduleService {
+    private final TenantServiceConfigurationService serviceConfiguration;
     @org.springframework.beans.factory.annotation.Autowired
     private RideJourneyService journeys;
 
@@ -57,7 +60,9 @@ public class RecurringRideScheduleService {
             RideCodeGenerator rideCodeGenerator,
             RideEventService rideEventService,
             AuditLogService auditLogService,
-            Clock clock, com.transportplatform.tms.features.settings.domain.TenantSettingsRepository operationalSettings) {
+            Clock clock,
+            com.transportplatform.tms.features.settings.domain.TenantSettingsRepository operationalSettings,
+            TenantServiceConfigurationService serviceConfiguration) {
         this.recurringRideScheduleRepository = recurringRideScheduleRepository;
         this.rideRepository = rideRepository;
         this.rideAccessService = rideAccessService;
@@ -69,6 +74,7 @@ public class RecurringRideScheduleService {
         this.auditLogService = auditLogService;
         this.clock = clock;
         this.operationalSettings = operationalSettings;
+        this.serviceConfiguration = serviceConfiguration;
     }
 
     @Transactional(readOnly = true)
@@ -119,6 +125,9 @@ public class RecurringRideScheduleService {
     public RecurringRideScheduleResponse createCompanyRecurringRideSchedule(
             RecurringRideScheduleUpsertRequest request) {
         String tenantId = rideAccessService.requireCompanyTenantId();
+        serviceConfiguration.validateRidePolicy(
+                tenantId, request.serviceType(), request.tripPurpose(), request.fundingSource(),
+                request.billingType(), true, true);
         RideReferenceValidationService.ResolvedReferences references = rideReferenceValidationService.resolve(
                 tenantId,
                 request.riderId(),
@@ -126,6 +135,8 @@ public class RecurringRideScheduleService {
                 request.organizationId(),
                 request.contractId(),
                 request.serviceAreaId());
+        serviceConfiguration.validateMedicaidEligibility(
+                tenantId, request.serviceType(), references.rider(), request.startDate());
         RecurringRideSchedule schedule = new RecurringRideSchedule();
         schedule.setTenantId(tenantId);
         schedule.setRecurrenceCode(recurringRideCodeGenerator.generate(tenantId));
@@ -143,6 +154,9 @@ public class RecurringRideScheduleService {
             RecurringRideScheduleUpsertRequest request) {
         RecurringRideSchedule schedule = rideAccessService.findRecurringRideScheduleForCompanyScope(recurrenceId);
         RideRecurrenceStatusWorkflow.ensureCanEdit(schedule.getStatus());
+        serviceConfiguration.validateRidePolicy(
+                schedule.getTenantId(), request.serviceType(), request.tripPurpose(), request.fundingSource(),
+                request.billingType(), false, true);
         RideReferenceValidationService.ResolvedReferences references = rideReferenceValidationService.resolve(
                 schedule.getTenantId(),
                 request.riderId(),
@@ -150,6 +164,8 @@ public class RecurringRideScheduleService {
                 request.organizationId(),
                 request.contractId(),
                 request.serviceAreaId());
+        serviceConfiguration.validateMedicaidEligibility(
+                schedule.getTenantId(), request.serviceType(), references.rider(), request.startDate());
         Object oldSnapshot = snapshot(schedule);
         recurringRideScheduleMapper.apply(schedule, request, references);
         validateBusinessRules(schedule);
@@ -239,6 +255,23 @@ public class RecurringRideScheduleService {
                 duplicateCount++;
                 continue;
             }
+            LocalDateTime scheduledDropoffAt = schedule.getScheduledDropoffTime() == null
+                    ? null
+                    : LocalDateTime.of(date, schedule.getScheduledDropoffTime());
+            LocalDateTime returnPickupAt = schedule.getReturnPickupTime() == null
+                    ? null
+                    : LocalDateTime.of(date, schedule.getReturnPickupTime());
+            LocalDateTime returnDropoffAt = schedule.getReturnDropoffTime() == null
+                    ? null
+                    : LocalDateTime.of(date, schedule.getReturnDropoffTime());
+            serviceConfiguration.validateRidePolicy(
+                    schedule.getTenantId(), schedule.getServiceType(), schedule.getTripPurpose(),
+                    schedule.getFundingSource(), schedule.getBillingType(), true, true);
+            serviceConfiguration.validateSchedule(
+                    schedule.getTenantId(), new TenantServiceConfigurationService.LocalDateTimePair(
+                                    scheduledPickupAt, scheduledDropoffAt, returnPickupAt, returnDropoffAt));
+            serviceConfiguration.validateMedicaidEligibility(
+                    schedule.getTenantId(), schedule.getServiceType(), schedule.getRider(), date);
             Ride ride = new Ride();
             ride.setTenantId(schedule.getTenantId());
             ride.setRideNumber(rideCodeGenerator.generate(schedule.getTenantId()));
@@ -249,6 +282,8 @@ public class RecurringRideScheduleService {
             ride.setServiceArea(schedule.getServiceArea());
             ride.setServiceType(schedule.getServiceType());
             ride.setTripType(schedule.getTripType());
+            ride.setTripPurpose(schedule.getTripPurpose());
+            ride.setFundingSource(schedule.getFundingSource());
             ride.setPickupAddressLine1(schedule.getPickupAddressLine1());
             ride.setPickupAddressLine2(schedule.getPickupAddressLine2());
             ride.setPickupCity(schedule.getPickupCity());
@@ -262,15 +297,9 @@ public class RecurringRideScheduleService {
             ride.setDropoffZipCode(schedule.getDropoffZipCode());
             ride.setDropoffCountry(schedule.getDropoffCountry());
             ride.setScheduledPickupAt(scheduledPickupAt);
-            ride.setScheduledDropoffAt(schedule.getScheduledDropoffTime() == null
-                    ? null
-                    : LocalDateTime.of(date, schedule.getScheduledDropoffTime()));
-            ride.setReturnPickupAt(schedule.getReturnPickupTime() == null
-                    ? null
-                    : LocalDateTime.of(date, schedule.getReturnPickupTime()));
-            ride.setReturnDropoffAt(schedule.getReturnDropoffTime() == null
-                    ? null
-                    : LocalDateTime.of(date, schedule.getReturnDropoffTime()));
+            ride.setScheduledDropoffAt(scheduledDropoffAt);
+            ride.setReturnPickupAt(returnPickupAt);
+            ride.setReturnDropoffAt(returnDropoffAt);
             ride.setWheelchairRequired(schedule.isWheelchairRequired());
             ride.setEscortRequired(schedule.isEscortRequired());
             ride.setCompanionCount(schedule.getCompanionCount());
@@ -279,7 +308,9 @@ public class RecurringRideScheduleService {
             ride.setBillingType(schedule.getBillingType());
             ride.setQuotedPrice(schedule.getPricePerRide());
             ride.setRecurrenceSchedule(schedule);
-            ride.setStatus(RideStatus.SCHEDULED);
+            ride.setStatus(serviceConfiguration.requiresTripApproval(schedule.getTenantId())
+                    ? RideStatus.REQUESTED
+                    : RideStatus.SCHEDULED);
             for (var time : new LocalDateTime[] {ride.getScheduledPickupAt(), ride.getScheduledDropoffAt(), ride.getReturnPickupAt(), ride.getReturnDropoffAt()}) {
                 if (time != null && zone.getRules().getValidOffsets(time).size() != 1) {
                     throw validationFailure("A generated time is ambiguous or unavailable during daylight saving. Add that date to skipped dates and arrange an explicit replacement trip.");
@@ -432,6 +463,8 @@ public class RecurringRideScheduleService {
         values.put("contractId", schedule.getContract() == null ? null : schedule.getContract().getId());
         values.put("serviceType", schedule.getServiceType() == null ? null : schedule.getServiceType().name());
         values.put("tripType", schedule.getTripType() == null ? null : schedule.getTripType().name());
+        values.put("tripPurpose", schedule.getTripPurpose() == null ? null : schedule.getTripPurpose().name());
+        values.put("fundingSource", schedule.getFundingSource() == null ? null : schedule.getFundingSource().name());
         values.put("pattern",
                 schedule.getRecurrencePatternType() == null ? null : schedule.getRecurrencePatternType().name());
         values.put("daysOfWeek", schedule.getDaysOfWeek());

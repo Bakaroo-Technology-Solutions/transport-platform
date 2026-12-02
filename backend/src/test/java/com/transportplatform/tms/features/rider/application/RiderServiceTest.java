@@ -44,6 +44,9 @@ class RiderServiceTest {
     @Mock
     private AuditLogService auditLogService;
 
+    @Mock
+    private com.transportplatform.tms.features.settings.application.TenantServiceConfigurationService serviceConfiguration;
+
     @Test
     void companyRiderCreationUsesTenantScopeAndPendingDefault() {
         RiderService riderService = new RiderService(
@@ -55,7 +58,9 @@ class RiderServiceTest {
                 riderCodeGenerator,
                 organizationValidationService,
                 auditLogService,
-                Clock.fixed(Instant.parse("2026-03-31T12:00:00Z"), ZoneOffset.UTC), org.mockito.Mockito.mock(com.transportplatform.tms.common.privacy.PhiCipher.class));
+                Clock.fixed(Instant.parse("2026-03-31T12:00:00Z"), ZoneOffset.UTC),
+                org.mockito.Mockito.mock(com.transportplatform.tms.common.privacy.PhiCipher.class),
+                serviceConfiguration);
 
         org.springframework.test.util.ReflectionTestUtils.setField(riderService, "entitlements", org.mockito.Mockito.mock(com.transportplatform.tms.features.saas.application.TenantEntitlementService.class));
         when(riderAccessService.requireCompanyTenantId()).thenReturn("tenant-123");
@@ -67,6 +72,8 @@ class RiderServiceTest {
                 "Taylor",
                 null,
                 "Jordan",
+                null,
+                null,
                 null,
                 null,
                 "taylor@example.com",

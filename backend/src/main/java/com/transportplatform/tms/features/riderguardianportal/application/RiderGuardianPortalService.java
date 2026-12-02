@@ -75,6 +75,9 @@ public class RiderGuardianPortalService {
     @org.springframework.beans.factory.annotation.Autowired private com.transportplatform.tms.features.route.application.AutomaticRouteCompletionService routeCompletion;
     @org.springframework.beans.factory.annotation.Autowired
     private com.transportplatform.tms.features.billing.application.PortalInvoiceTotals portalTotals;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.transportplatform.tms.features.settings.application.TenantServiceConfigurationService
+            serviceConfiguration;
 
     private static final Set<RideStatus> UPCOMING_RIDE_STATUSES = Set.of(
             RideStatus.REQUESTED,
@@ -212,6 +215,7 @@ public class RiderGuardianPortalService {
             rider.setEmergencyContactPhone(trimToNull(request.emergencyContactPhone()));
             rider.setEmergencyContactRelationship(trimToNull(request.emergencyContactRelationship()));
             rider.setNotes(trimToNull(request.notes()));
+            serviceConfiguration.validateRiderInformation(scope.user().tenantId(), rider);
             recordAudit(scope.user().tenantId(), "RIDER_PORTAL", "PROFILE_UPDATED", "RIDER", rider.getId().toString(),
                     "Rider portal profile updated.", oldSnapshot, snapshotRider(rider));
         } else {
@@ -340,8 +344,60 @@ public class RiderGuardianPortalService {
 
     @Transactional
     public RiderGuardianPortalRideDetailResponse createRide(RiderGuardianPortalRideCreateRequest request) {
-        throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
-                "Trips are created and assigned by your transport provider.");
+        var scope = accessService.resolveCurrentScope();
+        boolean guardianBooking = scope.scopeType() == PortalSubjectType.GUARDIAN;
+        serviceConfiguration.requireBookingAllowed(scope.user().tenantId(), guardianBooking);
+
+        Rider rider;
+        Long guardianId;
+        if (guardianBooking) {
+            if (request.riderId() == null) {
+                throw new ApiException(ErrorCode.VALIDATION_FAILED, HttpStatus.BAD_REQUEST,
+                        "Select a linked rider for this booking.");
+            }
+            rider = scope.linkedRiders().stream()
+                    .filter(linked -> linked.getId().equals(request.riderId()))
+                    .findFirst()
+                    .orElseThrow(() -> new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
+                            "The selected rider is not linked to this guardian account."));
+            guardianId = scope.guardian().getId();
+            if (request.guardianId() != null && !request.guardianId().equals(guardianId)) {
+                throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
+                        "A guardian can only book rides using their own linked account.");
+            }
+        } else {
+            rider = scope.rider();
+            if (request.riderId() != null && !request.riderId().equals(rider.getId())) {
+                throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
+                        "A rider can only book rides for their own profile.");
+            }
+            guardianId = request.guardianId();
+            if (guardianId != null && scope.links().stream()
+                    .noneMatch(link -> link.getGuardian().getId().equals(guardianId)
+                            && link.isAuthorizedForPickup())) {
+                throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
+                        "The selected guardian is not authorized for this rider.");
+            }
+        }
+
+        mutationTenants.lockForDispatch(scope.user().tenantId())
+                .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, HttpStatus.NOT_FOUND,
+                        "Tenant was not found."));
+        var references = rideReferenceValidationService.resolve(
+                scope.user().tenantId(), rider.getId(), guardianId, null, null, null);
+        Ride ride = new Ride();
+        ride.setTenantId(scope.user().tenantId());
+        ride.setRideNumber(rideCodeGenerator.generate(ride.getTenantId()));
+        ride.setStatus(RideStatus.REQUESTED);
+        RideUpsertRequest rideRequest = toUpsertRequest(request, rider.getId(), guardianId);
+        rideMapper.applyPortal(ride, rideRequest, references);
+        Ride saved = rideRepository.save(ride);
+        rideRepository.flush();
+        rideEventService.recordRideCreated(saved, "Ride requested from the rider or guardian portal.");
+        recordAudit(saved.getTenantId(), "RIDER_PORTAL", "RIDE_REQUESTED", "RIDE",
+                saved.getId().toString(), "Ride " + saved.getRideNumber() + " was requested from the portal.",
+                null, snapshotRide(saved));
+        return toRideDetail(saved);
     }
 
     @Transactional(readOnly = true)
@@ -679,7 +735,9 @@ public class RiderGuardianPortalService {
                 null,
                 null,
                 null,
-                RideStatus.REQUESTED);
+                RideStatus.REQUESTED,
+                request.tripPurpose(),
+                request.fundingSource());
     }
 
     private Long resolveRequestedRiderId(RiderGuardianPortalAccessService.ResolvedRiderGuardianScope scope,

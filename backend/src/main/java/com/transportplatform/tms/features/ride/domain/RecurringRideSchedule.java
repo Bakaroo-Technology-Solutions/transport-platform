@@ -7,6 +7,7 @@ import com.transportplatform.tms.features.organization.domain.ServiceArea;
 import com.transportplatform.tms.features.organization.domain.ServiceType;
 import com.transportplatform.tms.features.rider.domain.Guardian;
 import com.transportplatform.tms.features.rider.domain.Rider;
+import com.transportplatform.tms.features.settings.domain.FundingSource;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -68,6 +69,14 @@ public class RecurringRideSchedule extends AuditableEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "trip_type", nullable = false, length = 30)
     private RideTripType tripType;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "trip_purpose", length = 50)
+    private RidePurpose tripPurpose;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "funding_source", length = 50)
+    private FundingSource fundingSource;
 
     @Column(name = "pickup_address_line1", nullable = false, columnDefinition = "TEXT")
     @jakarta.persistence.Convert(converter = com.transportplatform.tms.common.privacy.PhiConverters.Text.class)
@@ -260,6 +269,22 @@ public class RecurringRideSchedule extends AuditableEntity {
 
     public void setTripType(RideTripType tripType) {
         this.tripType = tripType;
+    }
+
+    public RidePurpose getTripPurpose() {
+        return tripPurpose;
+    }
+
+    public void setTripPurpose(RidePurpose tripPurpose) {
+        this.tripPurpose = tripPurpose;
+    }
+
+    public FundingSource getFundingSource() {
+        return fundingSource;
+    }
+
+    public void setFundingSource(FundingSource fundingSource) {
+        this.fundingSource = fundingSource;
     }
 
     public String getPickupAddressLine1() {
