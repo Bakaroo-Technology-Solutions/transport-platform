@@ -656,6 +656,14 @@ export function RideDetailsPage() {
               label="Service Area"
               value={formatValue(ride.serviceAreaName)}
             />
+            <DetailField
+              label="Trip Purpose"
+              value={ride.tripPurpose?.replace(/_/g, " ") ?? "-"}
+            />
+            <DetailField
+              label="Funding Source"
+              value={ride.fundingSource?.replace(/_/g, " ") ?? "-"}
+            />
           </Stack>
         </PageCard>
 

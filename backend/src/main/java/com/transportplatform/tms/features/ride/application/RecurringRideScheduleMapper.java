@@ -21,6 +21,8 @@ public class RecurringRideScheduleMapper {
         schedule.setServiceArea(references.serviceArea());
         schedule.setServiceType(request.serviceType());
         schedule.setTripType(request.tripType());
+        schedule.setTripPurpose(request.tripPurpose());
+        schedule.setFundingSource(request.fundingSource());
         schedule.setPickupAddressLine1(request.pickupAddressLine1().trim());
         schedule.setPickupAddressLine2(trimToNull(request.pickupAddressLine2()));
         schedule.setPickupCity(request.pickupCity().trim());
@@ -74,6 +76,8 @@ public class RecurringRideScheduleMapper {
                 schedule.getServiceArea() == null ? null : schedule.getServiceArea().getName(),
                 schedule.getServiceType(),
                 schedule.getTripType(),
+                schedule.getTripPurpose(),
+                schedule.getFundingSource(),
                 schedule.getPickupAddressLine1(),
                 schedule.getPickupAddressLine2(),
                 schedule.getPickupCity(),

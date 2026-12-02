@@ -50,6 +50,14 @@ public class Rider extends AuditableEntity {
     @jakarta.persistence.Convert(converter = com.transportplatform.tms.common.privacy.PhiConverters.Date.class)
     private LocalDate dateOfBirth;
 
+    @Column(name = "medicaid_eligibility_verified", columnDefinition = "VARCHAR(512)")
+    @jakarta.persistence.Convert(converter = com.transportplatform.tms.common.privacy.PhiConverters.Flag.class)
+    private boolean medicaidEligibilityVerified;
+
+    @Column(name = "medicaid_eligibility_through", columnDefinition = "VARCHAR(512)")
+    @jakarta.persistence.Convert(converter = com.transportplatform.tms.common.privacy.PhiConverters.Date.class)
+    private LocalDate medicaidEligibilityThrough;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "gender", length = 30)
     private RiderGender gender;
@@ -230,6 +238,22 @@ public class Rider extends AuditableEntity {
 
     public void setDateOfBirth(LocalDate dateOfBirth) {
         this.dateOfBirth = dateOfBirth;
+    }
+
+    public boolean isMedicaidEligibilityVerified() {
+        return medicaidEligibilityVerified;
+    }
+
+    public void setMedicaidEligibilityVerified(boolean medicaidEligibilityVerified) {
+        this.medicaidEligibilityVerified = medicaidEligibilityVerified;
+    }
+
+    public LocalDate getMedicaidEligibilityThrough() {
+        return medicaidEligibilityThrough;
+    }
+
+    public void setMedicaidEligibilityThrough(LocalDate medicaidEligibilityThrough) {
+        this.medicaidEligibilityThrough = medicaidEligibilityThrough;
     }
 
     public RiderGender getGender() {

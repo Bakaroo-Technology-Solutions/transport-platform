@@ -4,6 +4,8 @@ import java.time.LocalDateTime;
 
 import com.transportplatform.tms.features.organization.domain.ServiceType;
 import com.transportplatform.tms.features.ride.domain.RideTripType;
+import com.transportplatform.tms.features.ride.domain.RidePurpose;
+import com.transportplatform.tms.features.settings.domain.FundingSource;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -35,5 +37,7 @@ public record RiderGuardianPortalRideCreateRequest(
         boolean wheelchairRequired,
         boolean escortRequired,
         @Min(value = 0, message = "Companion count cannot be negative.") @Max(value = 10, message = "Companion count must be 10 or fewer.") Integer companionCount,
-        @Size(max = 2000, message = "Special instructions must be 2000 characters or fewer.") String specialInstructions) {
+        @Size(max = 2000, message = "Special instructions must be 2000 characters or fewer.") String specialInstructions,
+        RidePurpose tripPurpose,
+        FundingSource fundingSource) {
 }

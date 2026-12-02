@@ -3,6 +3,7 @@ package com.transportplatform.tms.features.ride.application;
 import com.transportplatform.tms.features.ride.api.request.RideUpsertRequest;
 import com.transportplatform.tms.features.ride.api.response.RideResponse;
 import com.transportplatform.tms.features.ride.domain.Ride;
+import com.transportplatform.tms.features.ride.domain.RideTripType;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -14,6 +15,35 @@ public class RideMapper {
             RideUpsertRequest request,
             RideReferenceValidationService.ResolvedReferences references) {
         schedule.validate(ride.getTenantId(),request,ride.getId() == null);
+        validateMedicaidEligibility(ride, request, references);
+        applyFields(ride, request, references);
+    }
+
+    public void applyPortal(Ride ride,
+            RideUpsertRequest request,
+            RideReferenceValidationService.ResolvedReferences references) {
+        schedule.validate(ride.getTenantId(), request, true, false);
+        validateMedicaidEligibility(ride, request, references);
+        applyFields(ride, request, references);
+    }
+
+    private void validateMedicaidEligibility(
+            Ride ride,
+            RideUpsertRequest request,
+            RideReferenceValidationService.ResolvedReferences references) {
+        schedule.validateMedicaidEligibility(
+                ride.getTenantId(), request.serviceType(), references.rider(),
+                request.scheduledPickupAt().toLocalDate());
+        if (request.tripType() == RideTripType.ROUND_TRIP && request.returnPickupAt() != null) {
+            schedule.validateMedicaidEligibility(
+                    ride.getTenantId(), request.serviceType(), references.rider(),
+                    request.returnPickupAt().toLocalDate());
+        }
+    }
+
+    private void applyFields(Ride ride,
+            RideUpsertRequest request,
+            RideReferenceValidationService.ResolvedReferences references) {
         ride.setRider(references.rider());
         ride.setGuardian(references.guardian());
         ride.setOrganization(references.organization());
@@ -21,6 +51,8 @@ public class RideMapper {
         ride.setServiceArea(references.serviceArea());
         ride.setServiceType(request.serviceType());
         ride.setTripType(request.tripType());
+        ride.setTripPurpose(request.tripPurpose());
+        ride.setFundingSource(request.fundingSource());
         ride.setPickupAddressLine1(request.pickupAddressLine1().trim());
         ride.setPickupAddressLine2(trimToNull(request.pickupAddressLine2()));
         ride.setPickupCity(request.pickupCity().trim());
@@ -66,6 +98,8 @@ public class RideMapper {
                 ride.getServiceArea() == null ? null : ride.getServiceArea().getName(),
                 ride.getServiceType(),
                 ride.getTripType(),
+                ride.getTripPurpose(),
+                ride.getFundingSource(),
                 ride.getPickupAddressLine1(),
                 ride.getPickupAddressLine2(),
                 ride.getPickupCity(),

@@ -1,5 +1,7 @@
 table,column,context,nullable
 riders,date_of_birth,date,NULL
+riders,medicaid_eligibility_verified,flag,NULL
+riders,medicaid_eligibility_through,date,NULL
 riders,primary_phone,text,NOT NULL
 riders,alternate_phone,text,NULL
 riders,home_address_line1,text,NULL

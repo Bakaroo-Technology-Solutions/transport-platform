@@ -5,6 +5,8 @@ import com.transportplatform.tms.features.ride.domain.RideBillingType;
 import com.transportplatform.tms.features.ride.domain.RideRecurrencePatternType;
 import com.transportplatform.tms.features.ride.domain.RideRecurrenceStatus;
 import com.transportplatform.tms.features.ride.domain.RideTripType;
+import com.transportplatform.tms.features.ride.domain.RidePurpose;
+import com.transportplatform.tms.features.settings.domain.FundingSource;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.DecimalMax;
@@ -57,5 +59,7 @@ public record RecurringRideScheduleUpsertRequest(
         @Size(max = 2000, message = "Internal notes must be 2000 characters or fewer.") String internalNotes,
         @DecimalMin(value = "0.00", message = "Price per ride cannot be negative.") @DecimalMax(value = "9999999999.99", message = "Price per ride is too large.") @Digits(integer = 10, fraction = 2, message = "Price per ride must have at most 2 decimal places.") BigDecimal pricePerRide,
         RideBillingType billingType,
-        RideRecurrenceStatus status) {
+        RideRecurrenceStatus status,
+        RidePurpose tripPurpose,
+        FundingSource fundingSource) {
 }

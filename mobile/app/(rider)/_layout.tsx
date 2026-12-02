@@ -69,7 +69,13 @@ export default function RiderLayout() {
           tabBarIcon: ({ color, size }) => <Ionicons name="person-outline" size={size} color={color} />,
         }}
       />
-      <Tabs.Screen name="schedule" options={{ href: null }} />
+      <Tabs.Screen
+        name="schedule"
+        options={{
+          title: 'Book',
+          tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'calendar' : 'calendar-outline'} size={size} color={color} />,
+        }}
+      />
     </Tabs></RoleShell>
   );
 }

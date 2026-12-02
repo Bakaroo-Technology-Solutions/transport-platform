@@ -19,16 +19,19 @@ import {
   dayOfWeekOptions,
   recurrencePatternOptions,
   recurringRideCreateStatusOptions,
-  rideBillingTypeOptions,
+  resolveRideBillingTypeOptions,
   ridesApi,
   rideTripTypeOptions,
   serviceTypeOptions,
   type LookupOption,
   type RecurringRideSchedulePayload,
   type RecurringRideScheduleRecord,
+  type RidePurpose,
+  type FundingSource,
   type RideDayOfWeek,
   type RideTripType,
 } from "../api/ridesApi";
+import { useRuntimeCapabilities } from "../../runtime/context/RuntimeCapabilitiesContext";
 
 interface RecurringRideScheduleDialogProps {
   open: boolean;
@@ -77,6 +80,8 @@ function emptyForm(): RecurringRideSchedulePayload {
     internalNotes: "",
     pricePerRide: null,
     billingType: null,
+    tripPurpose: null,
+    fundingSource: null,
     status: "DRAFT",
   };
 }
@@ -103,6 +108,12 @@ export function RecurringRideScheduleDialog({
   onClose,
   onSubmit,
 }: RecurringRideScheduleDialogProps) {
+  const { capabilities } = useRuntimeCapabilities();
+  const profile = capabilities?.serviceProfile;
+  const allowedServiceTypes = profile?.serviceTypes?.length
+    ? profile.serviceTypes
+    : serviceTypeOptions;
+  const allowedBillingTypes = resolveRideBillingTypeOptions(profile?.billingModels);
   const [form, setForm] = useState<RecurringRideSchedulePayload>(emptyForm());
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [referenceLoading, setReferenceLoading] = useState(false);
@@ -167,6 +178,8 @@ export function RecurringRideScheduleDialog({
         internalNotes: schedule.internalNotes ?? "",
         pricePerRide: schedule.pricePerRide,
         billingType: schedule.billingType,
+        tripPurpose: schedule.tripPurpose,
+        fundingSource: schedule.fundingSource,
         status: "DRAFT",
       });
       setSkipDatesText(skipDatesToText(schedule.skipDates));
@@ -187,6 +200,22 @@ export function RecurringRideScheduleDialog({
       .catch(() => setErrors(previous => ({ ...previous, riderId: 'Reference data could not be loaded. Close and reopen this form to retry.' })))
       .finally(() => setReferenceLoading(false));
   }, [open, schedule]);
+
+  useEffect(() => {
+    if (!open || schedule || !profile) return;
+    setForm((current) => ({
+      ...current,
+      serviceType: allowedServiceTypes.includes(current.serviceType)
+        ? current.serviceType
+        : allowedServiceTypes[0] ?? current.serviceType,
+      tripPurpose: current.tripPurpose && profile.tripPurposes?.includes(current.tripPurpose)
+        ? current.tripPurpose
+        : profile.tripPurposes?.[0] ?? null,
+      fundingSource: current.fundingSource && profile.fundingSources?.includes(current.fundingSource)
+        ? current.fundingSource
+        : profile.fundingSources?.[0] ?? null,
+    }));
+  }, [open, schedule, profile]);
 
   useEffect(() => {
     if (!open || !form.riderId) {
@@ -244,6 +273,12 @@ export function RecurringRideScheduleDialog({
     const nextErrors: Record<string, string> = {};
     if (!current.riderId) {
       nextErrors.riderId = "Rider is required.";
+    }
+    if (profile?.tripPurposes?.length && !current.tripPurpose) {
+      nextErrors.tripPurpose = "Trip purpose is required by this tenant.";
+    }
+    if (profile?.fundingSources?.length && !current.fundingSource) {
+      nextErrors.fundingSource = "Funding source is required by this tenant.";
     }
     if (!current.startDate) {
       nextErrors.startDate = "Start date is required.";
@@ -419,6 +454,38 @@ export function RecurringRideScheduleDialog({
               ))}
             </TextField>
           </Stack>
+          {profile && (profile.tripPurposes?.length || profile.fundingSources?.length) ? (
+            <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
+              {profile.tripPurposes?.length ? (
+                <TextField
+                  select
+                  required
+                  label="Trip Purpose"
+                  value={form.tripPurpose ?? ""}
+                  error={Boolean(errors.tripPurpose)}
+                  helperText={errors.tripPurpose}
+                  onChange={(event) => setField("tripPurpose", (event.target.value || null) as RidePurpose | null)}
+                  fullWidth
+                >
+                  {profile.tripPurposes.map((option) => <MenuItem key={option} value={option}>{option.replaceAll("_", " ")}</MenuItem>)}
+                </TextField>
+              ) : null}
+              {profile.fundingSources?.length ? (
+                <TextField
+                  select
+                  required
+                  label="Funding Source"
+                  value={form.fundingSource ?? ""}
+                  error={Boolean(errors.fundingSource)}
+                  helperText={errors.fundingSource}
+                  onChange={(event) => setField("fundingSource", (event.target.value || null) as FundingSource | null)}
+                  fullWidth
+                >
+                  {profile.fundingSources.map((option) => <MenuItem key={option} value={option}>{option.replaceAll("_", " ")}</MenuItem>)}
+                </TextField>
+              ) : null}
+            </Stack>
+          ) : null}
           <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
             <Autocomplete
               options={filteredContracts} value={filteredContracts.find(option => option.id === form.contractId) ?? null}
@@ -583,7 +650,7 @@ export function RecurringRideScheduleDialog({
               }
               fullWidth
             >
-              {serviceTypeOptions.map((option) => (
+              {allowedServiceTypes.map((option) => (
                 <MenuItem key={option} value={option}>
                   {option.replaceAll("_", " ")}
                 </MenuItem>
@@ -618,7 +685,7 @@ export function RecurringRideScheduleDialog({
               fullWidth
             >
               <MenuItem value="">Not set</MenuItem>
-              {rideBillingTypeOptions.map((option) => (
+              {allowedBillingTypes.map((option) => (
                 <MenuItem key={option} value={option}>
                   {option.replaceAll("_", " ")}
                 </MenuItem>

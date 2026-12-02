@@ -19,6 +19,8 @@ public record RiderResponse(
         String middleName,
         String lastName,
         LocalDate dateOfBirth,
+        boolean medicaidEligibilityVerified,
+        LocalDate medicaidEligibilityThrough,
         RiderGender gender,
         String email,
         String primaryPhone,

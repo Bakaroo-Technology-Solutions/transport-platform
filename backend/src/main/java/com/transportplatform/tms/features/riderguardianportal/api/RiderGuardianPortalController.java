@@ -94,7 +94,6 @@ public class RiderGuardianPortalController {
     }
 
     @PostMapping("/portal/rider/rides")
-    @PreAuthorize("denyAll()")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<RiderGuardianPortalRideDetailResponse> createRide(
             @Valid @RequestBody RiderGuardianPortalRideCreateRequest request,

@@ -1,4 +1,3 @@
-import { Redirect } from 'expo-router';
+import BookingScreen from '../../src/screens/BookingScreen';
 
-// Trips are assigned by the tenant; old request links return to assigned trips.
-export default function Schedule() { return <Redirect href="/(guardian)/rides" />; }
+export default function Schedule() { return <BookingScreen />; }

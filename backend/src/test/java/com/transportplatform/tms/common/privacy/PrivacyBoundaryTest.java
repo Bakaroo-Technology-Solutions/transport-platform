@@ -56,6 +56,31 @@ class PrivacyBoundaryTest {
   }
 
   @Test
+  void medicaidEligibilityAuditValuesAreRedactedButChangesRemainTraceable() {
+    var mapper = new ObjectMapper();
+    var oldValue =
+        mapper.valueToTree(
+            Map.of(
+                "medicaidEligibilityVerified", false,
+                "medicaidEligibilityThrough", "2026-03-31"));
+    var newValue =
+        mapper.valueToTree(
+            Map.of(
+                "medicaidEligibilityVerified", true,
+                "medicaidEligibilityThrough", "2026-12-31"));
+
+    var safe = PrivacyMinimizer.auditWithChanges(oldValue, newValue).toString();
+
+    assertThat(safe)
+        .contains(
+            "medicaidEligibilityVerified",
+            "medicaidEligibilityThrough",
+            "changedFields",
+            "REDACTED")
+        .doesNotContain("2026-03-31", "2026-12-31");
+  }
+
+  @Test
   void financialBasisAndLocationRetentionChangesRemainVisibleWithoutClinicalDetails() {
     var mapper = new ObjectMapper();
     var snapshot =
@@ -72,6 +97,46 @@ class PrivacyBoundaryTest {
     assertThat(snapshot)
         .contains("sourceInvoiceId", "locationDays", "30")
         .doesNotContain("Private care details");
+  }
+
+  @Test
+  void tenantConfigurationAuditRetainsOperationalValuesAndOmitsHolidayNames() {
+    var mapper = new ObjectMapper();
+    var snapshot =
+        mapper.valueToTree(
+            Map.of(
+                "serviceProfile",
+                "MEDICAID_NEMT",
+                "enabledModules",
+                List.of("DISPATCH"),
+                "bookingPolicy",
+                Map.of("riderSelfServiceBooking", true, "guardianBooking", false),
+                "operatingHours",
+                List.of(
+                    Map.of(
+                        "dayOfWeek",
+                        "MONDAY",
+                        "opensAt",
+                        "08:00:00",
+                        "closesAt",
+                        "17:00:00")),
+                "holidays",
+                List.of(Map.of("date", "2026-04-06", "name", "Private holiday label")),
+                "changedFields",
+                List.of("serviceProfile", "bookingPolicy")));
+
+    var safe = PrivacyMinimizer.audit(snapshot).toString();
+
+    assertThat(safe)
+        .contains(
+            "MEDICAID_NEMT",
+            "DISPATCH",
+            "riderSelfServiceBooking",
+            "MONDAY",
+            "08:00:00",
+            "2026-04-06",
+            "changedFields")
+        .doesNotContain("Private holiday label", "\"name\"");
   }
 
   @Test

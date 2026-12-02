@@ -311,6 +311,14 @@ export function RecurringRideDetailsPage() {
               value={formatValue(schedule.serviceAreaName)}
             />
             <DetailField
+              label="Trip Purpose"
+              value={schedule.tripPurpose?.replace(/_/g, " ") ?? "-"}
+            />
+            <DetailField
+              label="Funding Source"
+              value={schedule.fundingSource?.replace(/_/g, " ") ?? "-"}
+            />
+            <DetailField
               label="Price per ride"
               value={
                 schedule.pricePerRide == null

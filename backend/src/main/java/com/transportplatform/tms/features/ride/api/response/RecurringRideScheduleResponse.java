@@ -5,6 +5,8 @@ import com.transportplatform.tms.features.ride.domain.RideBillingType;
 import com.transportplatform.tms.features.ride.domain.RideRecurrencePatternType;
 import com.transportplatform.tms.features.ride.domain.RideRecurrenceStatus;
 import com.transportplatform.tms.features.ride.domain.RideTripType;
+import com.transportplatform.tms.features.ride.domain.RidePurpose;
+import com.transportplatform.tms.features.settings.domain.FundingSource;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.Instant;
@@ -30,6 +32,8 @@ public record RecurringRideScheduleResponse(
         String serviceAreaName,
         ServiceType serviceType,
         RideTripType tripType,
+        RidePurpose tripPurpose,
+        FundingSource fundingSource,
         String pickupAddressLine1,
         String pickupAddressLine2,
         String pickupCity,

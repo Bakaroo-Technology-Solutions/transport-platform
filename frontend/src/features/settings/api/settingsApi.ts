@@ -1,4 +1,8 @@
 import { apiClient, unwrapResponse } from "../../../shared/api/client";
+import type {
+  TenantServiceConfigurationRequest,
+  TenantServiceConfigurationResponse,
+} from "../../../shared/api/generated/contracts";
 
 export interface CompanySettingsRecord {
   tenantId: string;
@@ -147,5 +151,13 @@ export const settingsApi = {
       cleanPayload(payload),
     );
     return unwrapResponse<CompanySettingsRecord>(response.data);
+  },
+  async getTenantServiceConfiguration() {
+    const response = await apiClient.get("/company/settings/service-profile");
+    return unwrapResponse<TenantServiceConfigurationResponse>(response.data);
+  },
+  async updateTenantServiceConfiguration(payload: TenantServiceConfigurationRequest) {
+    const response = await apiClient.put("/company/settings/service-profile", payload);
+    return unwrapResponse<TenantServiceConfigurationResponse>(response.data);
   },
 };

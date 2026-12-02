@@ -19,7 +19,7 @@ import {
   type RiderRecord,
 } from "../../riders/api/ridersApi";
 import {
-  rideBillingTypeOptions,
+  resolveRideBillingTypeOptions,
   rideCreateStatusOptions,
   ridePriorityOptions,
   ridesApi,
@@ -27,9 +27,12 @@ import {
   serviceTypeOptions,
   type LookupOption,
   type RidePayload,
+  type RidePurpose,
+  type FundingSource,
   type RideRecord,
   type RideTripType,
 } from "../api/ridesApi";
+import { useRuntimeCapabilities } from "../../runtime/context/RuntimeCapabilitiesContext";
 
 interface RideUpsertDialogProps {
   open: boolean;
@@ -72,6 +75,8 @@ function emptyForm(): RidePayload {
     operationalNotes: "",
     priorityLevel: "STANDARD",
     billingType: null,
+    tripPurpose: null,
+    fundingSource: null,
     status: "REQUESTED",
   };
 }
@@ -116,6 +121,12 @@ export function RideUpsertDialog({
   onClose,
   onSubmit,
 }: RideUpsertDialogProps) {
+  const { capabilities } = useRuntimeCapabilities();
+  const profile = capabilities?.serviceProfile;
+  const allowedServiceTypes = profile?.serviceTypes?.length
+    ? profile.serviceTypes
+    : serviceTypeOptions;
+  const allowedBillingTypes = resolveRideBillingTypeOptions(profile?.billingModels);
   const [dirty, setDirty] = useState(false);
   function closeForm() { if (!dirty || window.confirm("Discard unsaved ride details?")) onClose(); }
   const [reviewing, setReviewing] = useState(false);
@@ -182,6 +193,8 @@ export function RideUpsertDialog({
         operationalNotes: ride.operationalNotes ?? "",
         priorityLevel: ride.priorityLevel,
         billingType: ride.billingType,
+        tripPurpose: ride.tripPurpose,
+        fundingSource: ride.fundingSource,
         status: "REQUESTED",
       });
     }
@@ -201,6 +214,22 @@ export function RideUpsertDialog({
       .catch(() => { setRiderOptions([]); setOrganizationOptions([]); setContractOptions([]); setServiceAreaOptions([]); setRiderDefaultsMessage("Reference data could not be loaded. Close and reopen this form to retry."); })
       .finally(() => setReferenceLoading(false));
   }, [open, ride]);
+
+  useEffect(() => {
+    if (!open || ride || !profile) return;
+    setForm((current) => ({
+      ...current,
+      serviceType: allowedServiceTypes.includes(current.serviceType)
+        ? current.serviceType
+        : allowedServiceTypes[0] ?? current.serviceType,
+      tripPurpose: current.tripPurpose && profile.tripPurposes?.includes(current.tripPurpose)
+        ? current.tripPurpose
+        : profile.tripPurposes?.[0] ?? null,
+      fundingSource: current.fundingSource && profile.fundingSources?.includes(current.fundingSource)
+        ? current.fundingSource
+        : profile.fundingSources?.[0] ?? null,
+    }));
+  }, [open, ride, profile]);
 
   useEffect(() => {
     if (!open || !form.riderId) {
@@ -309,6 +338,12 @@ export function RideUpsertDialog({
     const nextErrors: Record<string, string> = {};
     if (!current.riderId) {
       nextErrors.riderId = "Rider is required.";
+    }
+    if (profile?.tripPurposes?.length && !current.tripPurpose) {
+      nextErrors.tripPurpose = "Trip purpose is required by this tenant.";
+    }
+    if (profile?.fundingSources?.length && !current.fundingSource) {
+      nextErrors.fundingSource = "Funding source is required by this tenant.";
     }
     if (!current.pickupAddressLine1.trim()) {
       nextErrors.pickupAddressLine1 = "Pickup address line 1 is required.";
@@ -545,7 +580,7 @@ export function RideUpsertDialog({
               }
               fullWidth
             >
-              {serviceTypeOptions.map((option) => (
+              {allowedServiceTypes.map((option) => (
                 <MenuItem key={option} value={option}>
                   {option.replaceAll("_", " ")}
                 </MenuItem>
@@ -598,13 +633,45 @@ export function RideUpsertDialog({
               fullWidth
             >
               <MenuItem value="">Not set</MenuItem>
-              {rideBillingTypeOptions.map((option) => (
+              {allowedBillingTypes.map((option) => (
                 <MenuItem key={option} value={option}>
                   {option.replaceAll("_", " ")}
                 </MenuItem>
               ))}
             </TextField>
           </Stack>
+          {profile?.tripPurposes?.length || profile?.fundingSources?.length ? (
+            <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
+              {profile.tripPurposes?.length ? (
+                <TextField
+                  select
+                  required
+                  label="Trip Purpose"
+                  value={form.tripPurpose ?? ""}
+                  error={Boolean(errors.tripPurpose)}
+                  helperText={errors.tripPurpose}
+                  onChange={(event) => setField("tripPurpose", (event.target.value || null) as RidePurpose | null)}
+                  fullWidth
+                >
+                  {profile.tripPurposes.map((option) => <MenuItem key={option} value={option}>{option.replaceAll("_", " ")}</MenuItem>)}
+                </TextField>
+              ) : null}
+              {profile.fundingSources?.length ? (
+                <TextField
+                  select
+                  required
+                  label="Funding Source"
+                  value={form.fundingSource ?? ""}
+                  error={Boolean(errors.fundingSource)}
+                  helperText={errors.fundingSource}
+                  onChange={(event) => setField("fundingSource", (event.target.value || null) as FundingSource | null)}
+                  fullWidth
+                >
+                  {profile.fundingSources.map((option) => <MenuItem key={option} value={option}>{option.replaceAll("_", " ")}</MenuItem>)}
+                </TextField>
+              ) : null}
+            </Stack>
+          ) : null}
           <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
             <TextField
               label="Scheduled Pickup"

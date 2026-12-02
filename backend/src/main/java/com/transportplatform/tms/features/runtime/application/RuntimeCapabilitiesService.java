@@ -16,6 +16,9 @@ import com.transportplatform.tms.features.saas.domain.TenantSubscriptionReposito
 import com.transportplatform.tms.features.saas.domain.TenantSubscriptionStatus;
 import com.transportplatform.tms.features.settings.domain.TenantSettings;
 import com.transportplatform.tms.features.settings.domain.TenantSettingsRepository;
+import com.transportplatform.tms.features.settings.application.TenantServiceConfigurationService;
+import com.transportplatform.tms.features.settings.domain.TenantApplicationModule;
+import com.transportplatform.tms.features.runtime.api.response.RuntimeServiceProfileResponse;
 import com.transportplatform.tms.features.tenant.domain.Tenant;
 import com.transportplatform.tms.features.tenant.domain.TenantRepository;
 import com.transportplatform.tms.features.tenant.domain.TenantStatus;
@@ -50,17 +53,20 @@ public class RuntimeCapabilitiesService {
     private final TenantSettingsRepository tenantSettingsRepository;
     private final TenantSubscriptionRepository tenantSubscriptionRepository;
     private final TenantFeatureResolutionService tenantFeatureResolutionService;
+    private final TenantServiceConfigurationService serviceConfiguration;
 
     public RuntimeCapabilitiesService(CurrentAuthenticatedUserService currentAuthenticatedUserService,
             TenantRepository tenantRepository,
             TenantSettingsRepository tenantSettingsRepository,
             TenantSubscriptionRepository tenantSubscriptionRepository,
-            TenantFeatureResolutionService tenantFeatureResolutionService) {
+            TenantFeatureResolutionService tenantFeatureResolutionService,
+            TenantServiceConfigurationService serviceConfiguration) {
         this.currentAuthenticatedUserService = currentAuthenticatedUserService;
         this.tenantRepository = tenantRepository;
         this.tenantSettingsRepository = tenantSettingsRepository;
         this.tenantSubscriptionRepository = tenantSubscriptionRepository;
         this.tenantFeatureResolutionService = tenantFeatureResolutionService;
+        this.serviceConfiguration = serviceConfiguration;
     }
 
     @Transactional(readOnly = true)
@@ -140,7 +146,8 @@ public class RuntimeCapabilitiesService {
                         settings.getInvoicePrefix(),
                         settings.getPaymentPrefix(),
                         settings.getPricingRulePrefix(), settings.isTaxEnabled(), settings.getDefaultTaxRate(), settings.isAllowManualInvoiceOverrides(), settings.isAllowManualRideCreation(), settings.isAllowRoundTripRides()),
-                resolveModuleAccess(resolvedFlags));
+                resolveModuleAccess(resolvedFlags, tenant.getId()),
+                toRuntimeServiceProfile(serviceConfiguration.getConfiguration(tenant.getId())));
     }
 
     @Transactional(readOnly = true)
@@ -166,24 +173,42 @@ public class RuntimeCapabilitiesService {
     }
 
     private RuntimeModuleAccessResponse resolveModuleAccess(
-            List<TenantFeatureResolutionService.ResolvedFeatureFlag> flags) {
+            List<TenantFeatureResolutionService.ResolvedFeatureFlag> flags,
+            String tenantId) {
         Map<String, Boolean> resolved = new java.util.LinkedHashMap<>(MODULE_DEFAULTS);
         flags.forEach(flag -> {
             resolved.put(flag.flagCode(), flag.enabled());
             resolved.put(flag.moduleKey(), flag.enabled());
         });
         return new RuntimeModuleAccessResponse(
-                resolved.getOrDefault("BILLING", true),
-                resolved.getOrDefault("NOTIFICATIONS", true),
-                resolved.getOrDefault("COMPLIANCE", true),
-                resolved.getOrDefault("INCIDENTS", true),
-                resolved.getOrDefault("REPORTS", true),
-                resolved.getOrDefault("DISPATCH", true),
-                resolved.getOrDefault("ROUTES", true),
-                resolved.getOrDefault("RECURRING_RIDES", true),
-                resolved.getOrDefault("PORTAL_DRIVER", true),
-                resolved.getOrDefault("PORTAL_RIDER_GUARDIAN", true),
-                resolved.getOrDefault("PORTAL_ORGANIZATION", true));
+                enabled(tenantId, resolved, "BILLING"),
+                enabled(tenantId, resolved, "NOTIFICATIONS"),
+                enabled(tenantId, resolved, "COMPLIANCE"),
+                enabled(tenantId, resolved, "INCIDENTS"),
+                enabled(tenantId, resolved, "REPORTS"),
+                enabled(tenantId, resolved, "DISPATCH"),
+                enabled(tenantId, resolved, "ROUTES"),
+                enabled(tenantId, resolved, "RECURRING_RIDES"),
+                enabled(tenantId, resolved, "PORTAL_DRIVER"),
+                enabled(tenantId, resolved, "PORTAL_RIDER_GUARDIAN"),
+                enabled(tenantId, resolved, "PORTAL_ORGANIZATION"));
+    }
+
+    private boolean enabled(String tenantId, Map<String, Boolean> resolved, String module) {
+        return resolved.getOrDefault(module, true)
+                && serviceConfiguration.isModuleEnabled(tenantId, TenantApplicationModule.valueOf(module));
+    }
+
+    private RuntimeServiceProfileResponse toRuntimeServiceProfile(
+            com.transportplatform.tms.features.settings.api.request.TenantServiceConfigurationRequest config) {
+        return new RuntimeServiceProfileResponse(
+                config.serviceProfile(),
+                config.bookingPolicy(),
+                config.serviceTypes(),
+                config.fundingSources(),
+                config.requiredRiderInformation(),
+                config.tripPurposes(),
+                config.billingModels());
     }
 
     private RuntimeBrandingResponse toBranding(Tenant tenant, TenantSettings settings) {

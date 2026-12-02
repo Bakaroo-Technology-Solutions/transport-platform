@@ -35,6 +35,9 @@ public class RideService {
     private final com.transportplatform.tms.features.tripevidence.application.TripEvidenceService evidence;
     @org.springframework.beans.factory.annotation.Autowired
     private RideJourneyService journeys;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.transportplatform.tms.features.settings.application.TenantServiceConfigurationService
+            serviceConfiguration;
 
     private final com.transportplatform.tms.features.tenant.domain.TenantRepository dispatchTenants;
     private final com.transportplatform.tms.features.dispatch.application.DispatchAssignmentValidationService dispatchValidation;
@@ -245,6 +248,11 @@ public class RideService {
     public RideResponse scheduleCompanyRide(Long rideId) {
         dispatchTenants.lockForDispatch(rideAccessService.requireCompanyTenantId()).orElseThrow();
         Ride ride = rideAccessService.findRideForCompanyScope(rideId);
+        if (serviceConfiguration.requiresTripApproval(ride.getTenantId())
+                && ride.getStatus() != RideStatus.PENDING_REVIEW) {
+            throw new ApiException(ErrorCode.INVALID_STATUS_TRANSITION, HttpStatus.BAD_REQUEST,
+                    "This tenant requires a trip review before a ride can be scheduled.");
+        }
         RideStatusWorkflow.ensureCanSchedule(ride.getStatus());
         return updateStatus(ride, RideStatus.SCHEDULED, "SCHEDULED",
                 "Ride " + ride.getRideNumber() + " was scheduled.");
@@ -407,29 +415,7 @@ public class RideService {
     }
 
     private void validateBusinessRules(Ride ride) {
-        if (ride.getScheduledDropoffAt() != null
-                && ride.getScheduledDropoffAt().isBefore(ride.getScheduledPickupAt())) {
-            throw validationFailure("Scheduled dropoff time cannot be earlier than scheduled pickup time.");
-        }
-        if (ride.getTripType() == RideTripType.ONE_WAY) {
-            if (ride.getReturnPickupAt() != null || ride.getReturnDropoffAt() != null) {
-                throw validationFailure("Return trip times can only be provided for round-trip rides.");
-            }
-        } else {
-            if (ride.getReturnPickupAt() == null || ride.getReturnDropoffAt() == null) {
-                throw validationFailure("Return pickup and return dropoff times are required for round-trip rides.");
-            }
-            if (ride.getScheduledDropoffAt() != null
-                    && ride.getReturnPickupAt().isBefore(ride.getScheduledDropoffAt())) {
-                throw validationFailure("Return pickup time cannot be earlier than scheduled dropoff time.");
-            }
-            if (ride.getReturnDropoffAt().isBefore(ride.getReturnPickupAt())) {
-                throw validationFailure("Return dropoff time cannot be earlier than return pickup time.");
-            }
-        }
-        if (ride.getCompanionCount() < 0) {
-            throw validationFailure("Companion count cannot be negative.");
-        }
+        RideBusinessRuleValidator.validate(ride);
     }
 
     private ApiException validationFailure(String message) {
@@ -466,6 +452,8 @@ public class RideService {
         values.put("serviceAreaId", ride.getServiceArea() == null ? null : ride.getServiceArea().getId());
         values.put("serviceType", ride.getServiceType() == null ? null : ride.getServiceType().name());
         values.put("tripType", ride.getTripType() == null ? null : ride.getTripType().name());
+        values.put("tripPurpose", ride.getTripPurpose() == null ? null : ride.getTripPurpose().name());
+        values.put("fundingSource", ride.getFundingSource() == null ? null : ride.getFundingSource().name());
         values.put("scheduledPickupAt", ride.getScheduledPickupAt());
         values.put("scheduledDropoffAt", ride.getScheduledDropoffAt());
         values.put("returnPickupAt", ride.getReturnPickupAt());
