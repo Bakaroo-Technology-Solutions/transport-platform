@@ -18,7 +18,7 @@ import java.util.function.Supplier;
 @Service
 public class DriverActionIdempotencyService {
     @org.springframework.beans.factory.annotation.Autowired
-    private com.fasterxml.jackson.databind.ObjectMapper mapper;
+    private tools.jackson.databind.ObjectMapper mapper;
 
     @org.springframework.beans.factory.annotation.Autowired
     private org.springframework.jdbc.core.JdbcTemplate db;
@@ -72,7 +72,7 @@ public class DriverActionIdempotencyService {
                         "This action has no stored result. Refresh the trip before continuing.");
             try {
                 return mapper.readValue(existing.get().getResultJson(), resultType);
-            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            } catch (tools.jackson.core.JacksonException e) {
                 throw new IllegalStateException("Stored driver action result is unavailable.");
             }
         }
@@ -87,7 +87,7 @@ public class DriverActionIdempotencyService {
         T result = operation.get();
         try {
             record.setResultJson(mapper.writeValueAsString(result));
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             throw new IllegalStateException("Driver action result could not be stored.");
         }
         repository.save(record);

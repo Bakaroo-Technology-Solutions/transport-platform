@@ -1,6 +1,6 @@
 package com.transportplatform.tms.common.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.transportplatform.tms.common.exception.ErrorCode;
 import com.transportplatform.tms.common.response.ApiErrorResponse;
 import com.transportplatform.tms.common.response.ApiResponse;
@@ -35,9 +35,12 @@ public class RestAccessDeniedHandler implements AccessDeniedHandler {
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         boolean passwordChangeRequired =
                 "Password change required".equals(accessDeniedException.getMessage());
+        boolean legalConsentRequired =
+                "Legal consent required".equals(accessDeniedException.getMessage());
         var details = new java.util.LinkedHashMap<String, Object>();
         details.put("path", request.getRequestURI());
         if (passwordChangeRequired) details.put("authAction", "CHANGE_PASSWORD");
+        if (legalConsentRequired) details.put("authAction", "ACCEPT_LEGAL_TERMS");
         if ("MFA enrollment required".equals(accessDeniedException.getMessage()))
             details.put("authAction", "ENROLL_MFA");
         if ("Subscription recovery required".equals(accessDeniedException.getMessage())) {
@@ -53,6 +56,8 @@ public class RestAccessDeniedHandler implements AccessDeniedHandler {
                                 passwordChangeRequired
                                         ? "A password change is required. Update it in the admin"
                                               + " portal before continuing."
+                                        : legalConsentRequired
+                                                ? "Accept the current Privacy Policy and Terms of Use before continuing."
                                         : "Subscription unavailable"
                                                         .equals(accessDeniedException.getMessage())
                                                 ? "Subscription access is unavailable. Contact the"

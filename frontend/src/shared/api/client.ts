@@ -15,6 +15,7 @@ type ClientSession = { accessToken?: string; identity?: { id?: number; tenantId?
 let currentSession: ClientSession | null = null;
 let sessionGeneration = 0;
 export const SESSION_REFRESHED_EVENT = "transport.session-refreshed";
+export const LEGAL_CONSENT_REQUIRED_EVENT = "transport.legal-consent-required";
 
 const RETRYABLE_METHODS = new Set(['get', 'head', 'options']);
 const MAX_RETRY_ATTEMPTS = 2;
@@ -198,6 +199,9 @@ apiClient.interceptors.response.use(
 
     const isLoginRequest = String(originalRequest?.url ?? '').includes('/v1/auth/login');
     const authAction = error?.response?.data?.error?.details?.authAction;
+    if (status === 403 && authAction === 'ACCEPT_LEGAL_TERMS') {
+      window.dispatchEvent(new Event(LEGAL_CONSENT_REQUIRED_EVENT));
+    }
     if (status === 403 && authAction === 'SUBSCRIPTION_RECOVERY' && originalRequest && !originalRequest._authRetry) {
       originalRequest._authRetry = true;
       try {

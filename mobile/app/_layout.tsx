@@ -7,7 +7,7 @@ import { setServiceTimezone } from '../src/utils/serviceTime';
 import { mobileRoleGroup } from "@auth/access";
 import { LoadingState } from "@components/LoadingState";
 import { OfflineSyncStatus } from '@components/OfflineSyncStatus';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getSessionValue, setSessionValue } from '../src/auth/sessionStorage';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -30,7 +30,7 @@ import { useAppearancePreference } from '@theme/ThemeProvider';
 import { AuthProvider, useAuth } from '@auth/AuthContext';
 import NetInfo from '@react-native-community/netinfo';
 import { AppState } from 'react-native';
-import { refreshTripTracking, stopTripTracking } from '../src/tracking/activeTrip';
+import { pauseTripTracking, refreshTripTracking, resumeTripTracking, stopTripTracking } from '../src/tracking/activeTrip';
 import { useOfflineQueue } from '@stores/offlineQueueStore';
 import { usePushNotifications } from '@hooks/usePushNotifications';
 import { useBrandingColors } from '@theme/BrandingContext';
@@ -50,17 +50,28 @@ function SessionQueries({ children }: { children: React.ReactNode }) {
 function AuthGate() {
   const client = useQueryClient();
   const [settingsOwner, setSettingsOwner] = useState<string | null>(null);
-  const { isAuthenticated, isLoading, getDefaultRoute, session } = useAuth();
+  const {
+    isAuthenticated,
+    isLoading,
+    getDefaultRoute,
+    session,
+    legalConsentStatus,
+    legalConsentError,
+  } = useAuth();
   const segments: readonly string[] = useSegments();
   const router = useRouter();
   const { drain } = useOfflineQueue();
-  usePushNotifications();
+  const trackingPausedForConsent = useRef(true);
+  usePushNotifications({
+    enabled: Boolean(isAuthenticated && legalConsentStatus && !legalConsentStatus.required && !legalConsentError),
+  });
 
   useEffect(() => {
     let cancelled = false;
     setServiceTimezone(null); setSettingsOwner(null);
     const tenant = session?.identity.tenantId;
     const owner = `${tenant}:${session?.identity.id}`;
+    if (!legalConsentStatus || legalConsentStatus.required || legalConsentError) return () => { cancelled = true; };
     let fresh = false;
     if (tenant) {
       const key = `service_timezone_${tenant}`;
@@ -78,23 +89,34 @@ function AuthGate() {
       }).catch(() => { void cached.finally(() => { if (!cancelled) setSettingsOwner(owner); }); /* Unknown-zone labels remain explicit. */ });
     }
     return () => { cancelled = true; setServiceTimezone(null); };
-  }, [session?.identity.id, session?.identity.tenantId]);
+  }, [session?.identity.id, session?.identity.tenantId, legalConsentStatus, legalConsentError]);
 
   useEffect(() => {
     if (isLoading) return;
-    if (mobileRoleGroup(session) !== '(driver)' || session?.identity.mustChangePassword) {
+    if (mobileRoleGroup(session) !== '(driver)' || session?.identity.mustChangePassword || session?.identity.mfaEnrollmentRequired) {
+      trackingPausedForConsent.current = true;
       void stopTripTracking().catch(() => logClientEvent('warn', 'tracking.stop.failed'));
       return;
     }
-    void refreshTripTracking().catch(() => logClientEvent('warn', 'tracking.refresh.failed'));
+    if (!legalConsentStatus || legalConsentStatus.required || legalConsentError) {
+      trackingPausedForConsent.current = true;
+      void pauseTripTracking().catch(() => logClientEvent('warn', 'tracking.pause.failed'));
+      return;
+    }
+    const resume = trackingPausedForConsent.current;
+    trackingPausedForConsent.current = false;
+    void (resume ? resumeTripTracking() : refreshTripTracking()).catch(() => logClientEvent('warn', 'tracking.refresh.failed'));
     const timer = setInterval(() => void refreshTripTracking().catch(() => logClientEvent('warn', 'tracking.refresh.failed')), 30000);
     const listener = AppState.addEventListener('change', state => { if (state === 'active') void refreshTripTracking().catch(() => logClientEvent('warn', 'tracking.refresh.failed')); });
     return () => { clearInterval(timer); listener.remove(); };
-  }, [isLoading, session?.identity.id, session?.identity.roles, session?.identity.mustChangePassword]);
+  }, [isLoading, session?.identity.id, session?.identity.roles, session?.identity.mustChangePassword, session?.identity.mfaEnrollmentRequired, legalConsentStatus, legalConsentError]);
 
   // Drain offline queue when connectivity restores
   useEffect(() => {
-    if (mobileRoleGroup(session) !== '(driver)' || session?.identity.mustChangePassword) return;
+    if (legalConsentStatus?.required || legalConsentError) useOfflineQueue.getState().pause();
+    if (mobileRoleGroup(session) !== '(driver)' || session?.identity.mustChangePassword
+      || session?.identity.mfaEnrollmentRequired || !legalConsentStatus
+      || legalConsentStatus.required || legalConsentError) return;
     async function sync() {
       if (!session?.identity.tenantId || !session.identity.roles.includes('ROLE_DRIVER')) return;
       const state = await NetInfo.fetch();
@@ -106,19 +128,44 @@ function AuthGate() {
     const unsub = NetInfo.addEventListener(() => { void sync().catch(() => logClientEvent('warn', 'offline.sync.failed')); });
     const timer = setInterval(() => { void sync().catch(() => logClientEvent('warn', 'offline.sync.failed')); }, 15000);
     const listener = AppState.addEventListener('change', state => { if (state === 'active') void sync().catch(() => logClientEvent('warn', 'offline.sync.failed')); });
+    void sync().catch(() => logClientEvent('warn', 'offline.sync.failed'));
     return () => { unsub(); clearInterval(timer); listener.remove(); };
-  }, [drain, session?.identity.id, session?.identity.tenantId, session?.identity.roles, session?.identity.mustChangePassword]);
+  }, [drain, session?.identity.id, session?.identity.tenantId, session?.identity.roles, session?.identity.mustChangePassword, session?.identity.mfaEnrollmentRequired, legalConsentStatus, legalConsentError]);
 
   const inAuth = segments[0] === '(auth)';
   const passwordScreen = inAuth && segments[1] === 'change-password';
+  const legalConsentScreen = inAuth && segments[1] === 'legal-consent';
+  const mfaRequiredScreen = inAuth && segments[1] === 'mfa-required';
   const group = mobileRoleGroup(session);
+  const mfaRequired = Boolean(session?.identity.mfaEnrollmentRequired);
+  const legalConsentPending = Boolean(
+    isAuthenticated &&
+      group &&
+      !session?.identity.mustChangePassword &&
+      !mfaRequired &&
+      !legalConsentStatus &&
+      !legalConsentError,
+  );
+  const legalConsentRequired = legalConsentError || Boolean(legalConsentStatus?.required);
   const authorized = isAuthenticated
-    ? !group ? segments[0] === 'unsupported' : session?.identity.mustChangePassword ? passwordScreen : segments[0] === group
-    : inAuth && !passwordScreen;
+    ? !group ? segments[0] === 'unsupported'
+      : session?.identity.mustChangePassword ? passwordScreen
+        : mfaRequired ? mfaRequiredScreen
+        : legalConsentPending ? false
+          : legalConsentRequired ? legalConsentScreen
+            : segments[0] === group
+    : inAuth && !passwordScreen && !legalConsentScreen && !mfaRequiredScreen;
   useEffect(() => {
-    if (!isLoading && !authorized) router.replace(getDefaultRoute() as never);
-  }, [isLoading, authorized, session, segments]);
-  if (isLoading || (session?.identity.tenantId && settingsOwner !== `${session.identity.tenantId}:${session.identity.id}`) || !authorized) return <LoadingState message="Preparing your account…" />;
+    if (!isLoading && !legalConsentPending && !authorized) router.replace(getDefaultRoute() as never);
+  }, [isLoading, legalConsentPending, authorized, session, segments, legalConsentStatus, legalConsentError]);
+  const settingsPending = Boolean(
+    session?.identity.tenantId &&
+      legalConsentStatus &&
+      !legalConsentStatus.required &&
+    !legalConsentError &&
+      settingsOwner !== `${session.identity.tenantId}:${session.identity.id}`,
+  );
+  if (isLoading || legalConsentPending || settingsPending || !authorized) return <LoadingState message="Preparing your account…" />;
 
   return (
     <>

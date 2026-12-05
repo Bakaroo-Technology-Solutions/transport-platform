@@ -4,6 +4,14 @@ import { PageCard } from "../../../shared/components/PageCard";
 
 const legalResources = [
   {
+    label: "Privacy Policy",
+    to: "/privacy-policy",
+  },
+  {
+    label: "Terms of Use",
+    to: "/terms-of-use",
+  },
+  {
     label: "Privacy and Data Handling",
     to: "/privacy",
   },

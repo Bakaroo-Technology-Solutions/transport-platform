@@ -14,7 +14,7 @@ public class NotificationMapper {
 
     private String visibleTitle(Notification n){return com.transportplatform.tms.common.privacy.PrivacyMinimizer.accountSetup(n.getNotificationType().name())?"Account setup":com.transportplatform.tms.common.privacy.PrivacyMinimizer.notificationTitle(n.getNotificationType().name());}
     private String visibleMessage(Notification n){return com.transportplatform.tms.common.privacy.PrivacyMinimizer.accountSetup(n.getNotificationType().name())?"Account setup instructions were sent by email.":com.transportplatform.tms.common.privacy.PrivacyMinimizer.NOTICE;}
-    private String visibleMetadata(Notification n){if(n.getMetadataJson()==null)return null;try{var mapper=new com.fasterxml.jackson.databind.ObjectMapper();return mapper.writeValueAsString(com.transportplatform.tms.common.privacy.PrivacyMinimizer.notificationMetadata(mapper.readValue(n.getMetadataJson(),java.util.Map.class)));}catch(Exception e){return null;}}
+    private String visibleMetadata(Notification n){if(n.getMetadataJson()==null)return null;try{var mapper=new tools.jackson.databind.ObjectMapper();return mapper.writeValueAsString(com.transportplatform.tms.common.privacy.PrivacyMinimizer.notificationMetadata(mapper.readValue(n.getMetadataJson(),java.util.Map.class)));}catch(Exception e){return null;}}
 
     public NotificationSummaryResponse toSummary(Notification notification) {
         return new NotificationSummaryResponse(

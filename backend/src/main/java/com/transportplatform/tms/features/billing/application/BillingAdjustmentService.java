@@ -2,7 +2,7 @@ package com.transportplatform.tms.features.billing.application;
 
 import static com.transportplatform.tms.features.billing.api.adjustment.BillingAdjustmentRecords.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.transportplatform.tms.common.idempotency.LegacyIdempotencyFingerprint;
 import com.transportplatform.tms.common.exception.*;
 import com.transportplatform.tms.common.privacy.PhiCipher;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
@@ -17,7 +17,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.*;
-import java.security.*;
 import java.sql.*;
 import java.time.*;
 import java.util.*;
@@ -37,7 +36,7 @@ public class BillingAdjustmentService {
     private final CurrentAuthenticatedUserService users;
     private final AuditLogService audit;
     private final PhiCipher privacy;
-    private final ObjectMapper json;
+    private final LegacyIdempotencyFingerprint fingerprints;
 
     public BillingAdjustmentService(
             JdbcTemplate db,
@@ -49,7 +48,7 @@ public class BillingAdjustmentService {
             CurrentAuthenticatedUserService users,
             AuditLogService audit,
             PhiCipher privacy,
-            ObjectMapper json) {
+            LegacyIdempotencyFingerprint fingerprints) {
         this.db = db;
         this.access = access;
         this.payments = payments;
@@ -59,7 +58,7 @@ public class BillingAdjustmentService {
         this.users = users;
         this.audit = audit;
         this.privacy = privacy;
-        this.json = json;
+        this.fingerprints = fingerprints;
     }
 
     @Transactional
@@ -415,18 +414,7 @@ public class BillingAdjustmentService {
                     ErrorCode.VALIDATION_FAILED,
                     HttpStatus.BAD_REQUEST,
                     "A valid Idempotency-Key is required.");
-        String hash;
-        try {
-            hash =
-                    HexFormat.of()
-                            .formatHex(
-                                    MessageDigest.getInstance("SHA-256")
-                                            .digest(
-                                                    json.writeValueAsBytes(
-                                                            List.of(kind, request))));
-        } catch (Exception e) {
-            throw new IllegalStateException("Financial request encoding failed.");
-        }
+        String hash = fingerprints.hash(List.of(kind, request));
         var old =
                 db.queryForList(
                         "SELECT operation,request_hash,result_id FROM billing_adjustment_intents"

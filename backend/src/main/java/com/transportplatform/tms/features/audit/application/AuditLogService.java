@@ -1,7 +1,7 @@
 package com.transportplatform.tms.features.audit.application;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.exception.ErrorCode;
 import com.transportplatform.tms.common.response.PageResponse;
@@ -195,7 +195,7 @@ public class AuditLogService {
         }
         try {
             return objectMapper.writeValueAsString(com.transportplatform.tms.common.privacy.PrivacyMinimizer.audit(objectMapper.valueToTree(value)));
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new ApiException(
                     ErrorCode.INTERNAL_SERVER_ERROR,
                     HttpStatus.INTERNAL_SERVER_ERROR,

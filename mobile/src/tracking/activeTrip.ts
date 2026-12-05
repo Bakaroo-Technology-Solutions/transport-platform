@@ -53,6 +53,12 @@ async function send(location: Location.LocationObject, trip: ActiveTrip, epoch: 
 async function syncFailure(error: unknown, trip: ActiveTrip | null, epoch: number) {
   if (epoch !== trackingGeneration) return;
   const status = (error as { response?: { status?: number } }).response?.status;
+  const authAction = (error as { response?: { data?: { error?: { details?: { authAction?: string } } } } })
+    .response?.data?.error?.details?.authAction;
+  if (status === 403 && authAction === 'ACCEPT_LEGAL_TERMS') {
+    await pauseTripTracking(trip ?? undefined);
+    return;
+  }
   if (status && [401, 403, 404].includes(status)) {
     await stopTripTracking(trip ?? undefined);
     if (trackingGeneration === epoch + 1 && useTrackingState.getState().rideId === null && !useTrackingState.getState().active) useTrackingState.setState({ message: 'Location sharing stopped because trip access changed.' });
@@ -81,6 +87,26 @@ export async function stopTripTracking(expectedTrip?: ActiveTrip) {
   await nativeUpdate(async () => {
     if (stoppedAt === trackingGeneration && Platform.OS !== 'web' && await Location.hasStartedLocationUpdatesAsync(TASK)) await Location.stopLocationUpdatesAsync(TASK);
   });
+}
+export async function pauseTripTracking(expectedTrip?: ActiveTrip) {
+  const epoch = trackingGeneration;
+  const trip = expectedTrip ?? await owner();
+  if (!trip || epoch !== trackingGeneration) return;
+  const pausedAt = ++trackingGeneration;
+  useTrackingState.setState({
+    rideId: trip.rideId,
+    active: false,
+    message: 'Location sharing is paused until you accept the current legal documents.',
+  });
+  await nativeUpdate(async () => {
+    if (pausedAt === trackingGeneration && Platform.OS !== 'web' && await Location.hasStartedLocationUpdatesAsync(TASK)) {
+      await Location.stopLocationUpdatesAsync(TASK);
+    }
+  });
+}
+export async function resumeTripTracking() {
+  const trip = await owner();
+  if (trip) await startTripTracking(trip);
 }
 export async function startTripTracking(trip: ActiveTrip) {
   if (Platform.OS === 'web') return;

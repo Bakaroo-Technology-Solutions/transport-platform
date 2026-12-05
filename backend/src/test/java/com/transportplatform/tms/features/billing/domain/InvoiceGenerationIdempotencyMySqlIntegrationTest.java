@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import com.transportplatform.tms.features.billing.application.*;
 import com.transportplatform.tms.features.billing.api.request.*;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.transportplatform.tms.common.audit.JpaAuditConfig;
 import com.transportplatform.tms.features.auth.domain.AppUser;
@@ -21,8 +21,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -37,7 +37,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @DataJpaTest(properties = {"spring.flyway.enabled=true", "spring.jpa.hibernate.ddl-auto=validate"})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({JpaAuditConfig.class, InvoiceService.class, InvoiceMapper.class, InvoiceFinancialService.class,
-    InvoiceGenerationIdempotencyService.class, RouteInvoiceService.class, InvoicePolicyService.class,
+    InvoiceGenerationIdempotencyService.class,
+    com.transportplatform.tms.common.idempotency.LegacyIdempotencyFingerprint.class,
+    RouteInvoiceService.class, InvoicePolicyService.class,
     com.transportplatform.tms.common.concurrency.WorkflowLockService.class, InvoiceGenerationIdempotencyMySqlIntegrationTest.Config.class})
 @Testcontainers
 class InvoiceGenerationIdempotencyMySqlIntegrationTest {
@@ -49,23 +51,23 @@ class InvoiceGenerationIdempotencyMySqlIntegrationTest {
     static class Config {
         @org.springframework.context.annotation.Bean java.time.Clock clock() { return java.time.Clock.systemUTC(); }
     }
-    @MockBean private BillingSourceService sources;
+    @MockitoBean private BillingSourceService sources;
     @Autowired private InvoiceService service;
     @Autowired private jakarta.persistence.EntityManager em;
     @Autowired private RouteInvoiceService routeBilling;
     @Autowired private com.transportplatform.tms.features.route.domain.RouteRepository routes;
-    @MockBean private com.transportplatform.tms.features.saas.application.TenantModulePolicy modules;
+    @MockitoBean private com.transportplatform.tms.features.saas.application.TenantModulePolicy modules;
     @Autowired private InvoiceRepository invoices;
     @Autowired private InvoiceLineItemRepository lines;
-    @MockBean private BillingAccessService access;
-    @MockBean private BillingReferenceValidationService references;
-    @MockBean private BillingCalculationService calculations;
-    @MockBean private InvoiceNumberGenerator numbers;
-    @MockBean private com.transportplatform.tms.features.audit.application.AuditLogService audit;
-    @MockBean private com.transportplatform.tms.features.notification.application.NotificationEventService notifications;
-    @MockBean private com.transportplatform.tms.features.driverearnings.application.DriverEarningsService earnings;
-    @MockBean private com.transportplatform.tms.features.settings.application.TenantTimeService time;
-    @MockBean private com.transportplatform.tms.common.security.CurrentAuthenticatedUserService currentUser;
+    @MockitoBean private BillingAccessService access;
+    @MockitoBean private BillingReferenceValidationService references;
+    @MockitoBean private BillingCalculationService calculations;
+    @MockitoBean private InvoiceNumberGenerator numbers;
+    @MockitoBean private com.transportplatform.tms.features.audit.application.AuditLogService audit;
+    @MockitoBean private com.transportplatform.tms.features.notification.application.NotificationEventService notifications;
+    @MockitoBean private com.transportplatform.tms.features.driverearnings.application.DriverEarningsService earnings;
+    @MockitoBean private com.transportplatform.tms.features.settings.application.TenantTimeService time;
+    @MockitoBean private com.transportplatform.tms.common.security.CurrentAuthenticatedUserService currentUser;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate db;
     @Autowired private TenantRepository tenantRepository;
     @Autowired private AppUserRepository appUserRepository;

@@ -1,6 +1,6 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig, type AxiosAdapter } from 'axios';
 import { afterEach, expect, it, vi } from 'vitest';
-import { apiClient, setApiSession, captureTenantRequestScope } from './client';
+import { apiClient, setApiSession, captureTenantRequestScope, LEGAL_CONSENT_REQUIRED_EVENT } from './client';
 const originalAdapter=apiClient.defaults.adapter;
 afterEach(()=>{apiClient.defaults.adapter=originalAdapter;setApiSession(null);vi.restoreAllMocks();});
 it.each(['/v1/auth/verify-email', '/v1/auth/resend-verification'])(
@@ -101,4 +101,27 @@ it('keeps an authenticated session for an ordinary permission-denied 403',async(
   apiClient.defaults.adapter=(async config=>{throw new AxiosError('Forbidden','ERR_BAD_REQUEST',config,undefined,{status:403,statusText:'Forbidden',headers:{},config,data:{error:{details:{}}}});}) as AxiosAdapter;
   try {await expect(apiClient.get('/platform/subscription-plans')).rejects.toThrow('Forbidden');expect(invalidated).not.toHaveBeenCalled();}
   finally {window.removeEventListener('transport-platform.auth.invalidated',invalidated);}
+});
+
+it('emits a recoverable consent-required event for the legal acceptance 403', async () => {
+  setApiSession({ accessToken: 'active-admin', identity: { id: 1, tenantId: 'tenant-a' } });
+  const consentRequired = vi.fn();
+  window.addEventListener(LEGAL_CONSENT_REQUIRED_EVENT, consentRequired);
+  apiClient.defaults.adapter = (async config => {
+    throw new AxiosError('Legal acceptance required', 'ERR_BAD_REQUEST', config, undefined, {
+      status: 403,
+      statusText: 'Forbidden',
+      headers: {},
+      config,
+      data: { error: { details: { authAction: 'ACCEPT_LEGAL_TERMS' } } },
+    });
+  }) as AxiosAdapter;
+
+  try {
+    await expect(apiClient.get('/company/users')).rejects.toThrow('Legal acceptance required');
+    expect(consentRequired).toHaveBeenCalledTimes(1);
+    expect(consentRequired).toHaveBeenCalledWith(expect.any(Event));
+  } finally {
+    window.removeEventListener(LEGAL_CONSENT_REQUIRED_EVENT, consentRequired);
+  }
 });

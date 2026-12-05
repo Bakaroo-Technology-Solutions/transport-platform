@@ -3,7 +3,7 @@ import com.transportplatform.tms.common.security.*;
 import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.features.auth.domain.AppUserRepository;
 import com.transportplatform.tms.features.tenant.domain.TenantRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.junit.jupiter.api.Test;
 import java.time.*;

@@ -53,9 +53,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -82,14 +82,14 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 })
 @Testcontainers
 class DriverPortalRideActionMySqlIntegrationTest {
-    @MockBean private com.transportplatform.tms.features.route.application.AutomaticRouteCompletionService routeCompletion;
-    @org.springframework.boot.test.mock.mockito.MockBean
+    @MockitoBean private com.transportplatform.tms.features.route.application.AutomaticRouteCompletionService routeCompletion;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
     com.transportplatform.tms.features.saas.application.TenantEntitlementService entitlements;
 
 
     @TestConfiguration
     static class ClockTestConfiguration {
-        @Bean com.fasterxml.jackson.databind.ObjectMapper mapper() { return new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules(); }
+        @Bean tools.jackson.databind.ObjectMapper mapper() { return new tools.jackson.databind.ObjectMapper(); }
         @Bean
         Clock clock() {
             return Clock.systemUTC();
@@ -110,21 +110,21 @@ class DriverPortalRideActionMySqlIntegrationTest {
     @Autowired private DriverPortalService driverPortalService;
     @Autowired private DriverActionIdempotencyService idempotencyService;
 
-    @MockBean private com.transportplatform.tms.features.tripevidence.application.TripEvidenceService evidence;
-    @MockBean private com.transportplatform.tms.features.dispatch.application.DispatchAssignmentValidationService dispatchValidation;
+    @MockitoBean private com.transportplatform.tms.features.tripevidence.application.TripEvidenceService evidence;
+    @MockitoBean private com.transportplatform.tms.features.dispatch.application.DispatchAssignmentValidationService dispatchValidation;
     @Autowired private com.transportplatform.tms.features.vehicle.domain.VehicleRepository vehicles;
-    @MockBean private GuardianRepository guardianRepository;
-    @MockBean private com.transportplatform.tms.features.organization.domain.OrganizationContactRepository organizationContactRepository;
-    @MockBean private DriverDocumentRepository driverDocumentRepository;
-    @MockBean private ComplianceIssueRepository complianceIssueRepository;
-    @MockBean private NotificationRepository notificationRepository;
-    @MockBean private RouteRepository routeRepository;
-    @MockBean private RouteStopRepository routeStopRepository;
-    @MockBean private AuditLogService auditLogService;
-    @MockBean private NotificationEventService notificationEventService;
-    @MockBean private DriverDocumentStorageService driverDocumentStorageService;
-    @MockBean private ComplianceIssueSyncService complianceIssueSyncService;
-    @MockBean private com.transportplatform.tms.features.driverearnings.application.DriverEarningsService driverEarningsService;
+    @MockitoBean private GuardianRepository guardianRepository;
+    @MockitoBean private com.transportplatform.tms.features.organization.domain.OrganizationContactRepository organizationContactRepository;
+    @MockitoBean private DriverDocumentRepository driverDocumentRepository;
+    @MockitoBean private ComplianceIssueRepository complianceIssueRepository;
+    @MockitoBean private NotificationRepository notificationRepository;
+    @MockitoBean private RouteRepository routeRepository;
+    @MockitoBean private RouteStopRepository routeStopRepository;
+    @MockitoBean private AuditLogService auditLogService;
+    @MockitoBean private NotificationEventService notificationEventService;
+    @MockitoBean private DriverDocumentStorageService driverDocumentStorageService;
+    @MockitoBean private ComplianceIssueSyncService complianceIssueSyncService;
+    @MockitoBean private com.transportplatform.tms.features.driverearnings.application.DriverEarningsService driverEarningsService;
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {

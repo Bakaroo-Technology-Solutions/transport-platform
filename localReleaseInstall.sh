@@ -212,7 +212,8 @@ fi
 
 if [[ "$install_ios" == true && $ios_device_count -gt 0 ]]; then
   (cd "$APP_DIR" && npx expo prebuild --platform ios --no-install)
-  if [[ ! -f "$APP_DIR/ios/Pods/Manifest.lock" ]] ||
+  if [[ ! -d "$APP_DIR/ios/$IOS_WORKSPACE" ]] ||
+    [[ ! -f "$APP_DIR/ios/Pods/Manifest.lock" ]] ||
     ! cmp -s "$APP_DIR/ios/Podfile.lock" "$APP_DIR/ios/Pods/Manifest.lock"; then
     echo "Installing missing or outdated iOS CocoaPods dependencies..."
     "$APP_DIR/scripts/setup-ios.sh"
@@ -229,7 +230,12 @@ if [[ "$install_ios" == true && $ios_device_count -gt 0 ]]; then
       -sdk iphonesimulator \
       -destination 'generic/platform=iOS Simulator' \
       -derivedDataPath "$DERIVED_DATA_PATH" \
-      CODE_SIGNING_ALLOWED=NO \
+      CODE_SIGNING_ALLOWED=YES \
+      CODE_SIGN_INJECT_BASE_ENTITLEMENTS=YES \
+      CODE_SIGN_IDENTITY=- \
+      CODE_SIGN_STYLE=Manual \
+      DEVELOPMENT_TEAM= \
+      PROVISIONING_PROFILE_SPECIFIER= \
       build
   )
   IOS_APP="$DERIVED_DATA_PATH/Build/Products/Release-iphonesimulator/$IOS_APP_NAME"
@@ -237,6 +243,7 @@ if [[ "$install_ios" == true && $ios_device_count -gt 0 ]]; then
     echo "ERROR: iOS simulator app was not created: $IOS_APP" >&2
     exit 1
   fi
+  python3 "$APP_DIR/scripts/verify-ios-simulator-keychain.py" "$IOS_APP"
 
   for identifier in "${ios_devices[@]}"; do
     echo "Installing iOS simulator app on $identifier..."

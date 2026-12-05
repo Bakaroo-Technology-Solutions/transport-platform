@@ -1,0 +1,89 @@
+{
+  "id": "PRIVACY_POLICY",
+  "version": "2026-12-04-draft.2",
+  "title": "Bakaroo Transport Privacy Policy",
+  "effectiveDate": "Pending counsel review",
+  "draft": true,
+  "draftNotice": "Draft for legal review. This document is not approved for production use.",
+  "sections": [
+    {
+      "heading": "1. Who this policy covers",
+      "paragraphs": [
+        "Bakaroo Transport is a transportation management platform operated by Bakaroo Technology Solutions LLC (\"Bakaroo\"). It is used by participating transportation organizations and their authorized drivers, riders, guardians, and administrators.",
+        "The organization that provides your account generally decides why transportation records are collected and how they are used. Bakaroo provides the software and processes those organization records to operate the platform. Bakaroo's and each organization's legal roles and responsibilities depend on the services and agreements in place and must be confirmed by counsel."
+      ]
+    },
+    {
+      "heading": "2. Information the platform handles",
+      "paragraphs": [
+        "Depending on your role and the features your organization uses, the platform may handle account and contact details, organization and role assignments, authentication and security records, transportation profiles, ride and route assignments, schedules, trip status, driver and vehicle details, communications, notifications, documents or delivery evidence, and billing or audit records.",
+        "When you accept a Privacy Policy or Terms of Use version, the platform records the document type and version, acceptance time, client type, and account and organization association.",
+        "A transportation organization or an authorized participant may enter information about a rider's needs, accommodations, or care. Such information may be sensitive. Only provide information needed for the transportation service and follow your organization's instructions.",
+        "When location features are used, the app may collect a device's location during transportation activity, such as an active assigned trip, to support tracking and operational updates. Location availability depends on device permissions, network conditions, and app behavior. Location may be visible to authorized people in the participating organization."
+      ]
+    },
+    {
+      "heading": "3. How information is obtained and used",
+      "paragraphs": [
+        "Information may come from you, the transportation organization that provisions your account, guardians or other authorized participants, the device and app, and records created as a trip is managed.",
+        "The platform uses information to authenticate users; assign and manage transportation; support dispatch, trip status and location features; communicate service updates; provide notifications; maintain safety, security, auditability and customer support; troubleshoot the software; and meet applicable legal or contractual requirements."
+      ]
+    },
+    {
+      "heading": "4. Location and device permissions",
+      "paragraphs": [
+        "The app requests location access when a feature needs it. You can manage permissions in your device settings, but disabling location can prevent tracking features from working. Your transportation organization may have operational requirements for assigned drivers to share location during a trip.",
+        "The platform also receives information needed to operate the app, which may include device or app version details, notification tokens, and limited diagnostic or error information. Diagnostic reports are designed to exclude or redact credentials and other sensitive values.",
+        "The web app uses browser session storage for access-session information and an HTTP-only cookie for web session renewal. The mobile app stores sign-in session information in the device's secure storage; a development-only simulator fallback may use local app storage."
+      ]
+    },
+    {
+      "heading": "5. When information is shared",
+      "paragraphs": [
+        "Information is made available to the participating transportation organization and the people it authorizes, as needed to provide and manage transportation. This can include drivers, dispatchers, guardians, riders, and organization administrators, based on their assigned roles.",
+        "Bakaroo uses service providers to host and operate platform functions. Current platform integrations include Amazon Web Services for hosting and database services; Apple Maps on iOS and Google Maps on Android; push delivery through Expo, Apple Push Notification service, and Firebase Cloud Messaging; and Microsoft Graph for email delivery. These providers may process information as needed to provide their services.",
+        "Information may also be disclosed when required by law, to protect users or the platform, or as part of a business reorganization, subject to applicable law and contractual commitments. The platform is not an on-demand public ride-booking service."
+      ]
+    },
+    {
+      "heading": "6. Retention and deletion",
+      "paragraphs": [
+        "Retention depends on the type of information, the transportation organization's settings, operational requirements, and applicable law. Location-history retention is configurable and defaults to 30 days unless changed or subject to a legal hold. Other transportation, billing, security, and audit records may be kept longer when needed for the service or required by law.",
+        "Drivers, riders, and guardians can request account deletion from the mobile app's Profile area. Deletion disables sign-in and removes or anonymizes personal account fields, but transportation organizations may retain trip, safety, audit, or other operational records they control. A limited record of policy acceptance or security actions may also be retained where necessary. Web administrators should contact their organization or platform administrator to request account changes."
+      ]
+    },
+    {
+      "heading": "7. Children and guardian-provisioned accounts",
+      "paragraphs": [
+        "A rider account may be used by a minor. Rider accounts are provisioned by a participating transportation organization or guardian; the app is not designed for children to independently register for transportation. The organization and guardian are responsible for ensuring that account creation and information sharing are authorized and comply with applicable requirements.",
+        "If you believe a child's information was provided without appropriate authorization, contact the transportation organization that manages the account and Bakaroo at support@bakaroo.com."
+      ]
+    },
+    {
+      "heading": "8. Security and account controls",
+      "paragraphs": [
+        "Bakaroo uses technical and organizational safeguards intended to protect information, including access controls and protections for sensitive fields. No system or transmission can be guaranteed completely secure. Keep your sign-in credentials private, use the app only through an authorized account, and promptly report suspected unauthorized access."
+      ]
+    },
+    {
+      "heading": "9. Your choices and requests",
+      "paragraphs": [
+        "You may manage device permissions and notification settings through your device. For access, correction, deletion, or other requests about transportation records, contact the organization that provisioned your account; it controls those records and can determine how to respond. Bakaroo will assist the organization as required by its agreements and applicable law.",
+        "Privacy rights vary by location and circumstances. The applicable organization or Bakaroo support contact can direct your request to the appropriate party."
+      ]
+    },
+    {
+      "heading": "10. Changes and contact",
+      "paragraphs": [
+        "This policy may be updated when platform features, services, or legal requirements change. The app will request acceptance again when a new policy version is designated as current.",
+        "For questions about this policy or the platform, contact Bakaroo Technology Solutions LLC at support@bakaroo.com. For trip, rider, or transportation-record questions, contact your participating transportation organization."
+      ]
+    },
+    {
+      "heading": "11. Items requiring counsel review",
+      "paragraphs": [
+        "Before production use, counsel must confirm the parties' controller, business, and service-provider roles; required notices and rights by jurisdiction; obligations concerning minors and sensitive information; retention and deletion periods; service-provider disclosures; security and breach-notification language; and the appropriate legal contact details."
+      ]
+    }
+  ]
+}

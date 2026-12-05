@@ -10,6 +10,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.transportplatform.tms.common.exception.ApiException;
+import com.transportplatform.tms.common.idempotency.LegacyIdempotencyFingerprint;
+import com.transportplatform.tms.common.idempotency.LegacyIdempotencyFingerprintTest;
 import com.transportplatform.tms.common.security.AuthenticatedUser;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
 import com.transportplatform.tms.features.auth.domain.RoleName;
@@ -31,6 +33,8 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 @ExtendWith(MockitoExtension.class)
 class InvoiceGenerationIdempotencyServiceTest {
+    private static final String PRE_JACKSON3_REQUEST_HASH =
+            "90b61f6cd9cb61dd9c8364937057040efb94f2cdd23c55b0078b8ab0d515a88f";
 
     @Mock
     private InvoiceGenerationIdempotencyRepository repository;
@@ -77,6 +81,29 @@ class InvoiceGenerationIdempotencyServiceTest {
     }
 
     @Test
+    void claimReplaysInvoiceFingerprintPersistedBeforeJackson3Migration() {
+        when(currentAuthenticatedUserService.requireCurrentUser()).thenReturn(billingUser());
+        InvoiceGenerationIdempotency record = mock(InvoiceGenerationIdempotency.class);
+        when(record.getRequestHash()).thenReturn(PRE_JACKSON3_REQUEST_HASH);
+        when(record.getInvoiceId()).thenReturn(42L);
+        when(repository.claim(
+                        eq("tenant-a"),
+                        eq(1L),
+                        eq("legacy-key"),
+                        eq(PRE_JACKSON3_REQUEST_HASH),
+                        any()))
+                .thenReturn(0);
+        when(repository.findByTenantIdAndUserIdAndIdempotencyKey("tenant-a", 1L, "legacy-key"))
+                .thenReturn(Optional.of(record));
+
+        InvoiceGenerationIdempotencyService.Claim claim =
+                service().claim("legacy-key", LegacyIdempotencyFingerprintTest.invoiceRequest());
+
+        assertFalse(claim.claimedByCaller());
+        assertEquals(42L, claim.record().getInvoiceId());
+    }
+
+    @Test
     void claimRejectsMatchingRequestThatIsStillInProgress() {
         when(currentAuthenticatedUserService.requireCurrentUser()).thenReturn(billingUser());
         AtomicReference<String> requestHash = new AtomicReference<>();
@@ -100,6 +127,7 @@ class InvoiceGenerationIdempotencyServiceTest {
         return new InvoiceGenerationIdempotencyService(
                 repository,
                 currentAuthenticatedUserService,
+                new LegacyIdempotencyFingerprint(),
                 Clock.fixed(java.time.Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC));
     }
 

@@ -127,7 +127,7 @@ jobs:
       - name: Verify and package backend
         if: steps.changes.outputs.backend == 'true'
         working-directory: backend
-        run: mvn -B clean verify
+        run: mvn -B -q clean verify
       - name: Check generated frontend contracts
         if: steps.changes.outputs.backend == 'true'
         run: |

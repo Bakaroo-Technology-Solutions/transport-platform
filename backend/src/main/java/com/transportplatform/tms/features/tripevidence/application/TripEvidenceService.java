@@ -395,9 +395,9 @@ public class TripEvidenceService {
     String signature = null;
     if (request.signature() != null) {
       try {
-        signature = privacy.encrypt(new com.fasterxml.jackson.databind.ObjectMapper()
+        signature = privacy.encrypt(new tools.jackson.databind.ObjectMapper()
             .writeValueAsString(request.signature()), "text");
-      } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+      } catch (tools.jackson.core.JacksonException e) {
         throw invalid("The signature could not be saved. Try again or continue without signing.");
       }
     }

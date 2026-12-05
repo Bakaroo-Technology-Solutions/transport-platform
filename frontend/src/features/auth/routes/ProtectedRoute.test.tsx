@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProtectedRoute } from './ProtectedRoute';
@@ -38,6 +38,15 @@ function renderAt(pathname: string) {
   render(
     <MemoryRouter initialEntries={[pathname]}>
       <Routes>
+        <Route
+          path="/account/legal-consent"
+          element={(
+            <>
+              <ProtectedRoute><div>Legal acceptance</div></ProtectedRoute>
+              <LocationProbe />
+            </>
+          )}
+        />
         <Route
           path="/platform/*"
           element={(
@@ -88,7 +97,7 @@ describe('ProtectedRoute role boundaries', () => {
 
   it('does not let a temporary-password account bypass password replacement by entering a workspace URL', () => {
     const temporary = session(['ROLE_TENANT_ADMIN']); temporary.identity.mustChangePassword = true;
-    useAuth.mockReturnValue({ isAuthenticated: true, isLoading: false, hasRole: () => true, session: temporary });
+    useAuth.mockReturnValue({ isAuthenticated: true, isLoading: false, hasRole: () => true, session: temporary, legalConsentStatus: null, legalConsentError: false });
     renderAt('/company/users');
     expect(screen.getByTestId('location').textContent).toBe('/account/password');
     expect(screen.queryByText('Protected workspace')).toBeNull();
@@ -96,10 +105,80 @@ describe('ProtectedRoute role boundaries', () => {
 
   it('requires privileged MFA enrollment before entering the workspace', () => {
     const restricted = session(['ROLE_TENANT_ADMIN']); restricted.identity.mfaEnrollmentRequired = true;
-    useAuth.mockReturnValue({ isAuthenticated: true, isLoading: false, hasRole: () => true, session: restricted });
+    useAuth.mockReturnValue({ isAuthenticated: true, isLoading: false, hasRole: () => true, session: restricted, legalConsentStatus: null, legalConsentError: false });
     renderAt('/company/users');
     expect(screen.getByTestId('location').textContent).toBe('/account/authenticator');
     expect(screen.queryByText('Protected workspace')).toBeNull();
+  });
+
+  it('requires acceptance of current legal documents before rendering the workspace', () => {
+    useAuth.mockReturnValue({
+      isAuthenticated: true,
+      isLoading: false,
+      hasRole: () => true,
+      session: session(['ROLE_TENANT_ADMIN']),
+      legalConsentStatus: { required: true },
+      legalConsentError: false,
+    });
+
+    renderAt('/company/users');
+
+    expect(screen.getByTestId('location').textContent).toBe('/account/legal-consent');
+    expect(screen.queryByText('Protected workspace')).toBeNull();
+  });
+
+  it('keeps the legal acceptance route available when consent status cannot be checked', () => {
+    const signOut = vi.fn();
+    useAuth.mockReturnValue({
+      isAuthenticated: true,
+      isLoading: false,
+      hasRole: () => true,
+      session: session(['ROLE_TENANT_ADMIN']),
+      legalConsentStatus: null,
+      legalConsentError: true,
+      refreshLegalConsent: vi.fn(),
+      signOut,
+    });
+
+    renderAt('/account/legal-consent');
+
+    expect(screen.getByTestId('location').textContent).toBe('/account/legal-consent');
+    expect(screen.queryByText('Legal acceptance')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not redirect from legal acceptance using stale consent after refresh fails', () => {
+    useAuth.mockReturnValue({
+      isAuthenticated: true,
+      isLoading: false,
+      hasRole: () => true,
+      session: session(['ROLE_TENANT_ADMIN']),
+      legalConsentStatus: { required: false },
+      legalConsentError: true,
+      refreshLegalConsent: vi.fn(),
+      signOut: vi.fn(),
+    });
+
+    renderAt('/account/legal-consent');
+
+    expect(screen.getByTestId('location').textContent).toBe('/account/legal-consent');
+    expect(screen.getByText('Legal acceptance')).toBeTruthy();
+  });
+
+  it('returns a user with current acceptance to their default workspace', () => {
+    useAuth.mockReturnValue({
+      isAuthenticated: true,
+      isLoading: false,
+      hasRole: () => true,
+      session: session(['ROLE_TENANT_ADMIN']),
+      legalConsentStatus: { required: false },
+      legalConsentError: false,
+    });
+
+    renderAt('/account/legal-consent');
+
+    expect(screen.getByTestId('location').textContent).toBe('/company');
   });
 
   it('redirects a platform administrator away from the company workspace', () => {
@@ -108,6 +187,8 @@ describe('ProtectedRoute role boundaries', () => {
       isLoading: false,
       hasRole: () => true,
       session: session(['ROLE_PLATFORM_ADMIN'], null),
+      legalConsentStatus: { required: false },
+      legalConsentError: false,
     });
 
     renderAt('/company/users');
@@ -121,6 +202,8 @@ describe('ProtectedRoute role boundaries', () => {
       isLoading: false,
       hasRole: () => true,
       session: session(['ROLE_TENANT_ADMIN']),
+      legalConsentStatus: { required: false },
+      legalConsentError: false,
     });
 
     renderAt('/platform/users');
@@ -134,6 +217,8 @@ describe('ProtectedRoute role boundaries', () => {
       isLoading: false,
       hasRole: () => true,
       session: session(['ROLE_DRIVER']),
+      legalConsentStatus: { required: false },
+      legalConsentError: false,
     });
 
     renderAt('/company/drivers');
@@ -147,6 +232,8 @@ describe('ProtectedRoute role boundaries', () => {
       isLoading: false,
       hasRole: (role: string) => role === 'ROLE_DRIVER',
       session: session(['ROLE_DRIVER']),
+      legalConsentStatus: { required: false },
+      legalConsentError: false,
     });
 
     renderAt('/portal/driver/profile');
@@ -157,7 +244,7 @@ describe('ProtectedRoute role boundaries', () => {
 
   it.each(['ROLE_RIDER', 'ROLE_GUARDIAN'])('blocks %s even with a temporary password', role => {
     const mobile = session([role]); mobile.identity.mustChangePassword = true;
-    useAuth.mockReturnValue({isAuthenticated:true,isLoading:false,hasRole:()=>true,session:mobile});
+    useAuth.mockReturnValue({isAuthenticated:true,isLoading:false,hasRole:()=>true,session:mobile,legalConsentStatus:null,legalConsentError:false});
     renderAt('/company/users');
     expect(screen.getByTestId('location').textContent).toBe('/unauthorized');
     expect(screen.queryByText('Protected workspace')).toBeNull();

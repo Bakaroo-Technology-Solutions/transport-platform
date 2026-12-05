@@ -1,5 +1,5 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig, type AxiosAdapter } from 'axios';
-import { apiClient, invalidateSessionRequests, retryAfterDelay } from './client';
+import { apiClient, invalidateSessionRequests, onLegalConsentRequired, retryAfterDelay } from './client';
 import { getSessionValue } from '../auth/sessionStorage';
 import { Platform } from 'react-native';
 jest.mock('expo-constants',()=>({__esModule:true,default:{expoConfig:{extra:{apiBaseUrl:'https://example.test/api'}}}}));
@@ -59,4 +59,29 @@ it('parses server-directed retry delays without accepting negative values', () =
   expect(retryAfterDelay('60')).toBe(60000);
   expect(retryAfterDelay('-1')).toBeNull();
   expect(retryAfterDelay('Sat, 21 Nov 2026 15:01:00 GMT', Date.parse('2026-11-21T15:00:00Z'))).toBe(60000);
+});
+it('notifies the consent gate on a legal-acceptance denial without expiring the session', async () => {
+  jest.mocked(getSessionValue).mockResolvedValue(JSON.stringify({
+    accessToken: 'active-session',
+    refreshToken: 'active-refresh',
+    identity: { id: 8, tenantId: 'tenant-8', roles: ['ROLE_DRIVER'] },
+  }));
+  const consentRequired = jest.fn();
+  const unsubscribe = onLegalConsentRequired(consentRequired);
+  apiClient.defaults.adapter = (async config => {
+    throw new AxiosError('Legal acceptance required', 'ERR_BAD_REQUEST', config, undefined, {
+      status: 403,
+      statusText: 'Forbidden',
+      headers: {},
+      config,
+      data: { error: { details: { authAction: 'ACCEPT_LEGAL_TERMS' } } },
+    });
+  }) as AxiosAdapter;
+
+  try {
+    await expect(apiClient.get('/portal/driver/rides')).rejects.toThrow();
+    expect(consentRequired).toHaveBeenCalledTimes(1);
+  } finally {
+    unsubscribe();
+  }
 });

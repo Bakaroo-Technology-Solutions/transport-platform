@@ -52,7 +52,7 @@ class ReviewErrorContractTest {
         assertFalse(linked.getBody().error().message().contains("private"));
     }
     @Test void databaseFailureInAuthenticationReturnsTheSameApiEnvelope() throws Exception {
-        var filter=new ServiceAvailabilityFilter(new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules());
+        var filter=new ServiceAvailabilityFilter(new tools.jackson.databind.ObjectMapper());
         var response=new MockHttpServletResponse();
         filter.doFilter(new MockHttpServletRequest("GET","/company/rides"),response,(request,result)->{throw new org.springframework.dao.DataAccessResourceFailureException("secret connection string");});
         assertEquals(503,response.getStatus()); assertEquals("30",response.getHeader("Retry-After"));

@@ -1,5 +1,5 @@
 import type { PropsWithChildren } from "react";
-import { Box, CircularProgress } from "@mui/material";
+import { Alert, Box, Button, CircularProgress, Stack } from "@mui/material";
 import { Navigate, useLocation } from "react-router-dom";
 import { canAccessShellPath } from "../../../app/layouts/appShellNavigation";
 import {
@@ -22,7 +22,16 @@ export function ProtectedRoute({
   allowedRoles,
   authorize,
 }: ProtectedRouteProps) {
-  const { isAuthenticated, isLoading, hasRole, session } = useAuth();
+  const {
+    isAuthenticated,
+    isLoading,
+    hasRole,
+    session,
+    legalConsentError,
+    legalConsentStatus,
+    refreshLegalConsent,
+    signOut,
+  } = useAuth();
   const { isLoading: isRuntimeLoading, moduleAccess } =
     useRuntimeCapabilities();
   const location = useLocation();
@@ -76,7 +85,33 @@ export function ProtectedRoute({
     return <Navigate to="/account/authenticator" replace />;
   }
 
-  if (session?.identity.subscriptionRecovery && !["/company/subscription-billing", "/account/password", "/account/authenticator"].includes(location.pathname)) {
+  const isLegalConsentPage = location.pathname === "/account/legal-consent";
+  const isRequiredAccountAction = ["/account/password", "/account/authenticator"].includes(location.pathname);
+  if (!isLegalConsentPage && !isRequiredAccountAction && !legalConsentStatus && !legalConsentError) {
+    return (
+      <Box sx={{ minHeight: "100vh", display: "grid", placeItems: "center" }}>
+        <CircularProgress color="secondary" />
+      </Box>
+    );
+  }
+  if (!isLegalConsentPage && !isRequiredAccountAction && (legalConsentError || legalConsentStatus?.required)) {
+    return <Navigate to="/account/legal-consent" replace />;
+  }
+  if (isLegalConsentPage && legalConsentStatus && !legalConsentStatus.required && !legalConsentError) {
+    return <Navigate to={getDefaultRoute(session)} replace />;
+  }
+  if (isLegalConsentPage && legalConsentError && !legalConsentStatus) {
+    return (
+      <Stack spacing={2} sx={{ minHeight: "100vh", justifyContent: "center", p: 3 }}>
+        <Alert severity="error" action={<Button onClick={() => void refreshLegalConsent()}>Retry</Button>}>
+          Your current legal acceptance status could not be checked. Retry before continuing.
+        </Alert>
+        <Button onClick={signOut} sx={{ alignSelf: "center" }}>Sign out</Button>
+      </Stack>
+    );
+  }
+
+  if (session?.identity.subscriptionRecovery && !["/company/subscription-billing", "/account/password", "/account/authenticator", "/account/legal-consent"].includes(location.pathname)) {
     return <Navigate to="/company/subscription-billing" replace />;
   }
 
