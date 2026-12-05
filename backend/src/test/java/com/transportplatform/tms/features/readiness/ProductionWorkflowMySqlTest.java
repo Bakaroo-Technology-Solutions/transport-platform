@@ -51,6 +51,27 @@ class ProductionWorkflowMySqlTest {
     }
     @Autowired TestRestTemplate http;
     @org.springframework.boot.test.web.server.LocalServerPort int port;
+    @Autowired com.transportplatform.tms.features.legal.application.LegalConsentService legalConsentService;
+    @BeforeEach void acceptCurrentLegalDocumentsForDevSeedAccounts() {
+        String privacyVersion=legalConsentService.currentVersion("PRIVACY_POLICY");
+        String termsVersion=legalConsentService.currentVersion("TERMS_OF_USE");
+        for(var user:jdbc.queryForList("SELECT id,tenant_id FROM app_users")) {
+            long userId=((Number)user.get("id")).longValue();
+            String tenantId=(String)user.get("tenant_id");
+            jdbc.update("""
+                INSERT INTO user_legal_consents
+                    (app_user_id,tenant_id,document_type,document_version,accepted_at,client_platform)
+                VALUES (?,?,'PRIVACY_POLICY',?,UTC_TIMESTAMP(6),'WEB')
+                ON DUPLICATE KEY UPDATE accepted_at=accepted_at
+                """,userId,tenantId,privacyVersion);
+            jdbc.update("""
+                INSERT INTO user_legal_consents
+                    (app_user_id,tenant_id,document_type,document_version,accepted_at,client_platform)
+                VALUES (?,?,'TERMS_OF_USE',?,UTC_TIMESTAMP(6),'WEB')
+                ON DUPLICATE KEY UPDATE accepted_at=accepted_at
+                """,userId,tenantId,termsVersion);
+        }
+    }
     @BeforeEach void boundedHttpClient() {
         var factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(10000); factory.setReadTimeout(15000);
