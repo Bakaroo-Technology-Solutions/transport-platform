@@ -1,4 +1,5 @@
 import shutil
+import socket
 import subprocess
 import tempfile
 import unittest
@@ -18,6 +19,18 @@ class NginxTemplateTest(unittest.TestCase):
             template = (ROOT/'deployment/nginx-transport-platform.conf.template').read_text()
             rendered = template.replace('${APP_DOMAIN}', 'transport.example.invalid').replace('${ADMIN_DOMAIN}', 'admin.transport.example.invalid').replace(
                 '/etc/letsencrypt/live/transport-platform', str(root/'certs'))
+            with socket.socket() as http_socket, socket.socket() as https_socket:
+                http_socket.bind(('127.0.0.1', 0))
+                https_socket.bind(('127.0.0.1', 0))
+                http_port = http_socket.getsockname()[1]
+                https_port = https_socket.getsockname()[1]
+            for before, after in [
+                ('listen [::]:80;', ''),
+                ('listen [::]:443 ssl http2;', ''),
+                ('listen 80;', f'listen 127.0.0.1:{http_port};'),
+                ('listen 443 ssl http2;', f'listen 127.0.0.1:{https_port} ssl http2;'),
+            ]:
+                rendered = rendered.replace(before, after)
             self.assertIn('$host$request_uri', rendered)
             self.assertIn('server_name admin.transport.example.invalid;', rendered)
             self.assertIn('root /var/www/transport-platform/public;', rendered)
@@ -31,8 +44,7 @@ class NginxTemplateTest(unittest.TestCase):
             self.assertNotIn('listen 3007', rendered)
             self.assertIn('location ^~ /api/actuator/ { return 404; }', rendered)
             self.assertIn('location = /index.html { try_files $uri =404; }', rendered)
-            # Distribution builds can default to /var/log/nginx/access.log,
-            # which an unprivileged CI runner cannot open even with -p set.
+            # Use writable logs and unprivileged loopback ports in CI.
             (root/'nginx.conf').write_text(
                 f'pid {root}/nginx.pid;\nerror_log stderr;\nevents {{}}\n'
                 f'http {{\naccess_log {root}/logs/access.log;\n{rendered}\n}}\n')

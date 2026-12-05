@@ -1,7 +1,7 @@
 package com.transportplatform.tms.features.readiness;
 
 import static org.junit.jupiter.api.Assertions.*;
-import com.fasterxml.jackson.databind.*;
+import tools.jackson.databind.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.*;
@@ -9,7 +9,9 @@ import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.http.MediaType;
 import org.springframework.http.*;
 import org.springframework.test.context.*;
 import org.springframework.test.context.jdbc.Sql;
@@ -23,6 +25,7 @@ import org.testcontainers.junit.jupiter.*;
     "app.security.jwt.secret=isolated-workflow-tests-only-secret-12345678901234567890",
     "app.security.auth-rate-limit.login-max-requests=100",
     "app.security.mfa-encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="})
+@AutoConfigureTestRestTemplate
 @ActiveProfiles("dev")
 @Testcontainers
 @Sql("/review/compliance-fixture.sql")
@@ -51,6 +54,27 @@ class ProductionWorkflowMySqlTest {
     }
     @Autowired TestRestTemplate http;
     @org.springframework.boot.test.web.server.LocalServerPort int port;
+    @Autowired com.transportplatform.tms.features.legal.application.LegalConsentService legalConsentService;
+    @BeforeEach void acceptCurrentLegalDocumentsForDevSeedAccounts() {
+        String privacyVersion=legalConsentService.currentVersion("PRIVACY_POLICY");
+        String termsVersion=legalConsentService.currentVersion("TERMS_OF_USE");
+        for(var user:jdbc.queryForList("SELECT id,tenant_id FROM app_users")) {
+            long userId=((Number)user.get("id")).longValue();
+            String tenantId=(String)user.get("tenant_id");
+            jdbc.update("""
+                INSERT INTO user_legal_consents
+                    (app_user_id,tenant_id,document_type,document_version,accepted_at,client_platform)
+                VALUES (?,?,'PRIVACY_POLICY',?,UTC_TIMESTAMP(6),'WEB')
+                ON DUPLICATE KEY UPDATE accepted_at=accepted_at
+                """,userId,tenantId,privacyVersion);
+            jdbc.update("""
+                INSERT INTO user_legal_consents
+                    (app_user_id,tenant_id,document_type,document_version,accepted_at,client_platform)
+                VALUES (?,?,'TERMS_OF_USE',?,UTC_TIMESTAMP(6),'WEB')
+                ON DUPLICATE KEY UPDATE accepted_at=accepted_at
+                """,userId,tenantId,termsVersion);
+        }
+    }
     @BeforeEach void boundedHttpClient() {
         var factory = new org.springframework.http.client.SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(10000); factory.setReadTimeout(15000);
@@ -243,7 +267,7 @@ class ProductionWorkflowMySqlTest {
     @Test void roundTripCreatesIndependentReturnAndRejectsStaleEdits() {
         String token=login("tenant.admin");
         var source=call(HttpMethod.GET,"/company/rides/2",null,token,Map.of()).getBody().path("data");
-        var payload=mapper.convertValue(source,new com.fasterxml.jackson.core.type.TypeReference<Map<String,Object>>(){});
+        var payload=mapper.convertValue(source,new tools.jackson.core.type.TypeReference<Map<String,Object>>(){});
         String day=LocalDate.now().plusDays(20).toString();
         payload.put("tripType","ROUND_TRIP");payload.put("status","SCHEDULED");
         payload.put("riderId", jdbc.queryForObject("SELECT id FROM riders WHERE email='rider@demo.test'",Long.class));
@@ -255,7 +279,7 @@ class ProductionWorkflowMySqlTest {
         var back=call(HttpMethod.GET,"/company/rides/"+backId,null,token,Map.of()).getBody().path("data");
         assertEquals(id,back.path("linkedRideId").asLong());assertEquals("RETURN",back.path("journeyLeg").asText());
         assertEquals(outbound.path("pickupAddressLine1"),back.path("dropoffAddressLine1"));assertEquals(day+"T15:00:00",back.path("scheduledPickupAt").asText());
-        payload=mapper.convertValue(outbound,new com.fasterxml.jackson.core.type.TypeReference<Map<String,Object>>(){});
+        payload=mapper.convertValue(outbound,new tools.jackson.core.type.TypeReference<Map<String,Object>>(){});
         String version=outbound.path("version").asText();payload.put("internalNotes","Operator A");
         assertEquals(200,call(HttpMethod.PUT,"/company/rides/"+id,payload,token,Map.of("If-Match",version)).getStatusCode().value());
         payload.put("internalNotes","Stale operator B");

@@ -3,7 +3,7 @@ package com.transportplatform.tms.common.privacy;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.transportplatform.tms.features.audit.application.*;
 import com.transportplatform.tms.features.audit.domain.*;
 import java.util.*;

@@ -12,10 +12,10 @@ import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.*;
@@ -48,8 +48,8 @@ class TenantEntitlementMySqlTest {
     @Autowired TenantRepository tenants;
     @Autowired AppUserRepository users;
     @Autowired PlatformTransactionManager manager;
-    @MockBean com.transportplatform.tms.features.auth.application.AuthSessionService sessions;
-    @MockBean com.transportplatform.tms.features.audit.application.AuditLogService audit;
+    @MockitoBean com.transportplatform.tms.features.auth.application.AuthSessionService sessions;
+    @MockitoBean com.transportplatform.tms.features.audit.application.AuditLogService audit;
     String tenant; long plan,subscription;
     @BeforeEach void setup() {
         clock.value=Instant.parse("2030-01-15T12:00:00Z");

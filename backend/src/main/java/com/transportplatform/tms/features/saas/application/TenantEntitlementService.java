@@ -78,6 +78,10 @@ public class TenantEntitlementService {
     }
 
     public void requireRequestAccess(com.transportplatform.tms.common.security.AuthenticatedUser user, String method, String path) {
+        if ("DELETE".equals(method) && "/v1/auth/account".equals(path)) return;
+        if (("GET".equals(method) && java.util.Set.of(
+                    "/v1/legal/documents/current", "/v1/legal/consents/status").contains(path))
+                || ("POST".equals(method) && "/v1/legal/consents".equals(path))) return;
         Decision decision = evaluate(user.tenantId());
         if (decision.allowed()) return;
         if (decision.paymentRestricted()) {

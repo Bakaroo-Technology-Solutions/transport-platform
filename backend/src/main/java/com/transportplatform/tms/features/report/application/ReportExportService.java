@@ -1,6 +1,6 @@
 package com.transportplatform.tms.features.report.application;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.transportplatform.tms.common.exception.*;
 import com.transportplatform.tms.common.security.*;
 import com.transportplatform.tms.features.auth.domain.*;
@@ -61,7 +61,7 @@ public class ReportExportService {
         if(pending!=null && pending>=3) throw invalid("Wait for an existing export or cancel it before starting another.");
         String id=UUID.randomUUID().toString();
         try { jdbc.update("INSERT INTO report_export_jobs(id,tenant_id,user_id,request_json,expires_at) VALUES (?,?,?,?,?)", id,owner.tenantId(),owner.id(),privacy.encrypt(mapper.writeValueAsString(request),"text"),Timestamp.from(clock.instant().plusSeconds(86400))); }
-        catch(com.fasterxml.jackson.core.JsonProcessingException ex) { throw invalid("Export request could not be read."); }
+        catch(tools.jackson.core.JacksonException ex) { throw invalid("Export request could not be read."); }
         return status(id);
     }
     private static void validateFilters(Request request) {
@@ -90,7 +90,7 @@ public class ReportExportService {
         if(rows.isEmpty()) throw new ApiException(ErrorCode.RESOURCE_NOT_FOUND,HttpStatus.NOT_FOUND,"Export not found or expired.");
         String payload=jdbc.queryForObject("SELECT request_json FROM report_export_jobs WHERE id=? AND tenant_id=? AND user_id=?",String.class,id,owner.tenantId(),owner.id());
         try { access.requireReport(mapper.readValue(privacy.decrypt(payload,"text"),Request.class).reportType()); }
-        catch(com.fasterxml.jackson.core.JsonProcessingException ex) { throw invalid("Export request could not be read."); }
+        catch(tools.jackson.core.JacksonException ex) { throw invalid("Export request could not be read."); }
         return rows.getFirst();
     }
     public Job status(String id) { var r=owned(id);return new Job(id,(String)r.get("status"),((Number)r.get("progress")).intValue(),(String)r.get("error_message"),((Timestamp)r.get("expires_at")).toInstant()); }

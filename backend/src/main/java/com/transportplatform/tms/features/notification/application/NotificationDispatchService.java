@@ -1,7 +1,7 @@
 package com.transportplatform.tms.features.notification.application;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.exception.ErrorCode;
 import com.transportplatform.tms.features.notification.domain.Notification;
@@ -178,7 +178,7 @@ public class NotificationDispatchService {
         }
         try {
             return objectMapper.writeValueAsString(context);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new ApiException(
                     ErrorCode.INTERNAL_SERVER_ERROR,
                     HttpStatus.INTERNAL_SERVER_ERROR,

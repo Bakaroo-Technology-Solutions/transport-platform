@@ -1,6 +1,6 @@
 package com.transportplatform.tms.common.privacy;
 
-import com.fasterxml.jackson.databind.*;
+import tools.jackson.databind.*;
 import java.io.*;
 import java.sql.*;
 import java.util.*;

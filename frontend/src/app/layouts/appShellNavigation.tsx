@@ -116,6 +116,7 @@ const platformSections: AppShellNavSection[] = [
         icon: <AttachMoneyRoundedIcon fontSize="small" />,
       },
       { label: "Privacy & Retention", description: "Privacy retention defaults, company overrides and legal holds.", to: "/platform/privacy-retention", icon: <SecurityRoundedIcon fontSize="small" /> },
+      { label: "Legal Documents", description: "Edit and publish the platform Privacy Policy and Terms of Use.", to: "/platform/legal-documents", icon: <SecurityRoundedIcon fontSize="small" /> },
       { label: "Subscription Billing", description: "Per-driver platform subscriptions, renewal invoices and receipts.", to: "/platform/subscription-billing", icon: <ReceiptLongRoundedIcon fontSize="small" /> },
       {
         label: "Tenant Subscriptions",

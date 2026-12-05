@@ -1,6 +1,6 @@
 package com.transportplatform.tms.common.config;
 
-import org.springframework.boot.autoconfigure.flyway.FlywayConfigurationCustomizer;
+import org.springframework.boot.flyway.autoconfigure.FlywayConfigurationCustomizer;
 import org.springframework.context.annotation.*;
 import org.springframework.core.env.*;
 

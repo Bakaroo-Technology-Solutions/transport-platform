@@ -72,7 +72,7 @@ class DriverActionIdempotencyServiceTest {
         var service=new DriverActionIdempotencyService(repository, currentUserService,
                 Clock.fixed(Instant.parse("2026-09-03T12:00:00Z"), ZoneOffset.UTC));
         org.springframework.test.util.ReflectionTestUtils.setField(service,"db",mock(org.springframework.jdbc.core.JdbcTemplate.class));
-        org.springframework.test.util.ReflectionTestUtils.setField(service,"mapper",new com.fasterxml.jackson.databind.ObjectMapper());
+        org.springframework.test.util.ReflectionTestUtils.setField(service,"mapper",new tools.jackson.databind.ObjectMapper());
         return service;
     }
 

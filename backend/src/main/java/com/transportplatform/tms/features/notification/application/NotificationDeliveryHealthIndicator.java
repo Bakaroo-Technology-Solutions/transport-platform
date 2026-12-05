@@ -4,8 +4,8 @@ import com.transportplatform.tms.features.notification.domain.NotificationChanne
 import com.transportplatform.tms.features.notification.domain.NotificationDeliveryStatus;
 import com.transportplatform.tms.features.notification.domain.NotificationRepository;
 import com.transportplatform.tms.features.notification.domain.NotificationStatus;
-import org.springframework.boot.actuate.health.Health;
-import org.springframework.boot.actuate.health.HealthIndicator;
+import org.springframework.boot.health.contributor.Health;
+import org.springframework.boot.health.contributor.HealthIndicator;
 import org.springframework.stereotype.Component;
 
 @Component("notificationDelivery")

@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.transportplatform.tms.features.audit.application.AuditLogService;
 import com.transportplatform.tms.features.driver.domain.DriverDocumentType;
 import com.transportplatform.tms.features.notification.domain.NotificationChannel;
@@ -64,7 +64,7 @@ class TenantServiceConfigurationServiceTest {
         var repository = mock(TenantServiceConfigurationRepository.class);
         var saved = new TenantServiceConfiguration();
         saved.setTenantId("tenant-a");
-        var objectMapper = new ObjectMapper().findAndRegisterModules();
+        var objectMapper = new ObjectMapper();
         saved.setConfigurationJson(objectMapper.writeValueAsString(new TenantServiceConfigurationRequest(
                 TenantServiceProfile.MEDICAID_NEMT,
                 Set.of(TenantApplicationModule.DISPATCH, TenantApplicationModule.PORTAL_RIDER_GUARDIAN),

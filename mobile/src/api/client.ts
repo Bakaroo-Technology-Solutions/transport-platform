@@ -213,6 +213,9 @@ apiClient.interceptors.response.use(
     }
 
     if (originalRequest && originalRequest._sessionGeneration !== sessionGeneration) return Promise.reject(new axios.CanceledError('The account changed.'));
+    if (status === 403 && error?.response?.data?.error?.details?.authAction === 'ACCEPT_LEGAL_TERMS') {
+      legalConsentRequiredCallbacks.forEach(callback => callback());
+    }
     if (status === 403 && error?.response?.data?.error?.details?.authAction === 'SUBSCRIPTION_RECOVERY' && originalRequest && !originalRequest._retry) {
       originalRequest._retry = true;
       refreshPromise ??= refreshAccessToken().finally(() => { refreshPromise = null; });
@@ -245,6 +248,7 @@ apiClient.interceptors.response.use(
 // Lightweight event emitter for session expiry (avoids circular deps)
 type SessionExpiredCallback = (status: number) => void;
 const sessionExpiredCallbacks = new Set<SessionExpiredCallback>();
+const legalConsentRequiredCallbacks = new Set<() => void>();
 
 export function onSessionExpired(cb: SessionExpiredCallback) {
   sessionExpiredCallbacks.add(cb);
@@ -261,4 +265,9 @@ export function unwrapResponse<T>(response: ApiResponse<T>): T {
 const sessionRefreshedCallbacks = new Set<(session: AuthSession) => void>();
 export function onSessionRefreshed(callback: (session: AuthSession) => void) {
   sessionRefreshedCallbacks.add(callback); return () => sessionRefreshedCallbacks.delete(callback);
+}
+
+export function onLegalConsentRequired(callback: () => void) {
+  legalConsentRequiredCallbacks.add(callback);
+  return () => legalConsentRequiredCallbacks.delete(callback);
 }

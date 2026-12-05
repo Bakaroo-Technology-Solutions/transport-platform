@@ -45,6 +45,10 @@ const PrivacyAndDataHandlingPage = lazyPage(
   () => import("../../features/public/pages/PrivacyAndDataHandlingPage"),
   "PrivacyAndDataHandlingPage",
 );
+const LegalDocumentPublicPage = lazyPage(
+  () => import("../../features/legal/pages/LegalDocumentPublicPage"),
+  "LegalDocumentPublicPage",
+);
 
 const SecurityOverviewPage = lazyPage(
   () => import("../../features/public/pages/SecurityOverviewPage"),
@@ -107,6 +111,14 @@ const router = createBrowserRouter([
       {
         path: "privacy",
         element: <PrivacyAndDataHandlingPage />,
+      },
+      {
+        path: "privacy-policy",
+        element: <LegalDocumentPublicPage />,
+      },
+      {
+        path: "terms-of-use",
+        element: <LegalDocumentPublicPage />,
       },
       {
         path: "service-agreements",
