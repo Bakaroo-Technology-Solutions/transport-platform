@@ -4,9 +4,13 @@ import { AuthProvider, useAuth } from "./AuthContext";
 import { authApi } from "../api/authApi";
 import { AUTH_SESSION_STORAGE_KEY } from "../../../shared/config/storage";
 import type { AuthSession } from "../types";
+import { legalApi } from "../../legal/api/legalApi";
 
 vi.mock("../api/authApi", () => ({
   authApi: { restoreSession: vi.fn(), signIn: vi.fn(), signOut: vi.fn() },
+}));
+vi.mock("../../legal/api/legalApi", () => ({
+  legalApi: { consentStatus: vi.fn() },
 }));
 
 function Probe() {
@@ -24,7 +28,17 @@ function mobileSession(role: string): AuthSession {
   };
 }
 
-beforeEach(() => { vi.clearAllMocks(); window.sessionStorage.clear(); });
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(legalApi.consentStatus).mockResolvedValue({
+    privacyVersion: "policy-1",
+    termsVersion: "terms-1",
+    privacyAccepted: true,
+    termsAccepted: true,
+    required: false,
+  });
+  window.sessionStorage.clear();
+});
 afterEach(cleanup);
 
 it.each(["ROLE_DRIVER", "ROLE_RIDER", "ROLE_GUARDIAN"])(

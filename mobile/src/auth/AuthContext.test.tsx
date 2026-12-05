@@ -4,6 +4,7 @@ import { Text } from 'react-native';
 import type { AuthSession } from './types';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { AuthProvider, useAuth } from './AuthContext';
+import { legalApi } from '@api/legalApi';
 const mockSession = { accessToken: 'token', refreshToken: 'refresh', tokenType: 'Bearer', expiresInSeconds: 3600, identity: { id: 1, tenantId: 'tenant', email: 'driver@example.test', firstName: 'Taylor', lastName: 'Reed', status: 'ACTIVE', roles: ['ROLE_DRIVER'], mustChangePassword: false } };
 let mockStored: string | null;
 let mockRefresh: ((session: AuthSession) => void) | undefined;
@@ -13,6 +14,17 @@ const mockLogout = jest.fn((token?: string) => new Promise<void>(() => { void to
 jest.mock('./sessionStorage', () => ({ getSessionValue: () => Promise.resolve(mockStored), deleteSessionValue: () => mockDelete(), setSessionValue: jest.fn() }));
 jest.mock('@api/client', () => ({ SESSION_KEY: 'auth_session', onSessionExpired: () => () => {}, onSessionRefreshed: (callback: (session: AuthSession) => void) => { mockRefresh = callback; return () => { mockRefresh = undefined; }; }, invalidateSessionRequests: jest.fn() }));
 jest.mock('@api/authApi', () => ({ authApi: { signOut: (token: string) => mockLogout(token), signIn: (...args: unknown[]) => mockSignIn(...args) } }));
+jest.mock('@api/legalApi', () => ({
+  legalApi: {
+    consentStatus: jest.fn().mockResolvedValue({
+      privacyVersion: 'policy-1',
+      termsVersion: 'terms-1',
+      privacyAccepted: true,
+      termsAccepted: true,
+      required: false,
+    }),
+  },
+}));
 jest.mock('../tracking/activeTrip', () => ({ stopTripTracking: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('@hooks/usePushNotifications', () => ({ unregisterCurrentPushToken: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('@stores/offlineQueueStore', () => ({ useOfflineQueue: { getState: () => ({ clear: jest.fn(), pause: jest.fn(), retainOwner: jest.fn() }) } }));
@@ -59,4 +71,26 @@ it('revokes the newly issued rider session if secure storage cannot save it', as
   expect(mockLogout).toHaveBeenCalledWith('refresh');
   expect(screen.queryByText('Signed in')).toBeNull();
   expect(mockStored).toBeNull();
+});
+
+it('routes a newly signed-in user to legal acceptance before the home screen', async () => {
+  mockStored = null;
+  mockSignIn.mockResolvedValueOnce(mockSession);
+  jest.mocked(legalApi.consentStatus).mockResolvedValueOnce({
+    privacyVersion: 'policy-2',
+    termsVersion: 'terms-2',
+    privacyAccepted: false,
+    termsAccepted: false,
+    required: true,
+  });
+  function RouteProbe() {
+    const auth = useAuth();
+    return <><Text>{auth.getDefaultRoute()}</Text><Text onPress={() => { void auth.signIn({ email: mockSession.identity.email, password: 'test-password' }); }}>Sign in</Text></>;
+  }
+  render(<AuthProvider><RouteProbe /></AuthProvider>);
+  await act(async () => {});
+
+  fireEvent.press(screen.getByText('Sign in'));
+
+  await screen.findByText('/(auth)/legal-consent');
 });

@@ -6,7 +6,7 @@ with Expo prebuild and are ignored by Git. Run commands from `mobile/`.
 ## Prerequisites
 
 - Node.js 20.19+, 22.13+, or 24+
-- Backend running on port 8082
+- A backend on port 8082 only when explicitly using `--env local`
 - Android: Android Studio, SDK 35, platform tools, an emulator or USB-debug-enabled device, and JDK 17
 - iOS: macOS, Xcode, CocoaPods, and an installed simulator runtime
 - Physical iOS: Apple Development signing identity, Team ID, trusted device, and Developer Mode
@@ -33,7 +33,7 @@ npm run setup:ios
 
 ## Choosing a backend: local or AWS
 
-All install scripts accept an `--env local|aws` flag (default `local`) that
+All install scripts accept an `--env local|aws` flag (default `aws`) that
 selects which backend API URL gets embedded in the build:
 
 - `--env local` — targets a backend running on your machine (or LAN, for
@@ -48,10 +48,11 @@ An explicit `--api-url <url>` always takes precedence over `--env`.
 
 Install scripts now support profile flags:
 
-- `--dev` -> uses local backend defaults, `NODE_ENV=development`, and debug builds where applicable.
+- `--dev` -> uses the AWS backend by default, `NODE_ENV=development`, and debug builds where applicable.
 - `--prod` -> uses AWS backend defaults, `NODE_ENV=production`, and release builds where applicable.
 
-`--env` is still supported; if both are provided, the last flag in the command wins.
+Use `--env local` to explicitly target a local backend. `--env` is still
+supported; if both are provided, the last flag in the command wins.
 
 If resource files are provided, profile-specific files are auto-selected:
 
@@ -76,28 +77,28 @@ Simulator and emulator builds can still test in-app ride flows, but native push
 delivery should be validated on a real device.
 
 ```bash
-# Native emulator/simulator install against the local backend (default)
+# Native emulator/simulator builds against the AWS backend
 npm run android
 npm run ios
 npm run web
 
-# Profile-based shortcuts
+# Development/debug builds against AWS
 npm run android:dev
 npm run android:prod
 npm run ios:dev
 npm run ios:prod
 
-# Native emulator/simulator install against the deployed AWS backend
-npm run android -- --env aws
-npm run ios -- --env aws
+# Explicitly use the local backend from development builds
+npm run android:dev -- --env local
+npm run ios:dev -- --env local
 
-# Physical device against your machine's LAN backend
-LOCAL_API_BASE_URL=http://YOUR_COMPUTER_LAN_IP:8082/api npm run android:device -- --env local
-LOCAL_API_BASE_URL=http://YOUR_COMPUTER_LAN_IP:8082/api npm run ios:device -- --env local
+# Physical device development builds use AWS by default; opt into local with --env local
+LOCAL_API_BASE_URL=http://YOUR_COMPUTER_LAN_IP:8082/api npm run android:device:dev -- --env local
+LOCAL_API_BASE_URL=http://YOUR_COMPUTER_LAN_IP:8082/api npm run ios:device:dev -- --env local
 
-# Physical device via profile flags
-LOCAL_API_BASE_URL=http://YOUR_COMPUTER_LAN_IP:8082/api npm run android:device:dev
-LOCAL_API_BASE_URL=http://YOUR_COMPUTER_LAN_IP:8082/api npm run ios:device:dev
+# Physical device development builds against the deployed AWS backend
+npm run android:device:dev
+npm run ios:device:dev
 
 # Physical device against the deployed AWS backend
 npm run android:device -- --env aws
@@ -115,7 +116,7 @@ npm run android
 ```
 
 This builds, installs, and launches the standalone app on a running emulator
-using the local backend by default. To use Expo's development client instead:
+against the AWS backend by default. To use Expo's development client instead:
 
 ```bash
 npm run expo:android
@@ -207,15 +208,15 @@ npm run ios
 ```
 
 This builds, installs, and launches the standalone app on an iOS simulator
-using the local backend by default. To use Expo's development client instead:
+against the AWS backend by default. To use Expo's development client instead:
 
 ```bash
 npm run expo:ios
 ```
 
 That flow boots an available simulator when needed, builds a standalone Release
-app using `http://127.0.0.1:8082/api` for `--env local` or the AWS backend for
-`--env aws`, installs it, and launches it. Set `SIMULATOR_UDID` to select a
+app using the AWS backend by default or `http://127.0.0.1:8082/api` for
+`--env local`, installs it, and launches it. Set `SIMULATOR_UDID` to select a
 specific simulator.
 
 ## Physical iPhone or iPad

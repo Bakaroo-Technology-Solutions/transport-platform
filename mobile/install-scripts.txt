@@ -1,12 +1,12 @@
-npm run android -- --env aws        # emulator against deployed AWS backend
-npm run ios -- --env aws            # simulator against deployed AWS backend
-npm run android -- --env local      # emulator against local backend (default)
-npm run ios -- --env local          # simulator against local backend (default)
+npm run android                      # emulator against deployed AWS backend (default)
+npm run ios                          # simulator against deployed AWS backend (default)
+npm run android:dev -- --env local   # emulator development build against local backend
+npm run ios:dev -- --env local       # simulator development build against local backend
 
 # profile shortcuts
-npm run android:dev                  # local backend + debug profile
+npm run android:dev                  # AWS backend + debug profile
 npm run android:prod                 # AWS backend + release profile
-npm run ios:dev                      # local backend + debug profile
+npm run ios:dev                      # AWS backend + debug profile
 npm run ios:prod                     # AWS backend + release profile
 
 # physical devices need a LAN IP for local:

@@ -49,15 +49,10 @@ require_command xcrun
 configure_push_runtime_env
 ensure_node_modules
 
-if [[ "${TRANSPORT_RUNTIME_PROFILE:-}" == "dev" ]]; then
-  start_metro_for_debug || exit 1
+if [[ -z "$API_URL" ]]; then
+  API_URL="$(resolve_api_base_url "$ENV_NAME" "ios-simulator")"
 fi
-
-if [[ -n "$API_URL" ]]; then
-  export EXPO_PUBLIC_API_BASE_URL="$API_URL"
-elif [[ -z "${EXPO_PUBLIC_API_BASE_URL:-}" ]]; then
-  export EXPO_PUBLIC_API_BASE_URL="$(resolve_api_base_url "$ENV_NAME" "ios-simulator")"
-fi
+export EXPO_PUBLIC_API_BASE_URL="$API_URL"
 export EXPO_PUBLIC_SIMULATOR_SESSION_STORAGE="${EXPO_PUBLIC_SIMULATOR_SESSION_STORAGE:-false}"
 export NODE_ENV="${TRANSPORT_NODE_ENV:-production}"
 
@@ -65,12 +60,23 @@ BUILD_CONFIGURATION="Release"
 if [[ "${TRANSPORT_RUNTIME_PROFILE:-}" == "dev" ]]; then
   BUILD_CONFIGURATION="Debug"
 fi
+if [[ "${TRANSPORT_RUNTIME_PROFILE:-}" == "dev" ]]; then
+  start_metro_for_debug || exit 1
+fi
 WORKSPACE="${WORKSPACE:-TransportPlatform.xcworkspace}"
 SCHEME="${SCHEME:-TransportPlatform}"
 APP_ID="${APP_ID:-com.bakaroo.transport.app}"
 DERIVED_DATA_PATH="${DERIVED_DATA_PATH:-$PROJECT_ROOT/.build/ios-simulator}"
 SIMULATOR_UDID="${SIMULATOR_UDID:-}"
 (cd "$PROJECT_ROOT" && npx expo prebuild --platform ios --no-install)
+
+if [[ ! -d "$PROJECT_ROOT/ios/$WORKSPACE" ]] ||
+  [[ ! -f "$PROJECT_ROOT/ios/Pods/Manifest.lock" ]] ||
+  ! cmp -s "$PROJECT_ROOT/ios/Podfile.lock" "$PROJECT_ROOT/ios/Pods/Manifest.lock"; then
+  echo "CocoaPods are not installed. Running iOS setup..."
+  "$SCRIPT_DIR/setup-ios.sh"
+fi
+
 AVAILABLE_SIMULATORS="$(xcrun simctl list devices available)"
 XCODE_DESTINATIONS="$(xcodebuild -workspace "$PROJECT_ROOT/ios/$WORKSPACE" -scheme "$SCHEME" -sdk iphonesimulator -showdestinations)"
 BOOTED_SIMULATORS=()
@@ -129,12 +135,6 @@ open -a Simulator >/dev/null 2>&1 || true
 if [[ ${#BOOTED_SIMULATORS[@]} -eq 0 ]]; then
   xcrun simctl bootstatus "$SIMULATOR_UDID" -b
   BOOTED_SIMULATORS=("$SIMULATOR_UDID")
-fi
-
-if [[ ! -f "$PROJECT_ROOT/ios/Pods/Manifest.lock" ]] ||
-  ! cmp -s "$PROJECT_ROOT/ios/Podfile.lock" "$PROJECT_ROOT/ios/Pods/Manifest.lock"; then
-  echo "CocoaPods are not installed. Running iOS setup..."
-  "$SCRIPT_DIR/setup-ios.sh"
 fi
 
 echo "Building standalone iOS Simulator app"

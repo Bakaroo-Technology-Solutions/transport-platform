@@ -1,0 +1,92 @@
+{
+  "id": "TERMS_OF_USE",
+  "version": "2026-12-04-draft.2",
+  "title": "Bakaroo Transport Terms of Use",
+  "effectiveDate": "Pending counsel review",
+  "draft": true,
+  "draftNotice": "Draft for legal review. This document is not approved for production use.",
+  "sections": [
+    {
+      "heading": "1. About these terms",
+      "paragraphs": [
+        "These draft terms describe use of the Bakaroo Transport mobile application and transportation management platform operated by Bakaroo Technology Solutions LLC (\"Bakaroo\"). They are intended for authorized users of participating transportation organizations.",
+        "Bakaroo provides software and related platform services. It does not itself arrange, dispatch, or operate transportation services, employ participating organizations' drivers, or provide an on-demand ride-hailing service. Your transportation organization is responsible for the transportation service it arranges and the instructions it gives its users."
+      ]
+    },
+    {
+      "heading": "2. Accounts and eligibility",
+      "paragraphs": [
+        "Accounts are created or provisioned by a participating transportation organization or an authorized guardian. You must use only the account assigned to you, provide accurate information when asked, and keep your credentials confidential. Do not share an account or let another person use your credentials.",
+        "If you are a minor or are using an account managed by a guardian, your organization or guardian must authorize and manage your access as required by applicable law. Contact them if your account information or access is incorrect."
+      ]
+    },
+    {
+      "heading": "3. Acceptable use",
+      "paragraphs": [
+        "Use the platform only for its intended transportation-management functions and in accordance with your organization's directions. Do not misuse the service, interfere with its operation or security, access another person's information without authorization, submit knowingly false information, or use the platform in violation of law or another person's rights.",
+        "Do not rely on the app as an emergency service. For an emergency, contact local emergency services and follow your organization's safety procedures."
+      ]
+    },
+    {
+      "heading": "4. Transportation, status, and location features",
+      "paragraphs": [
+        "Schedules, assignments, trip statuses, and location information are operational tools and may be delayed, incomplete, or unavailable due to device, network, or service conditions. Confirm important arrangements with your transportation organization.",
+        "Location features require device permissions and may share location with authorized organization participants during transportation activity. Drivers must follow their organization's lawful instructions for assigned trips. You can manage device permissions, but disabling them may make some features unavailable."
+      ]
+    },
+    {
+      "heading": "5. Information and privacy",
+      "paragraphs": [
+        "The Privacy Policy explains information handled by the platform and available controls. By using the platform, you acknowledge that your organization may enter and use transportation information to manage its services and that Bakaroo processes organization information to operate the platform, subject to applicable agreements and law.",
+        "Do not enter information you are not authorized to provide. Your organization is responsible for the accuracy and lawful use of the transportation records it controls."
+      ]
+    },
+    {
+      "heading": "6. Availability and changes",
+      "paragraphs": [
+        "Bakaroo may maintain, update, suspend, or change platform features to operate or improve the service, address security or legal requirements, or respond to technical conditions. The service may occasionally be unavailable. Bakaroo will use reasonable efforts to provide notice of material changes where required.",
+        "Your organization may separately set account, access, and transportation-service rules. Those rules do not change these platform terms unless the applicable parties agree in writing."
+      ]
+    },
+    {
+      "heading": "7. Account suspension and deletion",
+      "paragraphs": [
+        "Your organization may suspend or remove access when your role or authorization changes. Bakaroo may restrict access when reasonably necessary to protect the platform, comply with law, or address misuse, subject to applicable agreements and law.",
+        "Mobile driver, rider, and guardian users may request account deletion from the app. Deleting access does not automatically erase transportation, audit, billing, or safety records maintained by the organization or records that must be retained for legitimate legal or operational reasons. See the Privacy Policy for more information."
+      ]
+    },
+    {
+      "heading": "8. Ownership and feedback",
+      "paragraphs": [
+        "Bakaroo and its licensors retain rights in the platform, software, and related materials. You receive a limited, non-transferable permission to use the platform for its intended purpose while your account is authorized. You retain any rights you have in information you provide, subject to the rights needed by your organization and Bakaroo to provide the service.",
+        "If you send suggestions or feedback, Bakaroo may use them to improve the service without obligation, subject to applicable law."
+      ]
+    },
+    {
+      "heading": "9. Third-party services and devices",
+      "paragraphs": [
+        "Some platform functions rely on device operating systems, maps, notification providers, hosting, email, network access, and other third-party services. Their availability and terms may be outside Bakaroo's control. Use of an app-store or third-party service may also be subject to that provider's terms."
+      ]
+    },
+    {
+      "heading": "10. Warranties, liability, and disputes",
+      "paragraphs": [
+        "The platform is provided as software to support participating organizations. No statement in these draft terms excludes a warranty or remedy that cannot lawfully be excluded.",
+        "Counsel must complete and approve the applicable warranty disclaimers, liability limitations, indemnity provisions, dispute process, governing law, venue, and any mandatory consumer or user protections before production use. No governing-law jurisdiction or arbitration requirement is specified in this draft."
+      ]
+    },
+    {
+      "heading": "11. Updates and contact",
+      "paragraphs": [
+        "Bakaroo may update these terms. The app will request acceptance again when a new terms version is designated as current. Continued access is subject to the current terms after the required acceptance.",
+        "For questions about these terms or platform access, contact Bakaroo Technology Solutions LLC at support@bakaroo.com. For transportation assignments, safety instructions, or organization records, contact the participating transportation organization."
+      ]
+    },
+    {
+      "heading": "12. Items requiring counsel review",
+      "paragraphs": [
+        "This draft is not final or approved for production. Counsel must confirm contract formation and authority, minor-account provisions, organization agreements, warranties, liability and indemnity language, dispute process, governing law and venue, required notices, and the legal and support contact details."
+      ]
+    }
+  ]
+}

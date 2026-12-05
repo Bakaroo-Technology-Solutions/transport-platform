@@ -8,9 +8,34 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import java.util.List;
+import java.time.Clock;
 import static org.mockito.Mockito.*;
 import static org.junit.jupiter.api.Assertions.*;
 class TenantModuleAccessFilterTest {
+    @Test
+    void accountDeletionRemainsAvailableWhenSubscriptionAccessIsUnavailable() {
+        var db = mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        var entitlements = new com.transportplatform.tms.features.saas.application.TenantEntitlementService(db, Clock.systemUTC());
+        var principal = new AuthenticatedUser(7L, "tenant-a", "rider@example.test", "Rider", "User", "",
+                true, true, false, List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_RIDER")));
+
+        assertDoesNotThrow(() -> entitlements.requireRequestAccess(principal, "DELETE", "/v1/auth/account"));
+        verifyNoInteractions(db);
+    }
+
+    @Test
+    void legalConsentEndpointsRemainAvailableWhenSubscriptionAccessIsUnavailable() {
+        var db = mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        var entitlements = new com.transportplatform.tms.features.saas.application.TenantEntitlementService(db, Clock.systemUTC());
+        var principal = new AuthenticatedUser(7L, "tenant-a", "admin@example.test", "Admin", "User", "",
+                true, true, false, List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_TENANT_ADMIN")));
+
+        assertDoesNotThrow(() -> entitlements.requireRequestAccess(principal, "GET", "/v1/legal/documents/current"));
+        assertDoesNotThrow(() -> entitlements.requireRequestAccess(principal, "GET", "/v1/legal/consents/status"));
+        assertDoesNotThrow(() -> entitlements.requireRequestAccess(principal, "POST", "/v1/legal/consents"));
+        verifyNoInteractions(db);
+    }
+
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings={"/company/drivers","/company/dispatch","/company/invoices","/portal/driver/rides/1","/portal/rider/rides/1","/notifications","/runtime/tenant-capabilities"})
     void unavailableSubscriptionBlocksExistingAuthenticatedSessionForEveryModule(String path) throws Exception {

@@ -31,6 +31,7 @@ public class SecurityConfig {
     private final TenantContextFilter tenantContextFilter;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final TenantModuleAccessFilter tenantModuleAccessFilter;
+    private final LegalConsentFilter legalConsentFilter;
     private final RestAuthenticationEntryPoint restAuthenticationEntryPoint;
     private final RestAccessDeniedHandler restAccessDeniedHandler;
 
@@ -40,6 +41,7 @@ public class SecurityConfig {
             TenantContextFilter tenantContextFilter,
             JwtAuthenticationFilter jwtAuthenticationFilter,
             TenantModuleAccessFilter tenantModuleAccessFilter,
+            LegalConsentFilter legalConsentFilter,
             RestAuthenticationEntryPoint restAuthenticationEntryPoint,
             RestAccessDeniedHandler restAccessDeniedHandler) {
         this.securityProperties = securityProperties;
@@ -48,6 +50,7 @@ public class SecurityConfig {
         this.tenantContextFilter = tenantContextFilter;
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.tenantModuleAccessFilter = tenantModuleAccessFilter;
+        this.legalConsentFilter = legalConsentFilter;
         this.restAuthenticationEntryPoint = restAuthenticationEntryPoint;
         this.restAccessDeniedHandler = restAccessDeniedHandler;
     }
@@ -72,6 +75,7 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health/**").permitAll()
                         .requestMatchers("/actuator/**").hasRole("PLATFORM_ADMIN")
                         .requestMatchers(publicDocumentationEndpoints).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/v1/legal/documents/current").permitAll()
                         .requestMatchers(HttpMethod.POST, "/v1/auth/login", "/v1/auth/refresh", "/v1/auth/logout", "/v1/auth/forgot-password", "/v1/auth/reset-password", "/v1/auth/verify-email", "/v1/auth/resend-verification", "/v1/auth/verify-application-email", "/v1/auth/resend-application-verification").permitAll()
                         .requestMatchers(HttpMethod.POST, "/company-applications", "/demo-inquiries", "/client-events").permitAll()
                         .requestMatchers(HttpMethod.GET, "/v1/auth/status").permitAll()
@@ -87,6 +91,7 @@ public class SecurityConfig {
                 .addFilterBefore(tenantContextFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(tenantModuleAccessFilter, JwtAuthenticationFilter.class)
+                .addFilterAfter(legalConsentFilter, TenantModuleAccessFilter.class)
                 .addFilterBefore(rejectedMutations, JwtAuthenticationFilter.class);
 
         return http.build();

@@ -68,11 +68,6 @@ if [[ -z "$PROFILE" ]]; then
   fi
 fi
 
-if [[ "$ENV_NAME" == "aws" && "$BUILD_TYPE" == "debug" ]]; then
-  echo "AWS installs require a standalone bundle; switching to release."
-  BUILD_TYPE="release"
-fi
-
 if [[ "$BUILD_TYPE" == "release" ]]; then
   PROFILE="prod"
   apply_runtime_profile "$PROFILE"
@@ -93,12 +88,6 @@ export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 require_command adb
 ensure_node_modules
 
-if [[ "$BUILD_TYPE" == "debug" ]]; then
-  start_metro_for_debug || exit 1
-fi
-
-# Optional local test login prefill. Keep empty unless explicitly set for local-only use.
-
 if [[ -z "$API_URL" ]]; then
   API_TARGET="android-emulator"
   [[ "$TARGET" == "device" ]] && API_TARGET="android-device"
@@ -107,6 +96,11 @@ fi
 export AWS_API_BASE_URL="${AWS_API_BASE_URL:-$AWS_DEFAULT_API_BASE_URL}"
 export EXPO_PUBLIC_API_BASE_URL="$API_URL"
 export NODE_ENV="${TRANSPORT_NODE_ENV:-$([[ "$BUILD_TYPE" == "debug" ]] && echo development || echo production)}"
+
+# Optional local test login prefill. Keep empty unless explicitly set for local-only use.
+if [[ "$BUILD_TYPE" == "debug" ]]; then
+  start_metro_for_debug || exit 1
+fi
 
 ensure_device_storage() {
   local device_serial="$1"

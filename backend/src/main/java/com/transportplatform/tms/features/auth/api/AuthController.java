@@ -8,6 +8,7 @@ import com.transportplatform.tms.features.auth.api.request.RefreshTokenRequest;
 import com.transportplatform.tms.features.auth.api.request.ResetPasswordRequest;
 import com.transportplatform.tms.features.auth.api.response.AuthTokensResponse;
 import com.transportplatform.tms.features.auth.application.AuthFacade;
+import com.transportplatform.tms.features.auth.application.AccountDeletionService;
 import com.transportplatform.tms.common.security.SecurityProperties;
 import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.exception.ErrorCode;
@@ -32,10 +33,13 @@ public class AuthController {
     private static final String REFRESH_COOKIE = "tp_refresh";
 
     private final AuthFacade authFacade;
+    private final AccountDeletionService accountDeletionService;
     private final SecurityProperties securityProperties;
 
-    public AuthController(AuthFacade authFacade, SecurityProperties securityProperties) {
+    public AuthController(AuthFacade authFacade, AccountDeletionService accountDeletionService,
+            SecurityProperties securityProperties) {
         this.authFacade = authFacade;
+        this.accountDeletionService = accountDeletionService;
         this.securityProperties = securityProperties;
     }
 
@@ -78,6 +82,16 @@ public class AuthController {
     @PostMapping("/change-password")
     public ApiResponse<String> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
         return ApiResponse.success(authFacade.changePassword(request));
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/account")
+    public ApiResponse<String> deleteAccount(HttpServletRequest httpRequest) {
+        if (!"MOBILE".equals(clientType(httpRequest))) {
+            throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
+                    "Account deletion is available from the Bakaroo Transport mobile app.");
+        }
+        accountDeletionService.deleteCurrentAccount();
+        return ApiResponse.success("Account deleted.");
     }
 
     @PostMapping("/forgot-password")

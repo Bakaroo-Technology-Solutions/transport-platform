@@ -1,6 +1,7 @@
 import {
   createContext,
   useContext,
+  useCallback,
   useEffect,
   useState,
   useRef,
@@ -18,6 +19,7 @@ import {
   AUTH_SESSION_INVALIDATED_EVENT,
 } from "../../../shared/config/storage";
 import { setApiSession, SESSION_REFRESHED_EVENT } from "../../../shared/api/client";
+import { legalApi, type LegalConsentStatus } from "../../legal/api/legalApi";
 
 interface AuthContextValue {
   session: AuthSession | null;
@@ -27,6 +29,9 @@ interface AuthContextValue {
   signOut: () => void;
   hasRole: (role: string) => boolean;
   getDefaultRoute: () => string;
+  legalConsentStatus: LegalConsentStatus | null;
+  legalConsentError: boolean;
+  refreshLegalConsent: () => Promise<LegalConsentStatus | null>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -74,6 +79,37 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const logoutInFlight = useRef<Promise<unknown> | null>(null);
   const [session, setSession] = useState<AuthSession | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [legalConsentStatus, setLegalConsentStatus] = useState<LegalConsentStatus | null>(null);
+  const [legalConsentError, setLegalConsentError] = useState(false);
+  const legalConsentRequest = useRef(0);
+
+  const loadLegalConsent = useCallback(async (nextSession: AuthSession | null) => {
+    const requestId = ++legalConsentRequest.current;
+    if (!nextSession || nextSession.identity.mustChangePassword || nextSession.identity.mfaEnrollmentRequired) {
+      setLegalConsentStatus(null);
+      setLegalConsentError(false);
+      return null;
+    }
+
+    try {
+      setLegalConsentStatus(null);
+      setLegalConsentError(false);
+      const status = await legalApi.consentStatus();
+      if (requestId === legalConsentRequest.current) setLegalConsentStatus(status);
+      return status;
+    } catch {
+      if (requestId === legalConsentRequest.current) {
+        setLegalConsentStatus(null);
+        setLegalConsentError(true);
+      }
+      return null;
+    }
+  }, []);
+
+  const refreshLegalConsent = useCallback(
+    () => loadLegalConsent(session),
+    [loadLegalConsent, session],
+  );
 
   useEffect(() => {
     const persistedSession = readPersistedSession();
@@ -82,19 +118,23 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setSession(persistedSession);
     }
 
-    authApi.restoreSession().then((restored) => {
+    authApi.restoreSession().then(async (restored) => {
       if (isMobileOnlyAccount(restored)) {
         throw new Error("Use the Bakaroo Transport mobile app for rider, driver and guardian accounts.");
       }
       setApiSession(restored);
       setSession(restored);
       persistSession(restored);
+      await loadLegalConsent(restored);
     }).catch((error: unknown) => {
       const status = (error as { response?: { status?: number } })?.response?.status;
       if (!persistedSession || status === 401 || status === 403) {
         setApiSession(null);
         setSession(null);
         persistSession(null);
+        void loadLegalConsent(null);
+      } else {
+        void loadLegalConsent(persistedSession);
       }
     }).finally(() => setIsLoading(false));
 
@@ -104,12 +144,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setApiSession(allowed);
       setSession(allowed);
       persistSession(allowed);
+      void loadLegalConsent(allowed);
     };
     window.addEventListener(SESSION_REFRESHED_EVENT, handleRefreshed);
     const handleSessionInvalidated = () => {
       setApiSession(null);
       setSession(null);
       persistSession(null);
+      void loadLegalConsent(null);
     };
 
     window.addEventListener(
@@ -124,7 +166,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         handleSessionInvalidated,
       );
     };
-  }, []);
+  }, [loadLegalConsent]);
 
   const value: AuthContextValue = {
     session,
@@ -135,6 +177,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setApiSession(null);
       setSession(null);
       persistSession(null);
+      await loadLegalConsent(null);
       const nextSession = await authApi.signIn(payload);
       if (isMobileOnlyAccount(nextSession)) {
         throw new Error("Use the Bakaroo Transport mobile app for rider, driver and guardian accounts.");
@@ -142,6 +185,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setApiSession(nextSession);
       setSession(nextSession);
       persistSession(nextSession);
+      await loadLegalConsent(nextSession);
       return nextSession;
     },
     signOut() {
@@ -149,6 +193,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setApiSession(null);
       setSession(null);
       persistSession(null);
+      void loadLegalConsent(null);
     },
     hasRole(role: string) {
       return sessionHasRole(session, role);
@@ -156,6 +201,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
     getDefaultRoute() {
       return resolveDefaultRoute(session);
     },
+    legalConsentStatus,
+    legalConsentError,
+    refreshLegalConsent,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

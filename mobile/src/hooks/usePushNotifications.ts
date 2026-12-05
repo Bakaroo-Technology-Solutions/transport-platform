@@ -96,7 +96,7 @@ function toSafeDeepLink(value: unknown): string | null {
   return candidate;
 }
 
-export function usePushNotifications() {
+export function usePushNotifications({ enabled = true }: { enabled?: boolean } = {}) {
   const client = useQueryClient();
   const router = useRouter();
   const handled = useRef<string | null>(null);
@@ -107,7 +107,7 @@ export function usePushNotifications() {
   useEffect(() => {
     let active = true;
     const group = mobileRoleGroup(session);
-    const portalUser = !!group && !session?.identity.mustChangePassword;
+    const portalUser = enabled && !!group && !session?.identity.mustChangePassword;
     if (!portalUser) return;
 
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -164,7 +164,7 @@ export function usePushNotifications() {
       notificationListener.current?.remove();
       responseListener.current?.remove();
     };
-  }, [router, session]);
+  }, [enabled, router, session]);
 }
 
 export async function unregisterCurrentPushToken() {

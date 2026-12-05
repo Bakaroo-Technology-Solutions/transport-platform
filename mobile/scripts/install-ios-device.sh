@@ -88,10 +88,6 @@ fi
 configure_push_runtime_env
 ensure_node_modules
 
-if [[ "${TRANSPORT_RUNTIME_PROFILE:-}" == "dev" ]]; then
-  start_metro_for_debug || exit 1
-fi
-
 if [[ -z "$API_URL" ]]; then
   API_URL="$(resolve_api_base_url "$ENV_NAME" "ios-device")"
 fi
@@ -102,11 +98,15 @@ BUILD_CONFIGURATION="Release"
 if [[ "${TRANSPORT_RUNTIME_PROFILE:-}" == "dev" ]]; then
   BUILD_CONFIGURATION="Debug"
 fi
+if [[ "${TRANSPORT_RUNTIME_PROFILE:-}" == "dev" ]]; then
+  start_metro_for_debug || exit 1
+fi
 
 # Apply config plugins to existing native projects as well as fresh checkouts.
 (cd "$PROJECT_ROOT" && npx expo prebuild --platform ios --no-install)
 
-if [[ ! -f "$PROJECT_ROOT/ios/Pods/Manifest.lock" ]] ||
+if [[ ! -d "$PROJECT_ROOT/ios/$WORKSPACE" ]] ||
+  [[ ! -f "$PROJECT_ROOT/ios/Pods/Manifest.lock" ]] ||
   ! cmp -s "$PROJECT_ROOT/ios/Podfile.lock" "$PROJECT_ROOT/ios/Pods/Manifest.lock"; then
   "$SCRIPT_DIR/setup-ios.sh"
 fi

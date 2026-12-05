@@ -57,6 +57,14 @@ const AccountSecurityPage = lazyPage(
   () => import("../../features/auth/pages/AccountSecurityPage"),
   "AccountSecurityPage",
 );
+const LegalConsentPage = lazyPage(
+  () => import("../../features/legal/pages/LegalConsentPage"),
+  "LegalConsentPage",
+);
+const PlatformLegalDocumentsPage = lazyPage(
+  () => import("../../features/legal/pages/PlatformLegalDocumentsPage"),
+  "PlatformLegalDocumentsPage",
+);
 const PrivacyRetentionPage = lazyPage(() => import("../../features/privacy/pages/PrivacyRetentionPage"), "PrivacyRetentionPage");
 const SubscriptionBillingPage = lazyPage(() => import("../../features/subscription-billing/pages/SubscriptionBillingPage"), "SubscriptionBillingPage");
 const DashboardPage = lazyPage(
@@ -354,7 +362,7 @@ const VerifyApplicationEmailPage = lazyPage(
 );
 
 const router = createBrowserRouter([
-  { element: <ProtectedRoute><AuthLayout /></ProtectedRoute>, children: [{ path: "/account/password", element: <PasswordChangeCard /> }, { path: "/account/authenticator", element: <AuthenticatorCard /> }] },
+  { element: <ProtectedRoute><AuthLayout /></ProtectedRoute>, children: [{ path: "/account/password", element: <PasswordChangeCard /> }, { path: "/account/authenticator", element: <AuthenticatorCard /> }, { path: "/account/legal-consent", element: <LegalConsentPage /> }] },
   { path: "/", element: <Navigate to="/login" replace /> },
   {
     element: <AuthLayout />,
@@ -434,6 +442,7 @@ const router = createBrowserRouter([
         element: <SubscriptionBillingPage />,
       },
       { path: "privacy-retention", element: <PrivacyRetentionPage /> },
+      { path: "legal-documents", element: <PlatformLegalDocumentsPage /> },
       {
         path: "tenant-subscriptions",
         element: <TenantSubscriptionManagementPage />,

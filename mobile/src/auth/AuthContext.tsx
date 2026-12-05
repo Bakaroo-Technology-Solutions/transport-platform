@@ -3,6 +3,7 @@ import { stopTripTracking } from '../tracking/activeTrip';
 import React, {
   createContext,
   useContext,
+  useCallback,
   useEffect,
   useState,
   type PropsWithChildren,
@@ -13,6 +14,7 @@ import type { AuthSession } from './types';
 import { deleteSessionValue, getSessionValue, setSessionValue } from './sessionStorage';
 import { unregisterCurrentPushToken } from '@hooks/usePushNotifications';
 import { useOfflineQueue } from '@stores/offlineQueueStore';
+import { legalApi, type LegalConsentStatus } from '@api/legalApi';
 
 interface AuthContextValue {
   session: AuthSession | null;
@@ -22,6 +24,9 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
   hasRole: (role: string) => boolean;
   getDefaultRoute: () => string;
+  legalConsentStatus: LegalConsentStatus | null;
+  legalConsentError: boolean;
+  refreshLegalConsent: () => Promise<LegalConsentStatus | null>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -45,32 +50,72 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const logoutInFlight = React.useRef<Promise<void> | null>(null);
   const [session, setSession] = useState<AuthSession | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [legalConsentStatus, setLegalConsentStatus] = useState<LegalConsentStatus | null>(null);
+  const [legalConsentError, setLegalConsentError] = useState(false);
+  const legalConsentRequest = React.useRef(0);
+
+  const loadLegalConsent = useCallback(async (nextSession: AuthSession | null) => {
+    const requestId = ++legalConsentRequest.current;
+    if (!nextSession || nextSession.identity.mustChangePassword || nextSession.identity.mfaEnrollmentRequired) {
+      setLegalConsentStatus(null);
+      setLegalConsentError(false);
+      return null;
+    }
+
+    try {
+      setLegalConsentStatus(null);
+      setLegalConsentError(false);
+      const status = await legalApi.consentStatus();
+      if (requestId === legalConsentRequest.current) setLegalConsentStatus(status);
+      return status;
+    } catch {
+      if (requestId === legalConsentRequest.current) {
+        setLegalConsentStatus(null);
+        setLegalConsentError(true);
+      }
+      return null;
+    }
+  }, []);
+
+  const refreshLegalConsent = useCallback(
+    () => loadLegalConsent(session),
+    [loadLegalConsent, session],
+  );
 
   useEffect(() => {
-    readStoredSession().then(setSession).catch(() => setSession(null)).finally(() => setIsLoading(false));
+    readStoredSession().then(async stored => {
+      setSession(stored);
+      await loadLegalConsent(stored);
+    }).catch(() => {
+      setSession(null);
+      void loadLegalConsent(null);
+    }).finally(() => setIsLoading(false));
 
     const unsubscribeRefresh = onSessionRefreshed(next => {
       if (mobileRoleGroup(next) && Number.isSafeInteger(next.identity.id) && next.identity.id > 0) {
         setSession(next);
+        void loadLegalConsent(next);
       } else {
         invalidateSessionRequests();
         void deleteSessionValue(SESSION_KEY).catch(() => { /* access is cleared in memory even if storage is unavailable */ });
         void stopTripTracking().catch(() => { /* expiry must still clear access */ });
         useOfflineQueue.getState().pause();
         setSession(null);
+        void loadLegalConsent(null);
       }
     });
     const unsubscribe = onSessionExpired(() => {
       void stopTripTracking().catch(() => { /* expiry must still clear access */ });
       useOfflineQueue.getState().pause();
       setSession(null);
+      void loadLegalConsent(null);
     });
 
     return () => {
       unsubscribe();
       unsubscribeRefresh();
     };
-  }, []);
+  }, [loadLegalConsent]);
 
   const value: AuthContextValue = {
     session,
@@ -99,6 +144,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         throw error;
       }
       setSession(next);
+      await loadLegalConsent(next);
       return next;
     },
 
@@ -111,9 +157,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
         try { await unregisterCurrentPushToken(); } catch { /* token is re-scoped on next registration */ }
         // Revoke device push access while authentication is still available, then
         // clear persisted credentials before changing the navigation tree.
-        await deleteSessionValue(SESSION_KEY);
         setSession(null);
+        void loadLegalConsent(null);
         useOfflineQueue.getState().clear();
+        await deleteSessionValue(SESSION_KEY);
         if (currentRefreshToken) {
           try { await authApi.signOut(currentRefreshToken); } catch { /* local logout is complete offline */ }
         }
@@ -126,9 +173,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
     },
 
     getDefaultRoute() {
+      if (session && !session.identity.mustChangePassword && (legalConsentStatus?.required || legalConsentError)) {
+        return '/(auth)/legal-consent';
+      }
       return mobileDefaultRoute(session);
     },
-  } as AuthContextValue;
+    legalConsentStatus,
+    legalConsentError,
+    refreshLegalConsent,
+  };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

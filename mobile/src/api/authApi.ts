@@ -14,6 +14,7 @@ interface AuthTokensResponse {
     tenantId: string | null;
     status: string;
     mustChangePassword: boolean;
+    mfaEnrollmentRequired?: boolean;
     roles: string[];
   };
 }
@@ -63,6 +64,10 @@ export const authApi = {
 
   async signOut(refreshToken: string) {
     await apiClient.post('/v1/auth/logout', { refreshToken });
+  },
+
+  async deleteAccount() {
+    await apiClient.delete('/v1/auth/account');
   },
 
   async changePassword(payload: ChangePasswordPayload) {

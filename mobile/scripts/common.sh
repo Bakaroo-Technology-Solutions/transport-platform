@@ -105,7 +105,7 @@ validate_profile_name() {
 }
 
 # Applies a runtime profile to env selection and common process settings.
-# dev  -> local backend and development runtime
+# dev  -> aws backend and development runtime
 # prod -> aws backend and production runtime
 apply_runtime_profile() {
   local profile_name="$1"
@@ -115,7 +115,7 @@ apply_runtime_profile() {
     dev)
       export TRANSPORT_RUNTIME_PROFILE=dev
       export TRANSPORT_NODE_ENV=development
-      export TRANSPORT_PROFILE_ENV_NAME=local
+      export TRANSPORT_PROFILE_ENV_NAME=aws
       ;;
     prod)
       export TRANSPORT_RUNTIME_PROFILE=prod
@@ -236,7 +236,7 @@ start_metro_for_debug() {
 
   echo "Starting Metro bundler for local debug install on port 8081..."
   local metro_log="/tmp/transport-platform-metro.log"
-  setsid env PATH="$PATH" bash -lc 'cd "$1" && npx expo start --host localhost --port 8081 > /tmp/transport-platform-metro.log 2>&1' _ "$PROJECT_ROOT" >/dev/null 2>&1 &
+  (cd "$PROJECT_ROOT" && nohup npx expo start --host localhost --port 8081 > "$metro_log" 2>&1 < /dev/null) &
 
   local deadline=$((SECONDS + 30))
   while (( SECONDS < deadline )); do
@@ -248,6 +248,7 @@ start_metro_for_debug() {
 
   echo "Metro bundler did not become ready on http://127.0.0.1:8081 within 30 seconds." >&2
   echo "Run: cd mobile && CI=1 npx expo start --host localhost --port 8081" >&2
+  echo "Metro log: $metro_log" >&2
   return 1
 }
 
