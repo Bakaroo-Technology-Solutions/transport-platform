@@ -36,7 +36,8 @@ import org.testcontainers.junit.jupiter.*;
 
 @DataJpaTest(properties={"spring.flyway.enabled=true","spring.jpa.hibernate.ddl-auto=validate"})
 @AutoConfigureTestDatabase(replace=AutoConfigureTestDatabase.Replace.NONE)
-@Import({JpaAuditConfig.class,WorkflowLockService.class,FinancialRequestService.class,BillingSourceService.class,
+@Import({JpaAuditConfig.class,WorkflowLockService.class,FinancialRequestService.class,
+        com.transportplatform.tms.common.idempotency.LegacyIdempotencyFingerprint.class,BillingSourceService.class,
         BillingReferenceValidationService.class,BillingReconciliationService.class,DriverPayoutService.class,com.transportplatform.tms.features.driverearnings.application.DriverEarningsService.class,FinancialReadinessMySqlTest.Config.class})
 @Testcontainers
 class FinancialReadinessMySqlTest {

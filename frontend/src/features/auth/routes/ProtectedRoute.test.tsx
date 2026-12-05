@@ -148,6 +148,24 @@ describe('ProtectedRoute role boundaries', () => {
     expect(signOut).toHaveBeenCalledTimes(1);
   });
 
+  it('does not redirect from legal acceptance using stale consent after refresh fails', () => {
+    useAuth.mockReturnValue({
+      isAuthenticated: true,
+      isLoading: false,
+      hasRole: () => true,
+      session: session(['ROLE_TENANT_ADMIN']),
+      legalConsentStatus: { required: false },
+      legalConsentError: true,
+      refreshLegalConsent: vi.fn(),
+      signOut: vi.fn(),
+    });
+
+    renderAt('/account/legal-consent');
+
+    expect(screen.getByTestId('location').textContent).toBe('/account/legal-consent');
+    expect(screen.getByText('Legal acceptance')).toBeTruthy();
+  });
+
   it('returns a user with current acceptance to their default workspace', () => {
     useAuth.mockReturnValue({
       isAuthenticated: true,

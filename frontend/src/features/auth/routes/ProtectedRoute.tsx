@@ -97,7 +97,7 @@ export function ProtectedRoute({
   if (!isLegalConsentPage && !isRequiredAccountAction && (legalConsentError || legalConsentStatus?.required)) {
     return <Navigate to="/account/legal-consent" replace />;
   }
-  if (isLegalConsentPage && legalConsentStatus && !legalConsentStatus.required) {
+  if (isLegalConsentPage && legalConsentStatus && !legalConsentStatus.required && !legalConsentError) {
     return <Navigate to={getDefaultRoute(session)} replace />;
   }
   if (isLegalConsentPage && legalConsentError && !legalConsentStatus) {

@@ -103,3 +103,14 @@ it("submits both exact document versions before returning to the workspace", asy
     termsAccepted: true,
   }));
 });
+
+it("keeps the acceptance-save error visible after reloading the documents", async () => {
+  vi.mocked(legalApi.acceptCurrentDocuments).mockRejectedValueOnce(new Error("Consent save failed."));
+  renderPage();
+  fireEvent.click(await screen.findByLabelText("I have read and agree to the Privacy Policy."));
+  fireEvent.click(screen.getByLabelText("I have read and agree to the Terms of Use."));
+  fireEvent.click(screen.getByRole("button", { name: "Accept both and continue" }));
+
+  expect(await screen.findByText("Your acceptance could not be saved. Please try again.")).toBeTruthy();
+  expect(legalApi.currentDocuments).toHaveBeenCalledTimes(2);
+});

@@ -42,6 +42,7 @@ import org.testcontainers.junit.jupiter.*;
   SubscriptionBillingService.class,
   SubscriptionAdjustmentService.class,
   com.transportplatform.tms.features.billing.application.FinancialRequestService.class,
+  com.transportplatform.tms.common.idempotency.LegacyIdempotencyFingerprint.class,
   com.transportplatform.tms.common.concurrency.WorkflowLockService.class,
   SubscriptionAutomaticCollectionService.class,
   SubscriptionProvisioningService.class,

@@ -76,8 +76,8 @@ export function LegalConsentPage() {
       await refreshLegalConsent();
       if (!status.required) navigate(getDefaultRoute(), { replace: true });
     } catch (caughtError) {
-      setError(getApiErrorMessage(caughtError, "Your acceptance could not be saved. Please try again."));
       await loadDocuments();
+      setError(getApiErrorMessage(caughtError, "Your acceptance could not be saved. Please try again."));
       await refreshLegalConsent();
     } finally {
       setSaving(false);

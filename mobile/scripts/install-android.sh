@@ -11,6 +11,7 @@ SERIAL="${ANDROID_SERIAL:-}"
 API_URL=""
 ENV_NAME="aws"
 PROFILE="prod"
+PROD_PROFILE_EXPLICIT="false"
 apply_runtime_profile "$PROFILE"
 MIN_AVAILABLE_STORAGE_KIB=524288
 
@@ -24,6 +25,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     --prod)
       PROFILE="prod"
+      PROD_PROFILE_EXPLICIT="true"
       apply_runtime_profile "$PROFILE"
       ENV_NAME="$TRANSPORT_PROFILE_ENV_NAME"
       BUILD_TYPE="release"
@@ -53,6 +55,9 @@ while [[ $# -gt 0 ]]; do
   esac
   shift
 done
+
+PROFILE="$(resolve_android_runtime_profile "$BUILD_TYPE" "$PROFILE" "$PROD_PROFILE_EXPLICIT")"
+apply_runtime_profile "$PROFILE"
 
 if [[ -z "$PROFILE" ]]; then
   if [[ "$ENV_NAME" == "aws" ]]; then

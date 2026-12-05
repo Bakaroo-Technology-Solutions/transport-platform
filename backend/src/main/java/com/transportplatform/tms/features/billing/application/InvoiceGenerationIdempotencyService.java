@@ -2,14 +2,12 @@ package com.transportplatform.tms.features.billing.application;
 
 import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.exception.ErrorCode;
+import com.transportplatform.tms.common.idempotency.LegacyIdempotencyFingerprint;
 import com.transportplatform.tms.common.security.AuthenticatedUser;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
 import com.transportplatform.tms.features.billing.api.request.ManualInvoiceGenerationRequest;
 import com.transportplatform.tms.features.billing.domain.InvoiceGenerationIdempotency;
 import com.transportplatform.tms.features.billing.domain.InvoiceGenerationIdempotencyRepository;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -19,12 +17,16 @@ public class InvoiceGenerationIdempotencyService {
 
     private final InvoiceGenerationIdempotencyRepository repository;
     private final CurrentAuthenticatedUserService currentAuthenticatedUserService;
+    private final LegacyIdempotencyFingerprint fingerprints;
     private final Clock clock;
 
     public InvoiceGenerationIdempotencyService(InvoiceGenerationIdempotencyRepository repository,
-            CurrentAuthenticatedUserService currentAuthenticatedUserService, Clock clock) {
+            CurrentAuthenticatedUserService currentAuthenticatedUserService,
+            LegacyIdempotencyFingerprint fingerprints,
+            Clock clock) {
         this.repository = repository;
         this.currentAuthenticatedUserService = currentAuthenticatedUserService;
+        this.fingerprints = fingerprints;
         this.clock = clock;
     }
 
@@ -36,7 +38,7 @@ public class InvoiceGenerationIdempotencyService {
             throw validationFailure("Idempotency-Key must contain 1–120 ASCII letters, digits, dots, underscores, colons or hyphens.");
         }
         AuthenticatedUser user = currentAuthenticatedUserService.requireCurrentUser();
-        String requestHash = hash(request);
+        String requestHash = fingerprints.hashInvoiceRequest(request);
         boolean claimedByCaller = repository.claim(
             user.tenantId(), user.id(), idempotencyKey, requestHash, clock.instant()) == 1;
         InvoiceGenerationIdempotency record = repository
@@ -55,23 +57,6 @@ public class InvoiceGenerationIdempotencyService {
 
         public record Claim(InvoiceGenerationIdempotency record, boolean claimedByCaller) {
         }
-
-    private String hash(ManualInvoiceGenerationRequest request) {
-        String canonicalRequest;
-        try {
-            canonicalRequest = new tools.jackson.databind.ObjectMapper()
-                .writeValueAsString(request);
-        } catch (tools.jackson.core.JacksonException e) {
-            throw new IllegalArgumentException("Invoice request could not be encoded.", e);
-        }
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(canonicalRequest.getBytes(StandardCharsets.UTF_8));
-            return java.util.HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("SHA-256 is unavailable.", exception);
-        }
-    }
 
     private ApiException validationFailure(String message) {
         return new ApiException(ErrorCode.VALIDATION_FAILED, HttpStatus.BAD_REQUEST, message);

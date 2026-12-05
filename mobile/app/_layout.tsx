@@ -162,6 +162,7 @@ function AuthGate() {
     session?.identity.tenantId &&
       legalConsentStatus &&
       !legalConsentStatus.required &&
+    !legalConsentError &&
       settingsOwner !== `${session.identity.tenantId}:${session.identity.id}`,
   );
   if (isLoading || legalConsentPending || settingsPending || !authorized) return <LoadingState message="Preparing your account…" />;

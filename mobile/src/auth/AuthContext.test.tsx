@@ -11,6 +11,7 @@ let mockStored: string | null;
 let mockRefresh: ((session: AuthSession) => void) | undefined;
 let mockConsentRequired: (() => void) | undefined;
 const mockDelete = jest.fn(async () => { mockStored = null; });
+const mockClearQueue = jest.fn();
 const mockSignIn = jest.fn();
 const mockLogout = jest.fn((token?: string) => new Promise<void>(() => { void token; }));
 jest.mock('./sessionStorage', () => ({ getSessionValue: () => Promise.resolve(mockStored), deleteSessionValue: () => mockDelete(), setSessionValue: jest.fn() }));
@@ -29,7 +30,7 @@ jest.mock('@api/legalApi', () => ({
 }));
 jest.mock('../tracking/activeTrip', () => ({ stopTripTracking: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('@hooks/usePushNotifications', () => ({ unregisterCurrentPushToken: jest.fn().mockResolvedValue(undefined) }));
-jest.mock('@stores/offlineQueueStore', () => ({ useOfflineQueue: { getState: () => ({ clear: jest.fn(), pause: jest.fn(), retainOwner: jest.fn() }) } }));
+jest.mock('@stores/offlineQueueStore', () => ({ useOfflineQueue: { getState: () => ({ clear: mockClearQueue, pause: jest.fn(), retainOwner: jest.fn() }) } }));
 function Probe() {
   const auth = useAuth();
   return <><Text>{auth.isLoading ? 'Loading' : auth.isAuthenticated ? 'Signed in' : 'Signed out'}</Text>
@@ -41,18 +42,47 @@ beforeEach(() => {
   mockStored = null;
   mockRefresh = undefined;
   mockConsentRequired = undefined;
+  mockClearQueue.mockClear();
 });
 it('removes persisted credentials before reporting signed out, even while server logout is pending', async () => {
   mockStored = JSON.stringify(mockSession);
+  let finishDelete: (() => void) | undefined;
+  mockDelete.mockImplementationOnce(() => new Promise<void>(resolve => {
+    finishDelete = () => { mockStored = null; resolve(); };
+  }));
   const view = render(<AuthProvider><Probe /></AuthProvider>);
   await waitFor(() => expect(screen.getByText('Signed in')).toBeTruthy());
   fireEvent.press(screen.getByText('Log out'));
+  await waitFor(() => expect(mockDelete).toHaveBeenCalledTimes(1));
+  expect(screen.getByText('Signed in')).toBeTruthy();
+  expect(mockStored).not.toBeNull();
+  await act(async () => { finishDelete?.(); });
   await waitFor(() => expect(screen.getByText('Signed out')).toBeTruthy());
   expect(mockStored).toBeNull(); expect(mockDelete).toHaveBeenCalledTimes(1);
   view.unmount();
   render(<AuthProvider><Probe /></AuthProvider>);
   await waitFor(() => expect(screen.getByText('Signed out')).toBeTruthy());
   expect(screen.queryByText('Signed in')).toBeNull();
+});
+
+it('keeps the in-memory session if secure credential deletion fails', async () => {
+  mockStored = JSON.stringify(mockSession);
+  mockDelete.mockRejectedValueOnce(new Error('Secure storage unavailable.'));
+  function SignOutProbe() {
+    const auth = useAuth();
+    const [error, setError] = React.useState('');
+    return <><Text>{auth.isAuthenticated ? 'Signed in' : 'Signed out'}</Text><Text>{error}</Text>
+      <Text onPress={() => { void auth.signOut().catch(caught => setError(caught.message)); }}>Log out</Text></>;
+  }
+  render(<AuthProvider><SignOutProbe /></AuthProvider>);
+  await screen.findByText('Signed in');
+
+  fireEvent.press(screen.getByText('Log out'));
+
+  await screen.findByText('Secure storage unavailable.');
+  expect(screen.getByText('Signed in')).toBeTruthy();
+  expect(mockStored).not.toBeNull();
+  expect(mockClearQueue).not.toHaveBeenCalled();
 });
 
 it('clears access if a refreshed identity gains ambiguous mobile roles', async () => {

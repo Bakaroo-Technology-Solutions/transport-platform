@@ -15,7 +15,7 @@ The backend uses Maven parent `org.springframework.boot:spring-boot-starter-pare
 | Flyway | Core + MySQL modules, Boot 3 management | 12.11.0 | Replace direct core integration with `spring-boot-starter-flyway`; keep `flyway-mysql` for the existing MySQL database. |
 | Hibernate ORM | Boot 3 managed | 7.4.15.Final | Boot 4 BOM managed with Spring Data JPA starter. |
 | Jackson 3 | Boot-managed, previously not used directly | 3.1.8 (Boot-managed) | Native application mapper/tree APIs and Spring MVC JSON conversion. Java time support is built in; ISO-8601 output matches the existing HTTP contract. |
-| Jackson 2 bridge | Existing BOM override `2.21.8` | Direct bridge removed; 2.21.8 remains transitive | Removed `spring-boot-jackson2` and the direct `jjwt-jackson` dependency. Azure SDK dependencies still bring Jackson 2 for their internal use. Application/JJWT claim serialization uses the Jackson 3 mapper through JJWT's JSON codec SPI. |
+| Jackson 2 compatibility | Existing BOM override `2.21.8` | Boot-managed 2.21.8, used only by the legacy idempotency fingerprint encoder (and Azure SDK internals) | Removed `spring-boot-jackson2` and the direct `jjwt-jackson` dependency. A dedicated Jackson 2 mapper is intentionally retained to reproduce persisted pre-upgrade idempotency hashes, including invoice date-timestamp encoding. Application/MVC/JWT serialization uses Jackson 3. |
 | Spring Retry | Previously Boot 3 managed | 2.0.13 | Boot 4 BOM no longer manages this library; pin current stable compatible release explicitly. |
 | JJWT | Explicit 0.12.6 | 0.13.0 | Latest stable on Maven Central; compile and auth/token regression tests confirm existing use. |
 | Microsoft Graph SDK | Explicit 6.72.0 | 6.75.0 | Latest stable on Maven Central; keep existing Graph integration/auth flow. |
@@ -32,12 +32,17 @@ The backend uses Maven parent `org.springframework.boot:spring-boot-starter-pare
 
 - Removed the local `jackson-bom.version=2.21.8` override. Boot 4.2.0 manages Jackson 2 independently at 2.21.8 and Jackson 3 through the distinct `jackson-bom.version=3.1.8` property. The old property name would otherwise override the Jackson 3 BOM incorrectly.
 - Migrated application/test imports from Jackson 2 databind/core APIs to Jackson 3 `tools.jackson` APIs, updated JSON tree traversal for the Jackson 3 tree model, and removed the Jackson 2 Boot bridge.
-- Jackson 2 remains in the resolved graph only through Azure SDK internals (including Microsoft Graph Core's JJWT Jackson integration); do not exclude these transitive libraries without verifying the affected SDK runtime paths.
+- The dedicated legacy idempotency encoder uses Jackson 2 databind and JSR-310 to keep hashes already stored in billing and booking tables stable. Do not remove it or alter its mapper settings without a data migration/dual-hash compatibility strategy and tests against the pre-upgrade fixtures.
+- Jackson 2 may also appear through Azure SDK internals (including Microsoft Graph Core's JJWT Jackson integration); do not exclude these transitive libraries without verifying affected SDK runtime paths.
 - Removed `tomcat.version=10.1.61`: this conflicts with Boot 4's required Tomcat 11 line. Boot now resolves 11.0.27.
 - Removed the older explicit Netty, Logback, Micrometer, Commons Lang, and Byte Buddy properties; Boot's managed versions are newer and compatible. The retained Surefire agent argument uses the parent-managed Byte Buddy version.
 - Removed duplicate explicit versions for dependencies whose version is managed by Boot. Kept external integrations and Guava overrides where the Boot BOM does not supply a more appropriate managed version.
 - Changed Flyway to the Boot starter while retaining its MySQL module; did not alter migration scripts or database behavior.
 
+## Product and schema baseline
+
+The migration baseline already contains legal-document publishing and consent enforcement, V32/V33, mobile account deletion, and the related web/mobile flows. These features are included in the cumulative PR scope but are not changes introduced by the Spring Boot dependency upgrade. The migration added no database version and this compatibility report does not replace product-flow or App Store review.
+
 ## Vulnerability result
 
-The repository production-graph scanner examined **181 packages** and reported **0 affected packages**. Neither Spring Web artifact is resolved at 6.2.19; both are 7.1.0. Full details are in `backend/target/security-report.json` for the current working tree's local build output.
+The repository production-graph scanner examined **181 packages** and reported **0 affected packages**. Neither Spring Web artifact is resolved at 6.2.19; both are 7.1.0. The explicit Jackson 2 compatibility dependencies remain at 2.21.8, were already present transitively, and a targeted advisory scan found no known CVEs.

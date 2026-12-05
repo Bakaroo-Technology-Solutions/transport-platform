@@ -2,7 +2,7 @@
 
 ## Scope and baseline
 
-- **Scope:** `backend/` Maven application and only those directly required backend configuration or integration changes. No deployment, database, schema, public API, web, or mobile product changes are intended.
+- **Scope:** `backend/` Maven application and only those directly required backend configuration or integration changes. The baseline already contains the legal-document/consent flows, account-deletion feature, and related web/mobile code, plus V32/V33 schema migrations. Those are part of the cumulative PR scope, but not new product work in the Boot migration delta.
 - **Starting point:** `rfp-phase-01-tenant-configuration`, commit `c8d684dd1a137dd50db3c51be5e2424e59ce7a1b`; worktree was clean before the migration.
 - **Requested target:** Spring Boot 4.2.0; its Maven Central BOM manages Spring Framework 7.1.0, Spring Security 7.2.0, Java 25, and the compatible ecosystem.
 - **Baseline:** Java 25.0.3 and Maven 3.9.10. `mvn -f backend/pom.xml clean compile test-compile` and `mvn -f backend/pom.xml clean test` completed before changes. Surefire reports show **518 tests, 518 passed, 0 failed, 0 errors, 0 skipped**. Routine error-level log entries occurred during expected error-path tests; they were not test failures.
@@ -16,7 +16,7 @@
 | Spring Framework | 6.2.19 (the reported vulnerable `spring-web` and `spring-webmvc` line) | Use Boot 4.2.0 BOM's 7.1.0 line; do not retain a Spring Framework override. |
 | Spring Security | Boot 3.5-managed | Let Boot 4.2.0 manage its compatible 7.2.0 line; review existing filter-chain/authz code and run security regressions. |
 | Runtime/compiler | Java 25, compiler inherits parent defaults | Retain Java 25; verify effective release/compiler configuration and compile. |
-| Jackson | Production code used Jackson 2 APIs across privacy/audit minimization, authentication errors, and canonical/idempotency serialization. | Migrated to Boot-managed Jackson 3.1.8: `tools.jackson` mapper/tree APIs, Jackson 3 Spring MVC conversion, and built-in Java time support. Removed the Jackson 2 bridge and verified HTTP date output and relevant regressions. |
+| Jackson | Production code used Jackson 2 APIs across privacy/audit minimization, authentication errors, and canonical/idempotency serialization. | Migrated application JSON, MVC conversion, privacy, and JWT serialization to Boot-managed Jackson 3.1.8. Retain a narrowly scoped Jackson 2 encoder only for previously persisted idempotency hashes; it preserves old property ordering, ISO date settings, and invoice timestamp behavior, with fixed pre-upgrade hash fixtures. |
 | Embedded servlet engine | Explicit Tomcat 10.1.61 pin | Remove the 10.1 pin and use Boot 4.2.0's Tomcat 11.0.27 (Jakarta Servlet 6.1-compatible) line. |
 | Springdoc | 2.8.8, Spring Boot 3 generation | Upgrade to stable Springdoc 3.2.1, the Boot 4-compatible generation. |
 | Flyway | Direct `flyway-core` and `flyway-mysql` | Replace the core integration with Boot's modular `spring-boot-starter-flyway`; retain the MySQL database module and let Boot manage Flyway 12.11.0. |
@@ -38,14 +38,14 @@
 
 | File(s) | Change | Behavior constraint |
 |---|---|---|
-| `backend/pom.xml` | Boot 4.2.0 parent, MVC/Flyway starters, native Jackson 3, Springdoc 3.2.1, Retry 2.0.13, Testcontainers 2 module IDs and focused test starters; remove obsolete framework pins | Keep application starters and integrations, security, database connector, and test coverage; use Boot BOM for compatible transitive versions. |
+| `backend/pom.xml` | Boot 4.2.0 parent, MVC/Flyway starters, Jackson 3 for application serialization, isolated Jackson 2 compatibility dependencies for persisted idempotency hashes, Springdoc 3.2.1, Retry 2.0.13, Testcontainers 2 module IDs and focused test starters; remove obsolete framework pins | Keep application starters and integrations, security, database connector, and test coverage; use Boot BOM for compatible transitive versions. |
 | `backend/src/main/java/com/transportplatform/tms/TmsApplication.java` | Update the relocated Boot security auto-configuration exclusion | Continue excluding only the generated default user-details service; do not broaden security exclusions. |
 | `backend/src/main/java/com/transportplatform/tms/common/config/DevelopmentSeedConfiguration.java` | Update the relocated Flyway customizer import | Retain the explicit opt-in and local/dev-only guard unchanged. |
 | `backend/src/main/java/com/transportplatform/tms/features/notification/application/NotificationDeliveryHealthIndicator.java` | Update relocated health API imports | Preserve the indicator name and returned terminal email failure count. |
-| `backend/src/main/resources/application.yml` | Remove Jackson2-specific converter selection and configuration; Jackson 3 emits Java time values as ISO strings by default | Keep current HTTP date representation; no public serialization changes. |
+| `backend/src/main/resources/application.yml` | Remove Jackson2-specific HTTP converter selection and configuration; Jackson 3 emits Java time values as ISO strings by default | Keep current HTTP date representation; no public serialization changes. Database migrations and consent/account-deletion behavior remain unchanged from baseline. |
 | `backend/src/test/java/**` | Update Boot 4 test package names, `@MockBean` to Spring's `@MockitoBean`, new REST test API package, explicit test starters, and ambiguous `MediaType` import | Preserve test assertions, test scope, test isolation, and all 518 tests. |
 | `backend/src/test/resources/META-INF/spring.factories` and `PrivacyTestEnvironment.java` | Use Boot 4's relocated `EnvironmentPostProcessor` interface and registration key | Preserve the higher-priority disposable privacy fixture keys; do not use host/deployment secrets in tests. |
-| Generated web/mobile contracts, CI, deployment, SQL migrations | No contract, CI, deployment, or SQL source change required | Run sync and CI contract guard; preserve deployment Java 25 and contract drift validation. |
+| Generated web/mobile contracts, deployment, SQL migrations | No generated contract, deployment, or SQL source change required by the framework upgrade | Run contract sync/guard; preserve deployment Java 25 and CI drift validation. V32/V33 are pre-existing in the baseline and are not to be reverted as part of an application rollback. |
 
 ## Risks and mitigations
 

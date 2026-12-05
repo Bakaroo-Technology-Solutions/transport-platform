@@ -125,6 +125,17 @@ apply_runtime_profile() {
   esac
 }
 
+resolve_android_runtime_profile() {
+  local build_type="$1"
+  local selected_profile="$2"
+  local explicitly_prod="$3"
+  if [[ "$build_type" == "debug" && "$explicitly_prod" != "true" ]]; then
+    echo "dev"
+  else
+    echo "$selected_profile"
+  fi
+}
+
 # Resolves the backend API base URL for a given environment and install target.
 #   env_name: aws | local
 #   target:   android-emulator | android-device | ios-simulator | ios-device

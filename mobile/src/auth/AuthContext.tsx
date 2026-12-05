@@ -188,11 +188,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
         try { await unregisterCurrentPushToken(); } catch { /* token is re-scoped on next registration */ }
         // Revoke device push access while authentication is still available, then
         // clear persisted credentials before changing the navigation tree.
+        await deleteSessionValue(SESSION_KEY);
         sessionRef.current = null;
         setSession(null);
         void loadLegalConsent(null);
         useOfflineQueue.getState().clear();
-        await deleteSessionValue(SESSION_KEY);
         if (currentRefreshToken) {
           try { await authApi.signOut(currentRefreshToken); } catch { /* local logout is complete offline */ }
         }
