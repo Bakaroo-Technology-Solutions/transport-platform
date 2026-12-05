@@ -1,0 +1,6 @@
+logging:
+  level:
+    root: ERROR
+    "[com.transportplatform.tms]": ERROR
+    "[org.hibernate.SQL]": ERROR
+    "[org.hibernate.orm.jdbc.bind]": ERROR
