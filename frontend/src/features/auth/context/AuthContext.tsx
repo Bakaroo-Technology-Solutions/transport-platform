@@ -11,6 +11,7 @@ import { authApi } from "../api/authApi";
 import {
   getDefaultRoute as resolveDefaultRoute,
   hasRole as sessionHasRole,
+  isPlatformAdmin,
   isMobileOnlyAccount,
 } from "../access";
 import type { AuthSession, LoginPayload } from "../types";
@@ -85,6 +86,8 @@ function sameConsentContext(first: AuthSession | null, second: AuthSession | nul
       second &&
       first.identity.id === second.identity.id &&
       first.identity.tenantId === second.identity.tenantId &&
+      first.identity.roles.length === second.identity.roles.length &&
+      first.identity.roles.every((role) => second.identity.roles.includes(role)) &&
       first.identity.mustChangePassword === second.identity.mustChangePassword &&
       first.identity.mfaEnrollmentRequired === second.identity.mfaEnrollmentRequired,
   );
@@ -102,7 +105,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const loadLegalConsent = useCallback(async (nextSession: AuthSession | null) => {
     const requestId = ++legalConsentRequest.current;
-    if (!nextSession || nextSession.identity.mustChangePassword || nextSession.identity.mfaEnrollmentRequired) {
+    if (!nextSession || isPlatformAdmin(nextSession) ||
+      nextSession.identity.mustChangePassword || nextSession.identity.mfaEnrollmentRequired) {
       legalConsentOwner.current = null;
       setLegalConsentStatus(null);
       setLegalConsentError(false);

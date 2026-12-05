@@ -6,6 +6,7 @@ import {
   getDefaultRoute,
   isPrivateAppPath,
   isMobileOnlyAccount,
+  isPlatformAdmin,
   resolveAccessFailureRedirect,
 } from "../access";
 import { useAuth } from "../context/AuthContext";
@@ -87,20 +88,24 @@ export function ProtectedRoute({
 
   const isLegalConsentPage = location.pathname === "/account/legal-consent";
   const isRequiredAccountAction = ["/account/password", "/account/authenticator"].includes(location.pathname);
-  if (!isLegalConsentPage && !isRequiredAccountAction && !legalConsentStatus && !legalConsentError) {
+  const consentApplies = !isPlatformAdmin(session);
+  if (!consentApplies && isLegalConsentPage) {
+    return <Navigate to={getDefaultRoute(session)} replace />;
+  }
+  if (consentApplies && !isLegalConsentPage && !isRequiredAccountAction && !legalConsentStatus && !legalConsentError) {
     return (
       <Box sx={{ minHeight: "100vh", display: "grid", placeItems: "center" }}>
         <CircularProgress color="secondary" />
       </Box>
     );
   }
-  if (!isLegalConsentPage && !isRequiredAccountAction && (legalConsentError || legalConsentStatus?.required)) {
+  if (consentApplies && !isLegalConsentPage && !isRequiredAccountAction && (legalConsentError || legalConsentStatus?.required)) {
     return <Navigate to="/account/legal-consent" replace />;
   }
-  if (isLegalConsentPage && legalConsentStatus && !legalConsentStatus.required && !legalConsentError) {
+  if (consentApplies && isLegalConsentPage && legalConsentStatus && !legalConsentStatus.required && !legalConsentError) {
     return <Navigate to={getDefaultRoute(session)} replace />;
   }
-  if (isLegalConsentPage && legalConsentError && !legalConsentStatus) {
+  if (consentApplies && isLegalConsentPage && legalConsentError && !legalConsentStatus) {
     return (
       <Stack spacing={2} sx={{ minHeight: "100vh", justifyContent: "center", p: 3 }}>
         <Alert severity="error" action={<Button onClick={() => void refreshLegalConsent()}>Retry</Button>}>

@@ -28,6 +28,7 @@ public class LegalConsentFilter extends OncePerRequestFilter {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.isAuthenticated()
                 && authentication.getPrincipal() instanceof AuthenticatedUser user
+                && !user.isPlatformAdmin()
                 && !isAllowed(request)
                 && !legalConsentService.hasAcceptedCurrentDocuments(user.id())) {
             deniedHandler.handle(request, response, new AccessDeniedException("Legal consent required"));
