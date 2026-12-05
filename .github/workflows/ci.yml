@@ -24,7 +24,33 @@ jobs:
       - name: Test API contract synchronization guard
         run: node --test ../scripts/check-api-contracts.test.mjs
       - name: Build backend
-        run: mvn -B -q verify
+        run: |
+          for attempt in 1 2 3; do
+            log=$(mktemp)
+            if mvn -B -q -U verify >"$log" 2>&1; then
+              cat "$log"
+              rm "$log"
+              exit 0
+            else
+              status=$?
+            fi
+
+            cat "$log"
+            if ! grep -Eiq 'status code: 429|too many requests' "$log"; then
+              rm "$log"
+              exit "$status"
+            fi
+            rm "$log"
+
+            if [ "$attempt" -eq 3 ]; then
+              echo "Maven Central continued to return HTTP 429 after $attempt attempts." >&2
+              exit "$status"
+            fi
+
+            delay=$((attempt * 30))
+            echo "Maven Central rate-limited dependency resolution; retrying in ${delay}s (attempt $((attempt + 1))/3)." >&2
+            sleep "$delay"
+          done
       - name: Scan production Java dependencies
         run: |
           mvn -B -q dependency:tree -DoutputType=json -DoutputFile=target/dependency-tree.json
