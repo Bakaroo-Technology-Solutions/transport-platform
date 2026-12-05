@@ -61,6 +61,12 @@ export const useOfflineQueue = create<OfflineQueueState>()(persist((set, get) =>
           if (epoch !== generation) break;
           blocked.add(item.rideId);
           const status = (error as { response?: { status?: number } }).response?.status;
+          const authAction = (error as { response?: { data?: { error?: { details?: { authAction?: string } } } } })
+            .response?.data?.error?.details?.authAction;
+          if (status === 403 && authAction === 'ACCEPT_LEGAL_TERMS') {
+            get().pause();
+            break;
+          }
           if (status === 409) {
             let currentStatus = 'CHANGED';
             try { currentStatus = (await driverPortalApi.getRide(item.rideId)).status; } catch { /* retain actionable conflict */ }

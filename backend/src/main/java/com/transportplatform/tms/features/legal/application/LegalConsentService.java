@@ -73,9 +73,26 @@ public class LegalConsentService {
                 readSections(row.get("sections_json")));
     }
 
+    public String currentVersion(String documentId) {
+        LegalDocument fallback = fallbackDocuments.get(documentId);
+        if (fallback == null) {
+            throw new ApiException(ErrorCode.RESOURCE_NOT_FOUND, HttpStatus.NOT_FOUND,
+                    "The legal document was not found.");
+        }
+        List<Map<String, Object>> rows = db.queryForList("""
+                SELECT version_number
+                FROM legal_document_versions
+                WHERE document_type=?
+                ORDER BY version_number DESC
+                LIMIT 1
+                """, documentId);
+        if (rows.isEmpty()) return fallback.version();
+        return Long.toString(((Number) rows.getFirst().get("version_number")).longValue());
+    }
+
     public LegalConsentStatusResponse status(long userId) {
-        String privacyVersion = currentDocument(PRIVACY_POLICY).version();
-        String termsVersion = currentDocument(TERMS_OF_USE).version();
+        String privacyVersion = currentVersion(PRIVACY_POLICY);
+        String termsVersion = currentVersion(TERMS_OF_USE);
         boolean privacyAccepted = isAccepted(userId, PRIVACY_POLICY, privacyVersion);
         boolean termsAccepted = isAccepted(userId, TERMS_OF_USE, termsVersion);
         return new LegalConsentStatusResponse(
@@ -87,6 +104,8 @@ public class LegalConsentService {
     }
 
     public boolean hasAcceptedCurrentDocuments(long userId) {
+        String privacyVersion = currentVersion(PRIVACY_POLICY);
+        String termsVersion = currentVersion(TERMS_OF_USE);
         Long count = db.queryForObject("""
                 SELECT COUNT(DISTINCT document_type)
                 FROM user_legal_consents
@@ -94,8 +113,8 @@ public class LegalConsentService {
                   AND ((document_type=? AND document_version=?)
                     OR (document_type=? AND document_version=?))
                 """, Long.class, userId,
-                PRIVACY_POLICY, currentDocument(PRIVACY_POLICY).version(),
-                TERMS_OF_USE, currentDocument(TERMS_OF_USE).version());
+                PRIVACY_POLICY, privacyVersion,
+                TERMS_OF_USE, termsVersion);
         return count != null && count == 2;
     }
 
@@ -106,8 +125,8 @@ public class LegalConsentService {
             throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
                     "You must accept both the current Privacy Policy and Terms of Use to continue.");
         }
-        String currentPrivacyVersion = currentDocument(PRIVACY_POLICY).version();
-        String currentTermsVersion = currentDocument(TERMS_OF_USE).version();
+        String currentPrivacyVersion = currentVersion(PRIVACY_POLICY);
+        String currentTermsVersion = currentVersion(TERMS_OF_USE);
         if (!currentPrivacyVersion.equals(request.privacyVersion())
                 || !currentTermsVersion.equals(request.termsVersion())) {
             throw new ApiException(ErrorCode.RESOURCE_CONFLICT, HttpStatus.CONFLICT,

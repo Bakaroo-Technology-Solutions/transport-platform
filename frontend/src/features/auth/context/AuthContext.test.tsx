@@ -5,6 +5,7 @@ import { authApi } from "../api/authApi";
 import { AUTH_SESSION_STORAGE_KEY } from "../../../shared/config/storage";
 import type { AuthSession } from "../types";
 import { legalApi } from "../../legal/api/legalApi";
+import { LEGAL_CONSENT_REQUIRED_EVENT, SESSION_REFRESHED_EVENT, setApiSession } from "../../../shared/api/client";
 
 vi.mock("../api/authApi", () => ({
   authApi: { restoreSession: vi.fn(), signIn: vi.fn(), signOut: vi.fn() },
@@ -15,7 +16,11 @@ vi.mock("../../legal/api/legalApi", () => ({
 
 function Probe() {
   const { isLoading, isAuthenticated } = useAuth();
-  return <output>{isLoading ? "loading" : isAuthenticated ? "signed in" : "signed out"}</output>;
+  const { legalConsentStatus } = useAuth();
+  return <>
+    <output>{isLoading ? "loading" : isAuthenticated ? "signed in" : "signed out"}</output>
+    <output>{legalConsentStatus?.required ? "consent required" : legalConsentStatus ? "consent accepted" : "consent unavailable"}</output>
+  </>;
 }
 
 function mobileSession(role: string): AuthSession {
@@ -39,7 +44,10 @@ beforeEach(() => {
   });
   window.sessionStorage.clear();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  setApiSession(null);
+});
 
 it.each(["ROLE_DRIVER", "ROLE_RIDER", "ROLE_GUARDIAN"])(
   "does not retain a persisted %s web session after rejected refresh",
@@ -75,4 +83,35 @@ it('restores the server MFA requirement instead of retaining a legacy admin iden
   function RouteProbe(){return <output>{useAuth().getDefaultRoute()}</output>;}
   render(<AuthProvider><RouteProbe /></AuthProvider>);
   await screen.findByText('/account/authenticator');
+});
+
+it("preserves consent status during a same-account token refresh", async () => {
+  const admin = mobileSession("ROLE_TENANT_ADMIN");
+  vi.mocked(authApi.restoreSession).mockResolvedValue(admin);
+  render(<AuthProvider><Probe /></AuthProvider>);
+  await screen.findByText("consent accepted");
+  expect(legalApi.consentStatus).toHaveBeenCalledTimes(1);
+
+  window.dispatchEvent(new CustomEvent(SESSION_REFRESHED_EVENT, {
+    detail: { ...admin, accessToken: "refreshed-token" },
+  }));
+
+  expect(screen.getByText("consent accepted")).toBeTruthy();
+  expect(legalApi.consentStatus).toHaveBeenCalledTimes(1);
+});
+
+it("refreshes consent after a protected API reports that legal acceptance is required", async () => {
+  const admin = mobileSession("ROLE_TENANT_ADMIN");
+  vi.mocked(authApi.restoreSession).mockResolvedValue(admin);
+  vi.mocked(legalApi.consentStatus)
+    .mockResolvedValueOnce({ privacyVersion: "policy-1", termsVersion: "terms-1", privacyAccepted: true, termsAccepted: true, required: false })
+    .mockResolvedValueOnce({ privacyVersion: "policy-2", termsVersion: "terms-2", privacyAccepted: false, termsAccepted: false, required: true });
+  render(<AuthProvider><Probe /></AuthProvider>);
+  await screen.findByText("consent accepted");
+
+  window.dispatchEvent(new Event(LEGAL_CONSENT_REQUIRED_EVENT));
+
+  await screen.findByText("consent required");
+  expect(screen.getByText("signed in")).toBeTruthy();
+  expect(legalApi.consentStatus).toHaveBeenCalledTimes(2);
 });

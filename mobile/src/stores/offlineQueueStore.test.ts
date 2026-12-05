@@ -59,6 +59,21 @@ it('retains a server conflict with the latest trip status for review', async () 
   expect(await useOfflineQueue.getState().drain(owner)).toEqual({ success: 0, failed: 0, conflicts: 1 });
   expect(useOfflineQueue.getState().conflicts).toMatchObject([{ currentStatus: 'DROPPED_OFF', ...owner }]);
 });
+it('keeps legal-consent-denied actions pending for replay after acceptance', async () => {
+  const id = useOfflineQueue.getState().enqueue(11, 'picked-up', owner, 'ARRIVED');
+  api.postRideAction.mockRejectedValueOnce({
+    response: { status: 403, data: { error: { details: { authAction: 'ACCEPT_LEGAL_TERMS' } } } },
+  });
+
+  await useOfflineQueue.getState().drain(owner);
+
+  expect(useOfflineQueue.getState().queue).toMatchObject([{ id, retryCount: 0 }]);
+  expect(useOfflineQueue.getState().queue[0].failed).toBeUndefined();
+  api.postRideAction.mockResolvedValueOnce({ status: 'PICKED_UP' } as never);
+  expect(await useOfflineQueue.getState().drain(owner)).toEqual({ success: 1, failed: 0, conflicts: 0 });
+  expect(useOfflineQueue.getState().queue).toEqual([]);
+});
+
 it('keeps this driver’s unsent work on reauthentication and removes every foreign owner', () => {
   useOfflineQueue.getState().enqueue(11, 'picked-up', owner, 'ARRIVED');
   useOfflineQueue.getState().enqueue(22, 'picked-up', { tenantId: 'tenant-b', userId: 8 }, 'ARRIVED');

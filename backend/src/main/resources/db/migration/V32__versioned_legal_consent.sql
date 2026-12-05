@@ -8,8 +8,8 @@ CREATE TABLE user_legal_consents (
     client_platform VARCHAR(16) NOT NULL,
     CONSTRAINT pk_user_legal_consents PRIMARY KEY (id),
     CONSTRAINT uk_user_legal_consents_version UNIQUE (app_user_id, document_type, document_version),
-    CONSTRAINT fk_user_legal_consents_user FOREIGN KEY (app_user_id) REFERENCES app_users(id),
-    CONSTRAINT fk_user_legal_consents_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id)
+    -- Keep tenant_id as acceptance-time audit context; tenant deletion must not erase consent history.
+    CONSTRAINT fk_user_legal_consents_user FOREIGN KEY (app_user_id) REFERENCES app_users(id)
 );
 
 CREATE INDEX idx_user_legal_consents_tenant ON user_legal_consents (tenant_id, app_user_id);

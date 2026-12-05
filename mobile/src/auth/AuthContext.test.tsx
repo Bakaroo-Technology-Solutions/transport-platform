@@ -5,14 +5,16 @@ import type { AuthSession } from './types';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { AuthProvider, useAuth } from './AuthContext';
 import { legalApi } from '@api/legalApi';
+import { stopTripTracking } from '../tracking/activeTrip';
 const mockSession = { accessToken: 'token', refreshToken: 'refresh', tokenType: 'Bearer', expiresInSeconds: 3600, identity: { id: 1, tenantId: 'tenant', email: 'driver@example.test', firstName: 'Taylor', lastName: 'Reed', status: 'ACTIVE', roles: ['ROLE_DRIVER'], mustChangePassword: false } };
 let mockStored: string | null;
 let mockRefresh: ((session: AuthSession) => void) | undefined;
+let mockConsentRequired: (() => void) | undefined;
 const mockDelete = jest.fn(async () => { mockStored = null; });
 const mockSignIn = jest.fn();
 const mockLogout = jest.fn((token?: string) => new Promise<void>(() => { void token; }));
 jest.mock('./sessionStorage', () => ({ getSessionValue: () => Promise.resolve(mockStored), deleteSessionValue: () => mockDelete(), setSessionValue: jest.fn() }));
-jest.mock('@api/client', () => ({ SESSION_KEY: 'auth_session', onSessionExpired: () => () => {}, onSessionRefreshed: (callback: (session: AuthSession) => void) => { mockRefresh = callback; return () => { mockRefresh = undefined; }; }, invalidateSessionRequests: jest.fn() }));
+jest.mock('@api/client', () => ({ SESSION_KEY: 'auth_session', onSessionExpired: () => () => {}, onLegalConsentRequired: (callback: () => void) => { mockConsentRequired = callback; return () => { mockConsentRequired = undefined; }; }, onSessionRefreshed: (callback: (session: AuthSession) => void) => { mockRefresh = callback; return () => { mockRefresh = undefined; }; }, invalidateSessionRequests: jest.fn() }));
 jest.mock('@api/authApi', () => ({ authApi: { signOut: (token: string) => mockLogout(token), signIn: (...args: unknown[]) => mockSignIn(...args) } }));
 jest.mock('@api/legalApi', () => ({
   legalApi: {
@@ -30,8 +32,16 @@ jest.mock('@hooks/usePushNotifications', () => ({ unregisterCurrentPushToken: je
 jest.mock('@stores/offlineQueueStore', () => ({ useOfflineQueue: { getState: () => ({ clear: jest.fn(), pause: jest.fn(), retainOwner: jest.fn() }) } }));
 function Probe() {
   const auth = useAuth();
-  return <><Text>{auth.isLoading ? 'Loading' : auth.isAuthenticated ? 'Signed in' : 'Signed out'}</Text><Text accessibilityRole="button" onPress={() => auth.signOut()}>Log out</Text></>;
+  return <><Text>{auth.isLoading ? 'Loading' : auth.isAuthenticated ? 'Signed in' : 'Signed out'}</Text>
+    <Text>{auth.legalConsentStatus?.required ? 'Consent required' : auth.legalConsentStatus ? 'Consent accepted' : 'Consent unavailable'}</Text>
+    <Text accessibilityRole="button" onPress={() => auth.signOut()}>Log out</Text></>;
 }
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockStored = null;
+  mockRefresh = undefined;
+  mockConsentRequired = undefined;
+});
 it('removes persisted credentials before reporting signed out, even while server logout is pending', async () => {
   mockStored = JSON.stringify(mockSession);
   const view = render(<AuthProvider><Probe /></AuthProvider>);
@@ -93,4 +103,52 @@ it('routes a newly signed-in user to legal acceptance before the home screen', a
   fireEvent.press(screen.getByText('Sign in'));
 
   await screen.findByText('/(auth)/legal-consent');
+});
+
+it('refreshes consent after an API denial without signing out', async () => {
+  mockStored = JSON.stringify(mockSession);
+  jest.mocked(legalApi.consentStatus)
+    .mockResolvedValueOnce({ privacyVersion: 'policy-1', termsVersion: 'terms-1', privacyAccepted: true, termsAccepted: true, required: false })
+    .mockResolvedValueOnce({ privacyVersion: 'policy-2', termsVersion: 'terms-2', privacyAccepted: false, termsAccepted: false, required: true });
+  render(<AuthProvider><Probe /></AuthProvider>);
+  await screen.findByText('Consent accepted');
+
+  await act(async () => { mockConsentRequired?.(); });
+
+  await screen.findByText('Consent required');
+  expect(screen.getByText('Signed in')).toBeTruthy();
+  expect(mockDelete).not.toHaveBeenCalled();
+});
+
+it('preserves consent and tracking during a same-account token refresh', async () => {
+  mockStored = JSON.stringify(mockSession);
+  render(<AuthProvider><Probe /></AuthProvider>);
+  await screen.findByText('Consent accepted');
+  expect(legalApi.consentStatus).toHaveBeenCalledTimes(1);
+
+  act(() => mockRefresh?.({ ...mockSession, accessToken: 'refreshed-token' }));
+
+  expect(screen.getByText('Consent accepted')).toBeTruthy();
+  expect(legalApi.consentStatus).toHaveBeenCalledTimes(1);
+  expect(stopTripTracking).not.toHaveBeenCalled();
+});
+
+it('routes MFA-required mobile sessions to the enrollment information screen', async () => {
+  const mfaSession = {
+    ...mockSession,
+    identity: {
+      ...mockSession.identity,
+      roles: ['ROLE_DRIVER', 'ROLE_PLATFORM_ADMIN'],
+      mfaEnrollmentRequired: true,
+    },
+  };
+  mockStored = JSON.stringify(mfaSession);
+  function RouteProbe() {
+    return <Text>{useAuth().getDefaultRoute()}</Text>;
+  }
+
+  render(<AuthProvider><RouteProbe /></AuthProvider>);
+
+  await screen.findByText('/(auth)/mfa-required');
+  expect(legalApi.consentStatus).not.toHaveBeenCalled();
 });

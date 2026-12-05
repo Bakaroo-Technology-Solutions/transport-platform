@@ -30,6 +30,7 @@ export function ProtectedRoute({
     legalConsentError,
     legalConsentStatus,
     refreshLegalConsent,
+    signOut,
   } = useAuth();
   const { isLoading: isRuntimeLoading, moduleAccess } =
     useRuntimeCapabilities();
@@ -101,10 +102,11 @@ export function ProtectedRoute({
   }
   if (isLegalConsentPage && legalConsentError && !legalConsentStatus) {
     return (
-      <Stack sx={{ minHeight: "100vh", justifyContent: "center", p: 3 }}>
+      <Stack spacing={2} sx={{ minHeight: "100vh", justifyContent: "center", p: 3 }}>
         <Alert severity="error" action={<Button onClick={() => void refreshLegalConsent()}>Retry</Button>}>
           Your current legal acceptance status could not be checked. Retry before continuing.
         </Alert>
+        <Button onClick={signOut} sx={{ alignSelf: "center" }}>Sign out</Button>
       </Stack>
     );
   }

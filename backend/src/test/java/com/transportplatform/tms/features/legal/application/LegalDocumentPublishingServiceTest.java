@@ -2,6 +2,7 @@ package com.transportplatform.tms.features.legal.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.any;
@@ -16,6 +17,8 @@ import com.transportplatform.tms.features.legal.api.LegalDocumentDraftRequest;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
+import java.util.Collections;
+import jakarta.validation.Validation;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -96,5 +99,16 @@ class LegalDocumentPublishingServiceTest {
         assertEquals(2L, result.publishedRevision());
         assertEquals(false, result.hasUnpublishedChanges());
         verify(db).update(contains("INSERT INTO legal_document_versions"), any(Object[].class));
+    }
+
+    @Test
+    void rejectsNullSectionsAtTheRequestBoundary() {
+        var request = new LegalDocumentDraftRequest(
+                0L, "Privacy Policy", "2027-01-01", false, null, Collections.singletonList(null));
+        try (var factory = Validation.buildDefaultValidatorFactory()) {
+            var violations = factory.getValidator().validate(request);
+            assertTrue(violations.stream().anyMatch(
+                    violation -> violation.getPropertyPath().toString().contains("sections")));
+        }
     }
 }

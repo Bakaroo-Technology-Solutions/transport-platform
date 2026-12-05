@@ -23,6 +23,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @EnableConfigurationProperties({SecurityProperties.class,TenantProperties.class})
 class PasswordRecoverySecurityTest {
     @org.springframework.test.context.bean.override.mockito.MockitoBean com.transportplatform.tms.features.auth.application.MfaService mfa;
+    @MockitoBean com.transportplatform.tms.features.legal.application.LegalConsentService legalConsentService;
+    @MockitoBean com.transportplatform.tms.features.auth.application.AccountDeletionService accountDeletionService;
 
     @org.springframework.test.context.bean.override.mockito.MockitoBean
     private com.transportplatform.tms.features.saas.application.TenantModulePolicy tenantModulePolicy;

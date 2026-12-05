@@ -24,5 +24,6 @@ export function mobileDefaultRoute(session: AuthSession | null): string {
   if (!session) return '/(auth)/login';
   if (!mobileRoleGroup(session)) return '/unsupported';
   if (session.identity.mustChangePassword) return '/(auth)/change-password';
+  if (session.identity.mfaEnrollmentRequired) return '/(auth)/mfa-required';
   return '/' + mobileRoleGroup(session);
 }

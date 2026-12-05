@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProtectedRoute } from './ProtectedRoute';
@@ -128,6 +128,7 @@ describe('ProtectedRoute role boundaries', () => {
   });
 
   it('keeps the legal acceptance route available when consent status cannot be checked', () => {
+    const signOut = vi.fn();
     useAuth.mockReturnValue({
       isAuthenticated: true,
       isLoading: false,
@@ -136,12 +137,15 @@ describe('ProtectedRoute role boundaries', () => {
       legalConsentStatus: null,
       legalConsentError: true,
       refreshLegalConsent: vi.fn(),
+      signOut,
     });
 
     renderAt('/account/legal-consent');
 
     expect(screen.getByTestId('location').textContent).toBe('/account/legal-consent');
     expect(screen.queryByText('Legal acceptance')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(signOut).toHaveBeenCalledTimes(1);
   });
 
   it('returns a user with current acceptance to their default workspace', () => {

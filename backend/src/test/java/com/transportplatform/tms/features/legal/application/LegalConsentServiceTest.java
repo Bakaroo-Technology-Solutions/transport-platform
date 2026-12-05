@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -97,5 +98,21 @@ class LegalConsentServiceTest {
         assertEquals("Updated privacy", documents.getFirst().title());
         assertEquals("Current content", documents.getFirst().sections().getFirst().paragraphs().getFirst());
         assertEquals(TERMS_VERSION, documents.get(1).version());
+    }
+
+    @Test
+    void protectedConsentCheckReadsOnlyPublishedVersions() {
+        when(db.queryForList(anyString(), eq("PRIVACY_POLICY"))).thenReturn(List.of());
+        when(db.queryForList(anyString(), eq("TERMS_OF_USE"))).thenReturn(List.of());
+        when(db.queryForObject(anyString(), eq(Long.class), eq(41L),
+                eq("PRIVACY_POLICY"), eq(PRIVACY_VERSION), eq("TERMS_OF_USE"), eq(TERMS_VERSION)))
+                .thenReturn(2L);
+
+        assertTrue(service.hasAcceptedCurrentDocuments(41L));
+
+        verify(db, times(2)).queryForList(
+                org.mockito.ArgumentMatchers.contains("SELECT version_number"), anyString());
+        verify(db, never()).queryForList(
+                org.mockito.ArgumentMatchers.contains("sections_json"), anyString());
     }
 }

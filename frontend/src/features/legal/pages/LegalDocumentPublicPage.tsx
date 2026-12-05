@@ -9,7 +9,8 @@ import { legalApi, type LegalDocument } from "../api/legalApi";
 
 export function LegalDocumentPublicPage() {
   const { pathname } = useLocation();
-  const documentId = pathname === "/terms-of-use" ? "TERMS_OF_USE" : "PRIVACY_POLICY";
+  const normalizedPath = pathname.replace(/\/+$/, "") || "/";
+  const documentId = normalizedPath === "/terms-of-use" ? "TERMS_OF_USE" : "PRIVACY_POLICY";
   const currentPath = documentId === "TERMS_OF_USE" ? "/terms-of-use" : "/privacy-policy";
   const [documents, setDocuments] = useState<LegalDocument[] | null>(null);
   const [error, setError] = useState(false);

@@ -43,6 +43,8 @@ import jakarta.servlet.http.HttpServletResponse;
 })
 class ApiSecurityEnforcementWebMvcTest {
     @org.springframework.test.context.bean.override.mockito.MockitoBean com.transportplatform.tms.features.auth.application.MfaService mfa;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.transportplatform.tms.features.legal.application.LegalConsentService legalConsentService;
 
 
     @Configuration

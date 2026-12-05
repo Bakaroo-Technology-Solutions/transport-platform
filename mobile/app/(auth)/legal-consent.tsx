@@ -1,6 +1,7 @@
 import { AppButton, AppCard } from "@components/ui";
 import { AuthFrame } from "@components/AuthFrame";
 import { useAuth } from "@auth/AuthContext";
+import { useSafeSignOut } from "@hooks/useSafeSignOut";
 import { legalApi, type LegalDocument } from "@api/legalApi";
 import { requestErrorMessage } from "@utils/requestError";
 import { useBrandingColors } from "@theme/BrandingContext";
@@ -58,7 +59,8 @@ function ConsentCheckbox({
 export default function LegalConsentScreen() {
   const colors = useBrandingColors();
   const styles = useThemedStyles(createStyles);
-  const { legalConsentError, legalConsentStatus, refreshLegalConsent, signOut } = useAuth();
+  const { legalConsentError, legalConsentStatus, refreshLegalConsent } = useAuth();
+  const safeSignOut = useSafeSignOut();
   const [documents, setDocuments] = useState<LegalDocument[] | null>(null);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -169,7 +171,7 @@ export default function LegalConsentScreen() {
         loading={saving}
         disabled={saving || loading || !versionsMatch || !privacyAccepted || !termsAccepted}
       />
-      <AppButton label="Sign out" variant="ghost" onPress={() => void signOut()} disabled={saving} />
+      <AppButton label="Sign out" variant="ghost" onPress={safeSignOut} disabled={saving} />
     </AuthFrame>
   );
 }

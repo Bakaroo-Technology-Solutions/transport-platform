@@ -2,7 +2,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { waitFor } from '@testing-library/react-native';
 import { driverPortalApi } from '@api/driverPortalApi';
-import { startTripTracking, stopTripTracking, refreshTripTracking, useTrackingState } from './activeTrip';
+import { pauseTripTracking, resumeTripTracking, startTripTracking, stopTripTracking, refreshTripTracking, useTrackingState } from './activeTrip';
 const mockStorage = new Map<string, string>();
 jest.mock('expo-task-manager', () => ({ defineTask: jest.fn() }));
 jest.mock('expo-location', () => ({ Accuracy: { Balanced: 3 }, requestForegroundPermissionsAsync: jest.fn(), requestBackgroundPermissionsAsync: jest.fn(), getForegroundPermissionsAsync: jest.fn(), hasStartedLocationUpdatesAsync: jest.fn(), startLocationUpdatesAsync: jest.fn(), stopLocationUpdatesAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
@@ -56,6 +56,34 @@ it('stops foreground sharing when access to the assignment is revoked', async ()
   await refreshTripTracking();
   expect(useTrackingState.getState().active).toBe(false);
   expect(mockStorage.has('active-trip-tracking')).toBe(false);
+});
+it('pauses location sharing for required legal acceptance without deleting the active trip', async () => {
+  await startTripTracking(trip);
+  jest.mocked(driverPortalApi.captureRideLocationSnapshot).mockRejectedValueOnce({
+    response: { status: 403, data: { error: { details: { authAction: 'ACCEPT_LEGAL_TERMS' } } } },
+  });
+
+  await refreshTripTracking();
+
+  expect(useTrackingState.getState()).toMatchObject({
+    rideId: trip.rideId,
+    active: false,
+    message: 'Location sharing is paused until you accept the current legal documents.',
+  });
+  expect(mockStorage.has('active-trip-tracking')).toBe(true);
+  expect(Location.stopLocationUpdatesAsync).toHaveBeenCalled();
+});
+it('resumes a consent-paused active trip after acceptance', async () => {
+  await startTripTracking(trip);
+  await pauseTripTracking(trip);
+  jest.mocked(Location.hasStartedLocationUpdatesAsync).mockResolvedValue(false);
+  jest.mocked(Location.startLocationUpdatesAsync).mockResolvedValue(undefined);
+
+  await resumeTripTracking();
+
+  expect(useTrackingState.getState()).toMatchObject({ rideId: trip.rideId, active: true });
+  expect(mockStorage.has('active-trip-tracking')).toBe(true);
+  expect(Location.startLocationUpdatesAsync).toHaveBeenCalled();
 });
 it('does not start location sharing without foreground permission', async () => {
   jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValue({ status: 'denied' } as Location.LocationPermissionResponse);

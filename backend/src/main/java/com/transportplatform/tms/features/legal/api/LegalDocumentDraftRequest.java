@@ -14,4 +14,4 @@ public record LegalDocumentDraftRequest(
         @NotBlank @Size(max = 100) String effectiveDate,
         boolean draft,
         @Size(max = 500) String draftNotice,
-        @NotEmpty @Size(max = 100) List<@Valid LegalDocumentSection> sections) {}
+        @NotEmpty @Size(max = 100) List<@NotNull @Valid LegalDocumentSection> sections) {}
