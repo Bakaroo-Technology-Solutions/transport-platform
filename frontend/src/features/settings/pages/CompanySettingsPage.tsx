@@ -121,7 +121,7 @@ function emptySettings(): CompanySettingsRecord {
     customFooterText: "",
     primaryColor: "#1266d6",
     secondaryColor: "#084aa8",
-    accentColor: "#00796b",
+    accentColor: "#FF8A00",
     profileCompletenessPercent: 0,
     createdBy: null,
     createdAt: null,

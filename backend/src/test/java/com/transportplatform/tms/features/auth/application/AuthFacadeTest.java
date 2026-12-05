@@ -274,6 +274,22 @@ class AuthFacadeTest {
     }
 
     @Test
+    void loginRequestsAnAuthenticatorCodeOnlyAfterValidCredentialsForMfaEnabledAccount() {
+        AppUser user = buildUser(UserStatus.ACTIVE);
+        user.setMfaSecret("encrypted-authenticator-secret");
+        when(appUserRepository.findForAuthenticationByEmail("ops@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("secret123", "hashed-password")).thenReturn(true);
+
+        ApiException exception = assertThrows(ApiException.class,
+                () -> authFacade.login(new LoginRequest("ops@example.com", "secret123"), "WEB"));
+
+        assertEquals(HttpStatus.UNAUTHORIZED, exception.getStatus());
+        assertEquals("MFA_REQUIRED", exception.getDetails().get("authAction"));
+        verify(authSessionService, never()).issue(any(), any());
+        verify(mfa, never()).verify(user, null);
+    }
+
+    @Test
     void loginResolvesTenantAccountByGloballyUniqueEmail() {
         AppUser user = buildUser(UserStatus.ACTIVE);
         user.setTenantId("tenant-uuid");

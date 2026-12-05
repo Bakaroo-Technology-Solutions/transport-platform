@@ -3,7 +3,7 @@ import { alpha, createTheme, darken, getContrastRatio, lighten } from '@mui/mate
 type Branding = { primaryColor?: string | null; secondaryColor?: string | null; accentColor?: string | null };
 const DEFAULT_PRIMARY = '#214e82';
 const DEFAULT_SECONDARY = '#12263e';
-const DEFAULT_ACCENT = '#00796b';
+const DEFAULT_ACCENT = '#FF8A00';
 
 function readableColor(color: string, background: string, darkMode: boolean) {
   let candidate = color;
@@ -40,7 +40,7 @@ export function createAppTheme(
   const publicSite = experience === 'public';
   const darkMode = mode === 'dark' && !publicSite;
   const resolved = publicSite ? null : normalizeBranding(branding);
-  const rawPrimary = publicSite ? '#00796b' : resolved?.primaryColor || DEFAULT_PRIMARY;
+  const rawPrimary = publicSite ? '#FF8A00' : resolved?.primaryColor || DEFAULT_PRIMARY;
   const rawSecondary = publicSite ? '#12263e' : resolved?.secondaryColor || DEFAULT_SECONDARY;
   const rawAccent = publicSite ? DEFAULT_ACCENT : resolved?.accentColor || DEFAULT_ACCENT;
   const backgroundDefault = darkMode ? '#111a23' : publicSite ? '#faf9f6' : lighten(rawPrimary, .96);

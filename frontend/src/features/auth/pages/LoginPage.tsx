@@ -32,6 +32,7 @@ export function LoginPage() {
   const { showSuccess } = useToast();
   const [email, setEmail] = useState("");
   const [mfaCode, setMfaCode] = useState("");
+  const [mfaRequired, setMfaRequired] = useState(false);
   const [password, setPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,11 +70,16 @@ export function LoginPage() {
       const session = await signIn({
         email: normalizedEmail,
         password,
-        mfaCode: mfaCode.trim() || undefined,
+        mfaCode: mfaRequired ? mfaCode.trim() || undefined : undefined,
       });
       showSuccess("Signed in successfully.");
       navigate(resolvePostLoginRoute(session, targetPath), { replace: true });
     } catch (error) {
+      if (isMfaCodeRequired(error)) {
+        setMfaRequired(true);
+        setError(null);
+        return;
+      }
       setError(
         getApiErrorMessage(error, "Sign-in failed. Verify your email, password, and account status, then try again."),
       );
@@ -84,10 +90,17 @@ export function LoginPage() {
 
   function handleEmailChange(event: ChangeEvent<HTMLInputElement>) {
     setEmail(event.target.value);
+    resetMfaChallenge();
   }
 
   function handlePasswordChange(event: ChangeEvent<HTMLInputElement>) {
     setPassword(event.target.value);
+    resetMfaChallenge();
+  }
+
+  function resetMfaChallenge() {
+    setMfaRequired(false);
+    setMfaCode("");
   }
 
   function handlePasswordVisibilityToggle() {
@@ -161,7 +174,18 @@ export function LoginPage() {
             },
           }}
         />
-        <TextField label="Authenticator or recovery code" value={mfaCode} onChange={event => setMfaCode(event.target.value)} autoComplete="one-time-code" inputProps={{ maxLength: 32 }} helperText="Required only if an authenticator is enabled for your account." fullWidth disabled={submitting} />
+        {mfaRequired ? (
+          <TextField
+            label="Authenticator or recovery code"
+            value={mfaCode}
+            onChange={event => setMfaCode(event.target.value)}
+            autoComplete="one-time-code"
+            inputProps={{ maxLength: 32 }}
+            helperText="Enter your authenticator code or an unused recovery code."
+            fullWidth
+            disabled={submitting}
+          />
+        ) : null}
 
 
         <Button type="submit" variant="contained" size="large" disabled={submitting} fullWidth sx={{ mt: 1 }}>{submitting ? "Signing in…" : "Sign in to workspace"}</Button>
@@ -180,4 +204,11 @@ export function LoginPage() {
       </Stack>
     </AuthFormShell>
   );
+}
+
+function isMfaCodeRequired(error: unknown) {
+  const details = (error as {
+    response?: { data?: { error?: { details?: { authAction?: unknown } } } };
+  } | null)?.response?.data?.error?.details;
+  return details?.authAction === "MFA_REQUIRED";
 }

@@ -34,7 +34,7 @@ const sizeMap = {
 function getVariantStyles(variant: Variant, styles: ReturnType<typeof createStyles>, colors: ReturnType<typeof useBrandingColors>) {
   switch (variant) {
     case 'primary':
-      return { container: styles.primary, label: styles.labelFilled, iconColor: colors.surface };
+      return { container: styles.primary, label: [styles.labelFilled, { color: colors.onAccent }], iconColor: colors.onAccent };
     case 'secondary':
       return { container: styles.secondary, label: styles.labelFilled, iconColor: colors.surface };
     case 'outlined':

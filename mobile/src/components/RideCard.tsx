@@ -38,7 +38,7 @@ export function RideCard({ ride, onPress }: RideCardProps) {
         </View>
         <Text style={[styles.arrow, stackedHeader && { alignSelf: 'center' }]}>{stackedHeader ? '↓' : '→'}</Text>
         <View style={[styles.addressItem, stackedHeader && styles.stackedAddress]}>
-          <View style={styles.locationLabel}><MaterialCommunityIcons name="map-marker" size={18} color={colors.accent} /><Text style={styles.addressLabel}>TO</Text></View>
+          <View style={styles.locationLabel}><MaterialCommunityIcons name="map-marker" size={18} color={colors.accentForeground} /><Text style={styles.addressLabel}>TO</Text></View>
           <Text style={styles.addressText} numberOfLines={stackedHeader ? undefined : 2}>{ride.dropoffAddress ?? '—'}</Text>
         </View>
       </View>

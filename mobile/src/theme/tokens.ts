@@ -1,4 +1,4 @@
-// Bakaroo mobile identity: deep navy, teal accents and soft blue surfaces.
+// Bakaroo mobile identity: deep navy, orange accents and soft blue surfaces.
 export const LightColors = {
   primary: '#004787',
   onPrimary: '#ffffff',
@@ -18,8 +18,9 @@ export const LightColors = {
   surface: '#ffffff',
   surfaceMuted: '#f8faff',
   surfaceStrong: '#002d50',
-  accent: '#00796b',
-  onAccent: '#ffffff',
+  accent: '#FF8A00',
+  accentForeground: '#9a4e00',
+  onAccent: '#071a2d',
   successSoft: '#e8f3ee',
   warningSoft: '#fbf2df',
   errorSoft: '#fceceb',
@@ -71,7 +72,8 @@ export const DarkColors: BasePalette = {
   surface: '#111d2e',
   surfaceMuted: '#17263a',
   surfaceStrong: '#071a2d',
-  accent: '#4db6ac',
+  accent: '#FF8A00',
+  accentForeground: '#FF8A00',
   onAccent: '#071a2d',
   successSoft: '#123d32',
   warningSoft: '#493719',
