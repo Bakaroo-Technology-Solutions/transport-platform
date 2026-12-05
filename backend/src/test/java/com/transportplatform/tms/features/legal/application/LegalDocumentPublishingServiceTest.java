@@ -11,7 +11,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.features.legal.api.LegalDocumentDraftRequest;
 import java.time.Clock;
@@ -33,7 +33,7 @@ class LegalDocumentPublishingServiceTest {
 
     @BeforeEach
     void setUp() {
-        var mapper = new ObjectMapper().findAndRegisterModules();
+        var mapper = new ObjectMapper();
         var consentService = new LegalConsentService(db, mapper, Clock.systemUTC());
         service = new LegalDocumentPublishingService(db, mapper, Clock.systemUTC(), consentService);
     }

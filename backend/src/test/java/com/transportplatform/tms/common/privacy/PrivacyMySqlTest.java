@@ -41,10 +41,10 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -80,8 +80,8 @@ class PrivacyMySqlTest {
   @TestConfiguration
   static class Config {
     @Bean
-    com.fasterxml.jackson.databind.ObjectMapper mapper() {
-      return new com.fasterxml.jackson.databind.ObjectMapper();
+    tools.jackson.databind.ObjectMapper mapper() {
+      return new tools.jackson.databind.ObjectMapper();
     }
 
     @Bean
@@ -100,8 +100,8 @@ class PrivacyMySqlTest {
   @Autowired RiderRepository riderRepository;
   @Autowired RideRepository rideRepository;
   @Autowired com.transportplatform.tms.features.vehicle.domain.VehicleRepository vehicles;
-  @MockBean CurrentAuthenticatedUserService users;
-  @MockBean AuditLogService audit;
+  @MockitoBean CurrentAuthenticatedUserService users;
+  @MockitoBean AuditLogService audit;
   Ride ride;
   Driver driver;
   String tenant;

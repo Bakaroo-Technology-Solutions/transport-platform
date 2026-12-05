@@ -1,6 +1,6 @@
 package com.transportplatform.tms.features.auth.application;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.transportplatform.tms.common.privacy.PhiCipher;
 import com.transportplatform.tms.features.auth.domain.AppUser;
 import com.transportplatform.tms.features.notification.application.NotificationEmailSender;
@@ -31,7 +31,7 @@ public class RecoveryEmailService {
         try {
             String payload=mapper.writeValueAsString(new NotificationEmailSender.NotificationEmailCommand(user.getEmail(),"Password reset request","Password reset request","A password reset was requested for your account. Use this link to continue: "+link));
             db.update("INSERT INTO recovery_email_jobs(user_id,token_hash,payload,next_attempt_at,expires_at) VALUES(?,?,?,?,?)",user.getId(),user.getPasswordResetTokenHash(),cipher.encrypt(payload,"recovery-email|"+user.getId()),utc(clock.instant()),utc(user.getPasswordResetTokenExpiresAt()));
-        } catch (com.fasterxml.jackson.core.JsonProcessingException failure) { throw new IllegalStateException("Recovery instructions could not be queued."); }
+        } catch (tools.jackson.core.JacksonException failure) { throw new IllegalStateException("Recovery instructions could not be queued."); }
     }
     @Scheduled(fixedDelayString="${app.recovery-email.delay:PT30S}")
     public void deliverDue() {

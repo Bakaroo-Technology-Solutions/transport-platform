@@ -12,7 +12,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 class PortalRideEventTest {
-    @org.springframework.boot.test.mock.mockito.MockBean
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
     com.transportplatform.tms.features.saas.application.TenantEntitlementService entitlements;
 
     @Test void authorizedPortalActorCanWriteCreationAuditWithoutStaffPrivileges() {

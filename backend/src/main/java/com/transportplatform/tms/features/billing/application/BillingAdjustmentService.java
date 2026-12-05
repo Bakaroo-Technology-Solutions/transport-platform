@@ -2,7 +2,7 @@ package com.transportplatform.tms.features.billing.application;
 
 import static com.transportplatform.tms.features.billing.api.adjustment.BillingAdjustmentRecords.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.transportplatform.tms.common.exception.*;
 import com.transportplatform.tms.common.privacy.PhiCipher;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;

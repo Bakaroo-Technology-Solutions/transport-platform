@@ -1,6 +1,6 @@
 package com.transportplatform.tms.features.notification.application;
 import com.transportplatform.tms.features.notification.domain.*;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;

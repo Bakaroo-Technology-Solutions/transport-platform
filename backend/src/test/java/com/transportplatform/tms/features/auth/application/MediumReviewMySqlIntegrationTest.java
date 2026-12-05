@@ -2,7 +2,7 @@ package com.transportplatform.tms.features.auth.application;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.fasterxml.jackson.databind.*;
+import tools.jackson.databind.*;
 import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.security.*;
 import com.transportplatform.tms.features.audit.application.*;
@@ -20,7 +20,9 @@ import com.transportplatform.tms.features.settings.application.TenantTimeService
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
+import org.springframework.http.MediaType;
 import org.springframework.http.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -51,6 +53,7 @@ import java.util.concurrent.atomic.AtomicInteger;
             "app.auth.require-mfa-for-privileged-accounts=true",
             "app.security.auth-rate-limit.login-max-requests=100"
         })
+@AutoConfigureTestRestTemplate
 @ActiveProfiles("dev")
 @Testcontainers
 class MediumReviewMySqlIntegrationTest {

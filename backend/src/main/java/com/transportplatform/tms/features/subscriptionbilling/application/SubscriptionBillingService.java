@@ -2,7 +2,7 @@ package com.transportplatform.tms.features.subscriptionbilling.application;
 
 import static com.transportplatform.tms.features.subscriptionbilling.api.SubscriptionBillingRecords.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.transportplatform.tms.common.exception.*;
 import com.transportplatform.tms.common.response.PageResponse;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;

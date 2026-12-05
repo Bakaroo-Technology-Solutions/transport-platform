@@ -1,7 +1,7 @@
 package com.transportplatform.tms.common.security;
 import com.transportplatform.tms.features.saas.application.TenantModulePolicy;
 import com.transportplatform.tms.common.exception.*;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.*;
 import org.springframework.http.HttpStatus;
@@ -42,7 +42,7 @@ class TenantModuleAccessFilterTest {
         var policy=mock(TenantModulePolicy.class);
         var access=mock(com.transportplatform.tms.features.saas.application.TenantEntitlementService.class);
         doThrow(new ApiException(ErrorCode.FORBIDDEN,HttpStatus.FORBIDDEN,"expired")).when(access).requireRequestAccess(any(),any(),any());
-        var filter=new TenantModuleAccessFilter(policy,new RestAccessDeniedHandler(new ObjectMapper().findAndRegisterModules()));
+        var filter=new TenantModuleAccessFilter(policy,new RestAccessDeniedHandler(new ObjectMapper()));
         org.springframework.test.util.ReflectionTestUtils.setField(filter,"entitlements",access);
         var principal=new AuthenticatedUser(7L,"tenant-a","test@example.test","A","User","",true,true,false,List.of());
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(principal,null,List.of()));
@@ -65,7 +65,7 @@ class TenantModuleAccessFilterTest {
         try {
             var req = new MockHttpServletRequest("POST", path); req.addHeader("X-Tenant-Id","tenant-b");
             var res = new MockHttpServletResponse();
-            var filter = new TenantModuleAccessFilter(policy,new RestAccessDeniedHandler(new ObjectMapper().findAndRegisterModules()));
+            var filter = new TenantModuleAccessFilter(policy,new RestAccessDeniedHandler(new ObjectMapper()));
             org.springframework.test.util.ReflectionTestUtils.setField(filter,"entitlements",mock(com.transportplatform.tms.features.saas.application.TenantEntitlementService.class));
             filter.doFilter(req,res,(a,b)->fail("Disabled module must not reach the controller"));
             assertEquals(403,res.getStatus()); verify(policy).requireEnabled("tenant-a","BILLING");

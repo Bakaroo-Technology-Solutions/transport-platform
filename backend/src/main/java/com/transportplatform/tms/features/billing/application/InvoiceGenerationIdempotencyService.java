@@ -59,10 +59,9 @@ public class InvoiceGenerationIdempotencyService {
     private String hash(ManualInvoiceGenerationRequest request) {
         String canonicalRequest;
         try {
-            canonicalRequest = new com.fasterxml.jackson.databind.ObjectMapper()
-                .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule())
+            canonicalRequest = new tools.jackson.databind.ObjectMapper()
                 .writeValueAsString(request);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (tools.jackson.core.JacksonException e) {
             throw new IllegalArgumentException("Invoice request could not be encoded.", e);
         }
         try {

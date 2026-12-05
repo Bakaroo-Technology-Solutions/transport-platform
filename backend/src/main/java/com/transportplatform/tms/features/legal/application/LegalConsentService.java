@@ -1,6 +1,6 @@
 package com.transportplatform.tms.features.legal.application;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.exception.ErrorCode;
 import com.transportplatform.tms.features.legal.api.LegalConsentRequest;
@@ -169,7 +169,7 @@ public class LegalConsentService {
                     : objectMapper.writeValueAsString(raw);
             return objectMapper.readValue(json, objectMapper.getTypeFactory()
                     .constructCollectionType(List.class, LegalDocumentSection.class));
-        } catch (IOException error) {
+        } catch (tools.jackson.core.JacksonException error) {
             throw new IllegalStateException("Could not load the current legal document sections.", error);
         }
     }

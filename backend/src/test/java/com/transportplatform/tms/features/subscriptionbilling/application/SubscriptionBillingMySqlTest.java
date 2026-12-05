@@ -4,7 +4,7 @@ import static com.transportplatform.tms.features.subscriptionbilling.api.Subscri
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.transportplatform.tms.common.audit.JpaAuditConfig;
 import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.security.*;
@@ -18,8 +18,8 @@ import java.util.*;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.*;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -86,7 +86,7 @@ class SubscriptionBillingMySqlTest {
 
     @Bean
     ObjectMapper mapper() {
-      return new ObjectMapper().findAndRegisterModules();
+      return new ObjectMapper();
     }
 
     @Bean

@@ -1,6 +1,6 @@
 package com.transportplatform.tms.features.billing.application;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.transportplatform.tms.common.concurrency.WorkflowLockService;
 import com.transportplatform.tms.common.exception.*;
 import java.security.MessageDigest;

@@ -2,7 +2,7 @@ package com.transportplatform.tms.features.readiness;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.transportplatform.tms.common.audit.JpaAuditConfig;
 import com.transportplatform.tms.common.concurrency.WorkflowLockService;
 import com.transportplatform.tms.common.security.*;
@@ -23,8 +23,8 @@ import java.util.*;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.*;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -45,7 +45,7 @@ class FinancialReadinessMySqlTest {
         r.add("spring.datasource.url",mysql::getJdbcUrl);r.add("spring.datasource.username",mysql::getUsername);r.add("spring.datasource.password",mysql::getPassword);
     }
     @TestConfiguration static class Config {
-        @Bean ObjectMapper mapper() { return new ObjectMapper().findAndRegisterModules(); }
+        @Bean ObjectMapper mapper() { return new ObjectMapper(); }
     }
     @Autowired EntityManager em; @Autowired JdbcTemplate db; @Autowired BillingSourceService sources;
     @Autowired DriverPayoutService payouts;

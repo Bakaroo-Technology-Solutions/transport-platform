@@ -1,7 +1,7 @@
 package com.transportplatform.tms.common.privacy;
 
-import com.fasterxml.jackson.databind.*;
-import com.fasterxml.jackson.databind.node.*;
+import tools.jackson.databind.*;
+import tools.jackson.databind.node.*;
 import java.util.*;
 
 /** Unknown snapshot fields are redacted by default, including nested/free-text payloads. */
@@ -180,11 +180,11 @@ public final class PrivacyMinimizer {
 
   public static JsonNode audit(JsonNode input) {
     if (input == null || input.isNull()) return NullNode.instance;
-    if (!input.isObject()) return TextNode.valueOf("[REDACTED]");
+    if (!input.isObject()) return StringNode.valueOf("[REDACTED]");
     ObjectNode out = JsonNodeFactory.instance.objectNode();
     input
-        .fields()
-        .forEachRemaining(
+        .properties()
+        .forEach(
             e -> {
               String k = e.getKey();
               JsonNode v = e.getValue();
@@ -284,9 +284,9 @@ public final class PrivacyMinimizer {
       safe.path("changedFields").forEach(n -> changes.add(n.asText()));
     Set<String> fields = new HashSet<>();
     if (oldValue != null && oldValue.isObject())
-      oldValue.fieldNames().forEachRemaining(fields::add);
+      fields.addAll(oldValue.propertyNames());
     if (newValue != null && newValue.isObject())
-      newValue.fieldNames().forEachRemaining(fields::add);
+      fields.addAll(newValue.propertyNames());
     for (String name : fields)
       if (knownField(name)
           && !Objects.equals(

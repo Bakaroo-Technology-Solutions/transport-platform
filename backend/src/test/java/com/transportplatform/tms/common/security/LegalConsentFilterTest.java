@@ -8,7 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.transportplatform.tms.features.legal.application.LegalConsentService;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -21,7 +21,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 class LegalConsentFilterTest {
     private final LegalConsentService consentService = mock(LegalConsentService.class);
     private final LegalConsentFilter filter = new LegalConsentFilter(
-            consentService, new RestAccessDeniedHandler(new ObjectMapper().findAndRegisterModules()));
+            consentService, new RestAccessDeniedHandler(new ObjectMapper()));
     private final AuthenticatedUser user = new AuthenticatedUser(
             7L, "tenant-a", "user@example.test", "Test", "User", "", true, true, false, List.of());
 

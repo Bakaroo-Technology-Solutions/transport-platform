@@ -11,7 +11,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.features.legal.api.LegalConsentRequest;
 import java.time.Clock;
@@ -34,7 +34,7 @@ class LegalConsentServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new LegalConsentService(db, new ObjectMapper().findAndRegisterModules(), Clock.systemUTC());
+        service = new LegalConsentService(db, new ObjectMapper(), Clock.systemUTC());
     }
 
     @Test

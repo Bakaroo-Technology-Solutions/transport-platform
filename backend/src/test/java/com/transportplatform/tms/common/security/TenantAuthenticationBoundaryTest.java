@@ -1,6 +1,6 @@
 package com.transportplatform.tms.common.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.transportplatform.tms.common.tenant.*;
 import com.transportplatform.tms.features.auth.domain.*;
 import com.transportplatform.tms.features.tenant.domain.*;
@@ -24,8 +24,8 @@ class TenantAuthenticationBoundaryTest {
     Tenant tenant;
     @BeforeEach void setup() {
         properties.getJwt().setSecret("tenant-isolation-test-signing-key-at-least-32-bytes-long");
-        tokens = new JwtService(properties, Clock.systemUTC());
-        filter = new JwtAuthenticationFilter(tokens, tenants, users, new TenantProperties(), new RestAccessDeniedHandler(new ObjectMapper().findAndRegisterModules()));
+        tokens = new JwtService(properties, Clock.systemUTC(), new ObjectMapper());
+        filter = new JwtAuthenticationFilter(tokens, tenants, users, new TenantProperties(), new RestAccessDeniedHandler(new ObjectMapper()));
         org.springframework.test.util.ReflectionTestUtils.setField(filter,"mfa",mock(com.transportplatform.tms.features.auth.application.MfaService.class));
         user = new AppUser(); ReflectionTestUtils.setField(user, "id", 1L);
         user.setTenantId("tenant-a"); user.setEmail("admin@example.test"); user.setStatus(UserStatus.ACTIVE);

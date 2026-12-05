@@ -1,8 +1,8 @@
 package com.transportplatform.tms.features.settings.application;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.exception.ErrorCode;
 import com.transportplatform.tms.common.security.AuthenticatedUser;
@@ -421,7 +421,7 @@ public class TenantServiceConfigurationService {
     private String serialize(TenantServiceConfigurationRequest configuration) {
         try {
             return objectMapper.writeValueAsString(configuration);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new IllegalStateException("Tenant service configuration could not be serialized.", exception);
         }
     }
@@ -429,7 +429,7 @@ public class TenantServiceConfigurationService {
     private TenantServiceConfigurationRequest deserialize(String configurationJson) {
         try {
             return objectMapper.readValue(configurationJson, CONFIGURATION_TYPE);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new IllegalStateException("Stored tenant service configuration is invalid.", exception);
         }
     }

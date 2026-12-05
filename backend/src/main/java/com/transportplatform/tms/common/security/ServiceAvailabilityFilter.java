@@ -1,6 +1,6 @@
 package com.transportplatform.tms.common.security;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.transportplatform.tms.common.response.*;
 import jakarta.servlet.*;
 import jakarta.servlet.http.*;

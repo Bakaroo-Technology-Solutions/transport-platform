@@ -1,7 +1,7 @@
 package com.transportplatform.tms.features.legal.application;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.exception.ErrorCode;
 import com.transportplatform.tms.features.legal.api.LegalDocument;
@@ -153,7 +153,7 @@ public class LegalDocumentPublishingService {
     private String serializeSections(List<LegalDocumentSection> sections) {
         try {
             return objectMapper.writeValueAsString(sections);
-        } catch (JsonProcessingException error) {
+        } catch (JacksonException error) {
             throw new IllegalStateException("Could not save legal document sections.", error);
         }
     }
@@ -165,7 +165,7 @@ public class LegalDocumentPublishingService {
                     : objectMapper.writeValueAsString(raw);
             return objectMapper.readValue(json, objectMapper.getTypeFactory()
                     .constructCollectionType(List.class, LegalDocumentSection.class));
-        } catch (java.io.IOException error) {
+        } catch (JacksonException error) {
             throw new IllegalStateException("Could not load legal document sections.", error);
         }
     }

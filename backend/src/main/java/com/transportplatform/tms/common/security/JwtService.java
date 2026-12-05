@@ -14,6 +14,7 @@ import java.util.Set;
 import javax.crypto.SecretKey;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class JwtService {
@@ -23,10 +24,12 @@ public class JwtService {
 
     private final SecurityProperties securityProperties;
     private final Clock clock;
+    private final Jackson3JwtCodec jsonCodec;
 
-    public JwtService(SecurityProperties securityProperties, Clock clock) {
+    public JwtService(SecurityProperties securityProperties, Clock clock, ObjectMapper objectMapper) {
         this.securityProperties = securityProperties;
         this.clock = clock;
+        this.jsonCodec = new Jackson3JwtCodec(objectMapper);
     }
 
     public String generateAccessToken(AuthenticatedUser user) {
@@ -55,6 +58,7 @@ public class JwtService {
 
     private JwtClaims parseToken(String token) {
         Claims claims = Jwts.parser()
+                .json(jsonCodec)
                 .verifyWith(signingKey())
                 .requireIssuer(securityProperties.getJwt().getIssuer())
                 .build()
@@ -82,6 +86,7 @@ public class JwtService {
     private String createToken(AuthenticatedUser user, java.time.Duration ttl, String tokenType) {
         Instant now = clock.instant();
         return Jwts.builder()
+                .json(jsonCodec)
                 .subject(user.getUsername())
                 .issuer(securityProperties.getJwt().getIssuer())
                 .issuedAt(Date.from(now))

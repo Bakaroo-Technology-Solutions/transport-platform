@@ -20,9 +20,8 @@ class DriverDocumentUploadHttpTest {
     final MockMvc mvc = MockMvcBuilders.standaloneSetup(new DriverPortalController(service,
             mock(DriverLocationSnapshotService.class), mock(DriverActionIdempotencyService.class)))
             .setControllerAdvice(new GlobalExceptionHandler())
-            .setMessageConverters(new org.springframework.http.converter.json.MappingJackson2HttpMessageConverter(
-                    org.springframework.http.converter.json.Jackson2ObjectMapperBuilder.json()
-                            .featuresToDisable(com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS).build()))
+            .setMessageConverters(new org.springframework.http.converter.json.JacksonJsonHttpMessageConverter(
+                    tools.jackson.databind.json.JsonMapper.builder().build()))
             .build();
     final MockMultipartFile file = new MockMultipartFile("file", "license.pdf", "application/pdf", "%PDF-1.4".getBytes());
 
