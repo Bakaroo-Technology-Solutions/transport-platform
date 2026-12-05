@@ -80,6 +80,7 @@ class MediumReviewMySqlIntegrationTest {
     @Autowired TestRestTemplate http;
     @Autowired ObjectMapper mapper;
     @org.springframework.boot.test.web.server.LocalServerPort int port;
+    @Autowired com.transportplatform.tms.features.legal.application.LegalConsentService legalConsentService;
 
     @Autowired com.transportplatform.tms.common.privacy.PhiCipher privacyCipher;
     @Autowired ReceivablesService receivables;
@@ -94,6 +95,28 @@ class MediumReviewMySqlIntegrationTest {
     @BeforeEach
     void principal() {
         actor("tenant.admin@demo.test");
+    }
+
+    @BeforeEach
+    void acceptCurrentLegalDocumentsForDevSeedAccounts() {
+        String privacyVersion = legalConsentService.currentVersion("PRIVACY_POLICY");
+        String termsVersion = legalConsentService.currentVersion("TERMS_OF_USE");
+        for (var user : db.queryForList("SELECT id,tenant_id FROM app_users")) {
+            long userId = ((Number) user.get("id")).longValue();
+            String tenantId = (String) user.get("tenant_id");
+            db.update("""
+                INSERT INTO user_legal_consents
+                    (app_user_id,tenant_id,document_type,document_version,accepted_at,client_platform)
+                VALUES (?,?,'PRIVACY_POLICY',?,UTC_TIMESTAMP(6),'WEB')
+                ON DUPLICATE KEY UPDATE accepted_at=accepted_at
+                """, userId, tenantId, privacyVersion);
+            db.update("""
+                INSERT INTO user_legal_consents
+                    (app_user_id,tenant_id,document_type,document_version,accepted_at,client_platform)
+                VALUES (?,?,'TERMS_OF_USE',?,UTC_TIMESTAMP(6),'WEB')
+                ON DUPLICATE KEY UPDATE accepted_at=accepted_at
+                """, userId, tenantId, termsVersion);
+        }
     }
 
     @Autowired com.transportplatform.tms.features.saas.application.TenantEntitlementService subscriptionAccess;
@@ -420,10 +443,17 @@ class MediumReviewMySqlIntegrationTest {
         assertThat(integrity.verify(TENANT, 0, head.headSequence(), head.headSignature()).issues())
                 .contains("MODIFIED_AUDIT_RECORD_" + id);
         db.update("UPDATE audit_logs SET summary=? WHERE id=?", summary, id);
-        try (var connection = db.getDataSource().getConnection()) {
+        try (var connection = db.getDataSource().getConnection();
+                var suppressedOutput = new java.io.PrintStream(java.io.OutputStream.nullOutputStream())) {
             connection.setAutoCommit(false);
-            com.transportplatform.tms.common.privacy.PrivacyMaintenanceCommand.run(
-                    connection, privacyCipher, true);
+            var originalOut = System.out;
+            try {
+                System.setOut(suppressedOutput);
+                com.transportplatform.tms.common.privacy.PrivacyMaintenanceCommand.run(
+                        connection, privacyCipher, true);
+            } finally {
+                System.setOut(originalOut);
+            }
         } catch (java.sql.SQLException e) {
             throw new IllegalStateException(e);
         } catch (Exception e) {

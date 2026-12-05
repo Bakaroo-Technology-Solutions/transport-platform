@@ -146,6 +146,13 @@
                     <!-- Isolated MySQL contexts close cached pools sequentially at JVM shutdown. -->
                     <forkedProcessExitTimeoutInSeconds>90</forkedProcessExitTimeoutInSeconds>
                     <argLine>-javaagent:${settings.localRepository}/net/bytebuddy/byte-buddy-agent/${byte-buddy.version}/byte-buddy-agent-${byte-buddy.version}.jar</argLine>
+                    <systemPropertyVariables>
+                        <logging.level.root>ERROR</logging.level.root>
+                        <logging.level.com.transportplatform.tms>ERROR</logging.level.com.transportplatform.tms>
+                        <logging.level.org.hibernate.SQL>ERROR</logging.level.org.hibernate.SQL>
+                        <logging.level.org.hibernate.orm.jdbc.bind>ERROR</logging.level.org.hibernate.orm.jdbc.bind>
+                        <spring.main.banner-mode>off</spring.main.banner-mode>
+                    </systemPropertyVariables>
                 </configuration>
             </plugin>
             <plugin>
