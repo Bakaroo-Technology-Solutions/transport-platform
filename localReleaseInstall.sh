@@ -104,9 +104,8 @@ if [[ "$install_ios" == true ]]; then
     echo "ERROR: Requested iPhone is not connected and paired: $IOS_DEVICE_UDID" >&2
     exit 1
   fi
-  if (( ios_physical_count > 0 )) && [[ -z "${DEVELOPMENT_TEAM:-}" ]]; then
-    echo "ERROR: Set DEVELOPMENT_TEAM to your Apple Team ID for physical iPhone signing." >&2
-    exit 1
+  if (( ios_physical_count > 0 )); then
+    resolve_ios_development_team
   fi
 
   while IFS= read -r identifier; do

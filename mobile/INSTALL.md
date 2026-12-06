@@ -221,10 +221,10 @@ specific simulator.
 
 ## Physical iPhone or iPad
 
-Connect and trust the device, enable Developer Mode, then run:
+Connect and trust the device, enable Developer Mode, then run. Physical-device
+signing uses the Apple team configured in `app.json`:
 
 ```bash
-DEVELOPMENT_TEAM=YOUR_TEAM_ID \
 LOCAL_API_BASE_URL=http://YOUR_COMPUTER_LAN_IP:8082/api \
 npm run ios:device -- --env local
 ```
@@ -232,10 +232,11 @@ npm run ios:device -- --env local
 Or against the deployed AWS backend:
 
 ```bash
-DEVELOPMENT_TEAM=YOUR_TEAM_ID npm run ios:device -- --env aws
+npm run ios:device -- --env aws
 ```
 
 Set `IOS_DEVICE_UDID` if automatic selection does not choose the intended device. Xcode manages development provisioning automatically.
+Set `DEVELOPMENT_TEAM` or `EXPO_APPLE_TEAM_ID` only to override the configured team.
 
 ## App Store Connect and TestFlight
 

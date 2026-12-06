@@ -5,7 +5,7 @@ import type { BrandColors } from '@theme/branding';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { StyleSheet, View, Text, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { AppBadge } from './ui';
-import { Shadow, Spacing, Typography } from '@theme/tokens';
+import { Radius, Shadow, Spacing, Typography } from '@theme/tokens';
 import type { DriverPortalRideSummaryRecord } from '@api/driverPortalApi';
 import { formatShortDateTime } from '@utils/formatDate';
 
@@ -38,7 +38,7 @@ export function RideCard({ ride, onPress }: RideCardProps) {
         </View>
         <Text style={[styles.arrow, stackedHeader && { alignSelf: 'center' }]}>{stackedHeader ? '↓' : '→'}</Text>
         <View style={[styles.addressItem, stackedHeader && styles.stackedAddress]}>
-          <View style={styles.locationLabel}><MaterialCommunityIcons name="map-marker" size={18} color={colors.accent} /><Text style={styles.addressLabel}>TO</Text></View>
+          <View style={styles.locationLabel}><MaterialCommunityIcons name="map-marker" size={18} color={colors.accentForeground} /><Text style={styles.addressLabel}>TO</Text></View>
           <Text style={styles.addressText} numberOfLines={stackedHeader ? undefined : 2}>{ride.dropoffAddress ?? '—'}</Text>
         </View>
       </View>
@@ -53,9 +53,9 @@ export function RideCard({ ride, onPress }: RideCardProps) {
 const createStyles = (colors: BrandColors) => StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
-    borderWidth: 0,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.divider,
-    borderRadius: 14,
+    borderRadius: Radius.lg,
     padding: Spacing.lg,
     gap: Spacing.sm,
     ...Shadow.card,

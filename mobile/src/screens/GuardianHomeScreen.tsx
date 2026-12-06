@@ -1,5 +1,6 @@
 import { nextTripsPage, passengerNextStatuses } from '@api/nextTrips';
 import React from 'react';
+import { usePullToRefresh } from '@hooks/usePullToRefresh';
 import { RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
@@ -46,12 +47,13 @@ export function PassengerTripHomeScreen({ role }: { role: 'rider' | 'guardian' }
     .filter(ride => isTrackableTrip(ride.status)).map(ride => [ride.id, ride])).values()];
   const next = trips.data?.items.find(ride => ride.status === 'DROPPED_OFF') ??
     trips.data?.items.find(ride => !isFinishedTrip(ride.status) && !isTrackableTrip(ride.status));
-  const refresh = () => { void active.refetch(); void trips.refetch(); };
+  const refresh = usePullToRefresh(() => Promise.allSettled([active.refetch(), trips.refetch()]));
   return <ScrollView style={styles.screen} contentContainerStyle={styles.content}
-    refreshControl={<RefreshControl refreshing={active.isRefetching && !active.isFetchingNextPage || trips.isRefetching} onRefresh={refresh} />}>
+    refreshControl={<RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.onRefresh} />}>
     <DashboardHeader name={session?.identity.firstName?.trim() || ''} />
     <SectionHeader title="Active rides" />
-    {active.isPending ? <Text accessibilityLiveRegion="polite" style={styles.body}>Loading active rides…</Text> : active.isError ?
+    {active.isError && active.data ? <Text accessibilityRole="alert" style={styles.body}>Live updates are unavailable. Showing the last loaded rides. Pull down to retry.</Text> : null}
+    {active.isPending ? <AppCard style={styles.activePlaceholder}><Text accessibilityLiveRegion="polite" style={styles.body}>Loading active rides…</Text></AppCard> : active.isError && !active.data ?
       <AppCard style={styles.card}><Text accessibilityRole="alert" style={styles.body}>{requestErrorMessage(active.error, 'Active rides couldn’t be loaded. Try again.')}</Text><AppButton label="Retry active rides" onPress={() => void active.refetch()} /></AppCard> : activeRides.length ?
       activeRides.map(ride => <AppCard key={ride.id} style={styles.card}>
         <View style={[styles.row, stacked && styles.stacked]}>
@@ -62,8 +64,9 @@ export function PassengerTripHomeScreen({ role }: { role: 'rider' | 'guardian' }
       </AppCard>) : <AppCard><Text style={styles.body}>No active rides right now.</Text></AppCard>}
     {active.hasNextPage && !active.isError ? <AppButton label="Load more active rides" variant="ghost" loading={active.isFetchingNextPage} onPress={() => { if (!active.isFetchingNextPage) void active.fetchNextPage(); }} /> : null}
     <SectionHeader title={next?.status === 'DROPPED_OFF' ? 'Confirm arrival' : 'Next trip'} />
-    <AppCard style={styles.card}>
-      {trips.isPending ? <Text style={styles.body}>Loading your trips…</Text> : trips.isError ? <><Text accessibilityRole="alert" style={styles.body}>{requestErrorMessage(trips.error, 'Upcoming trips couldn’t be loaded.')}</Text><AppButton label="Retry trips" variant="ghost" onPress={() => void trips.refetch()} /></> : next ? <>
+    {trips.isError && trips.data ? <Text accessibilityRole="alert" style={styles.body}>Trips couldn’t be refreshed. Showing the last loaded information.</Text> : null}
+    <AppCard style={styles.nextCard}>
+      {trips.isPending ? <Text style={styles.body}>Loading your trips…</Text> : trips.isError && !trips.data ? <><Text accessibilityRole="alert" style={styles.body}>{requestErrorMessage(trips.error, 'Upcoming trips couldn’t be loaded.')}</Text><AppButton label="Retry trips" variant="ghost" onPress={() => void trips.refetch()} /></> : next ? <>
         <Text style={styles.name}>{next.riderName}</Text><AppBadge status={next.status} />
         <Text style={styles.body}>{formatShortDateTime(next.scheduledPickupAt)}</Text>
         <AppButton label={next.status === 'DROPPED_OFF' ? 'Review delivery' : 'View trip details'} variant="ghost" onPress={() => router.push(`/(${role})/rides/${next.id}` as never)} />
@@ -78,6 +81,8 @@ const createStyles = (colors: BrandColors) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: Spacing.lg, gap: Spacing.md, paddingBottom: Spacing.xxxl },
   card: { gap: Spacing.md },
+  activePlaceholder: { minHeight: 112, justifyContent: 'center' },
+  nextCard: { minHeight: 196, gap: Spacing.md, justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   stacked: { flexDirection: 'column', alignItems: 'stretch' },
   rider: { flex: 1, minWidth: 0, gap: Spacing.xs },

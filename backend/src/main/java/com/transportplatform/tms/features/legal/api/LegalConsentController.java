@@ -30,7 +30,8 @@ public class LegalConsentController {
 
     @GetMapping("/consents/status")
     public ApiResponse<LegalConsentStatusResponse> status() {
-        return ApiResponse.success(legalConsentService.status(currentUser.requireCurrentUser().id()));
+        var user = currentUser.requireCurrentUser();
+        return ApiResponse.success(legalConsentService.status(user.id(), !user.isPlatformAdmin()));
     }
 
     @PostMapping("/consents")

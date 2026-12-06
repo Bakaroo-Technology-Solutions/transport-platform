@@ -10,7 +10,7 @@ Legacy mobile ride-request links are removed. Old rider/guardian schedule URLs r
 
 ## Visual treatment
 
-The reference informs navy headers, orange action and selection colors, pale backgrounds, rounded cards, icon treatment, form fields, typography and bottom-navigation styling. The login screen retains the Bakaroo logo. Signed-in headers show the tenant business name. Tenant theme-picker colors apply only to tenant web screens; the mobile app always uses its own fixed navy/orange palette.
+Login and signed-in screens share a neutral off-white canvas, white navigation surfaces, navy text, orange action and selection colors, modest card corners, subtle borders, and the same typography scale. Only login shows the Bakaroo logo. Signed-in home headers show the transport provider name. Other signed-in screens use navy page titles on the same white header. Greetings sit directly on the canvas and empty states stay compact. Tenant theme-picker colors apply only to tenant web screens; the mobile app always uses its own fixed navy/orange palette.
 
 The sign-out transition fix prevents the previous account from being restored while credentials are being cleared; it does not change permissions or trip workflows.
 

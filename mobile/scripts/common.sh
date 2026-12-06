@@ -21,6 +21,18 @@ require_command() {
   fi
 }
 
+resolve_ios_development_team() {
+  local team_id="${EXPO_APPLE_TEAM_ID:-${DEVELOPMENT_TEAM:-}}"
+  if [[ -z "$team_id" || "$team_id" == "YOUR_TEAM_ID" ]]; then
+    team_id="$(node -p "require(process.argv[1]).expo.ios.appleTeamId || ''" "$PROJECT_ROOT/app.json")"
+  fi
+  if [[ -z "$team_id" ]]; then
+    echo "Apple Team ID is not configured in app.json or the environment." >&2
+    return 1
+  fi
+  export DEVELOPMENT_TEAM="$team_id"
+}
+
 resolve_mobile_node() {
   local architecture="x64"
   if [[ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" == "1" ]]; then

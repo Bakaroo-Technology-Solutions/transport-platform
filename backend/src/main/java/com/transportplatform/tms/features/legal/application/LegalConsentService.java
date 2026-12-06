@@ -91,16 +91,20 @@ public class LegalConsentService {
     }
 
     public LegalConsentStatusResponse status(long userId) {
+        return status(userId, true);
+    }
+
+    public LegalConsentStatusResponse status(long userId, boolean consentApplies) {
         String privacyVersion = currentVersion(PRIVACY_POLICY);
         String termsVersion = currentVersion(TERMS_OF_USE);
-        boolean privacyAccepted = isAccepted(userId, PRIVACY_POLICY, privacyVersion);
-        boolean termsAccepted = isAccepted(userId, TERMS_OF_USE, termsVersion);
+        boolean privacyAccepted = consentApplies && isAccepted(userId, PRIVACY_POLICY, privacyVersion);
+        boolean termsAccepted = consentApplies && isAccepted(userId, TERMS_OF_USE, termsVersion);
         return new LegalConsentStatusResponse(
                 privacyVersion,
                 termsVersion,
                 privacyAccepted,
                 termsAccepted,
-                !privacyAccepted || !termsAccepted);
+                consentApplies && (!privacyAccepted || !termsAccepted));
     }
 
     public boolean hasAcceptedCurrentDocuments(long userId) {

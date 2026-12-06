@@ -1,5 +1,6 @@
 package com.transportplatform.tms.common.security;
 
+import com.transportplatform.tms.features.auth.domain.RoleName;
 import java.util.Collection;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -27,6 +28,11 @@ public record AuthenticatedUser(
         String fullName = ((firstName == null ? "" : firstName.trim()) + " "
                 + (lastName == null ? "" : lastName.trim())).trim();
         return fullName.isBlank() ? username : fullName;
+    }
+
+    public boolean isPlatformAdmin() {
+        return authorities.stream()
+                .anyMatch(authority -> RoleName.ROLE_PLATFORM_ADMIN.name().equals(authority.getAuthority()));
     }
 
     @Override

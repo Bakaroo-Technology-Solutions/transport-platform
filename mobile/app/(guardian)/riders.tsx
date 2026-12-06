@@ -1,8 +1,10 @@
+import { RefreshNotice } from '@components/RefreshNotice';
+import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { RequestError } from '@components/RequestError';
 import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
 import React from 'react';
-import { StyleSheet, FlatList, View, Text, RefreshControl, useWindowDimensions } from 'react-native';
+import { StyleSheet, FlatList, View, Text, useWindowDimensions } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { riderPortalApi } from '@api/riderPortalApi';
 import { AppBadge, AppCard } from '@components/ui';
@@ -14,13 +16,13 @@ export default function GuardianRidersPage() {
   const styles = useThemedStyles(createStyles);
   const { width } = useWindowDimensions();
   const isCompact = width < 380;
-  const { data, isLoading, isError, error, refetch, isRefetching } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['guardian-linked-riders'],
     queryFn: () => riderPortalApi.getLinkedRiders(),
   });
 
   if (isLoading) return <LoadingState />;
-  if (isError) return <RequestError error={error} onRetry={() => void refetch()} />;
+  if (isError && !data) return <RequestError error={error} onRetry={() => void refetch()} />;
 
   const riders = data ?? [];
 
@@ -29,6 +31,7 @@ export default function GuardianRidersPage() {
       <View style={styles.headerCard}>
       </View>
       <FlatList
+        ListHeaderComponent={isError ? <RefreshNotice onRetry={() => void refetch()} /> : null}
         data={riders}
         keyExtractor={(r) => String(r.id)}
         renderItem={({ item }) => (
@@ -51,7 +54,7 @@ export default function GuardianRidersPage() {
         )}
         ItemSeparatorComponent={() => <View style={styles.sep} />}
         ListEmptyComponent={<EmptyState title="No linked riders" description="No riders are linked to your account." />}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+        refreshControl={<ScreenRefreshControl onRefresh={refetch} />}
         contentContainerStyle={[
           riders.length === 0 ? styles.emptyContent : styles.listContent,
           {

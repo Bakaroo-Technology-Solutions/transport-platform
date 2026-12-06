@@ -49,7 +49,6 @@ require_command npm
 require_command xcodebuild
 require_command xcrun
 require_command python3
-DEVELOPMENT_TEAM="${DEVELOPMENT_TEAM:-}"
 DEVICE_UDID="${IOS_DEVICE_UDID:-}"
 WORKSPACE="${WORKSPACE:-TransportPlatform.xcworkspace}"
 SCHEME="${SCHEME:-TransportPlatform}"
@@ -79,11 +78,7 @@ if [[ "$LIST_DEVICES" == true ]]; then
   exit 0
 fi
 
-if [[ -z "$DEVELOPMENT_TEAM" ]]; then
-  echo "DEVELOPMENT_TEAM is required for physical iOS signing." >&2
-  echo "Find the 10-character Team ID in Apple Developer membership or Xcode account settings." >&2
-  exit 1
-fi
+resolve_ios_development_team
 
 configure_push_runtime_env
 ensure_node_modules

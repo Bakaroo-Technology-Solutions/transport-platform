@@ -52,6 +52,18 @@ class LegalConsentServiceTest {
     }
 
     @Test
+    void reportsConsentAsNotRequiredWhenItDoesNotApplyToTheAccount() {
+        when(db.queryForList(anyString(), eq("PRIVACY_POLICY"))).thenReturn(List.of());
+        when(db.queryForList(anyString(), eq("TERMS_OF_USE"))).thenReturn(List.of());
+
+        var status = service.status(41L, false);
+
+        assertFalse(status.privacyAccepted());
+        assertFalse(status.termsAccepted());
+        assertFalse(status.required());
+    }
+
+    @Test
     void acceptsBothCurrentDocumentsAndPersistsSeparateVersionedRecords() {
         when(db.queryForObject(anyString(), eq(Long.class), eq(41L), eq("PRIVACY_POLICY"), eq(PRIVACY_VERSION)))
                 .thenReturn(1L);

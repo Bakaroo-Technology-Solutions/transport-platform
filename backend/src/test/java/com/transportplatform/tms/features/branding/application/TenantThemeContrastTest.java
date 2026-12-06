@@ -9,8 +9,8 @@ class TenantThemeContrastTest {
             assertTrue(contrastWithWhite(theme.secondaryColor()) >= 4.5, theme.name() + " navigation contrast");
         }
     }
-    @Test void defaultThemeUsesTheTealPlatformAccent() {
-        assertEquals("#00796b", TenantThemePreset.ALL.getFirst().accentColor());
+    @Test void defaultThemeUsesTheOrangePlatformAccent() {
+        assertEquals("#FF8A00", TenantThemePreset.ALL.getFirst().accentColor());
     }
     private double contrastWithWhite(String hex) {
         double[] weights = {.2126, .7152, .0722}; double luminance = 0;

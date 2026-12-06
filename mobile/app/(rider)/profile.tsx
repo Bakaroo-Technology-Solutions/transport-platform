@@ -1,9 +1,11 @@
+import { RefreshNotice } from '@components/RefreshNotice';
+import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { AccountActions } from '@components/AccountActions';
 import { AppearancePreferenceCard } from '@components/AppearancePreferenceCard';
 import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
 import React from 'react';
-import { StyleSheet, ScrollView, View, Text, RefreshControl, useWindowDimensions } from 'react-native';
+import { StyleSheet, ScrollView, View, Text, useWindowDimensions } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { riderPortalApi } from '@api/riderPortalApi';
 import { LoadingState } from '@components/LoadingState';
@@ -21,7 +23,6 @@ export default function RiderProfilePage() {
     isError,
     error,
     refetch,
-    isRefetching,
   } = useQuery({
     queryKey: ['rider-profile'],
     queryFn: () => riderPortalApi.getProfile(),
@@ -39,13 +40,14 @@ export default function RiderProfilePage() {
           gap: isCompact ? Spacing.md : Spacing.lg,
         },
       ]}
-      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+      refreshControl={<ScreenRefreshControl onRefresh={refetch} />}
     >
       <View style={styles.hero}>
         <Text style={styles.heroName}>{profile ? `${profile.firstName} ${profile.lastName}` : 'Your account'}</Text>
       </View>
 
-      {isError ? (
+      {isError && profile ? <RefreshNotice onRetry={() => void refetch()} /> : null}
+      {isError && !profile ? (
         <AppCard>
           <EmptyState
             actionLabel="Try again" onAction={() => void refetch()}

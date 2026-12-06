@@ -67,6 +67,18 @@ it("rejects a mobile-role response from web session restoration", async () => {
   expect(window.sessionStorage.getItem(AUTH_SESSION_STORAGE_KEY)).toBeNull();
 });
 
+it("does not load or require legal consent for platform administrators", async () => {
+  const platformAdmin = mobileSession("ROLE_PLATFORM_ADMIN");
+  platformAdmin.identity.tenantId = null;
+  vi.mocked(authApi.restoreSession).mockResolvedValue(platformAdmin);
+
+  render(<AuthProvider><Probe /></AuthProvider>);
+
+  await waitFor(() => expect(screen.getByText("signed in")).toBeTruthy());
+  expect(screen.getByText("consent unavailable")).toBeTruthy();
+  expect(legalApi.consentStatus).not.toHaveBeenCalled();
+});
+
 it.each([401,403])('clears a persisted admin session when refresh authoritatively rejects it (%s)',async status=>{
   const cached=mobileSession('ROLE_PLATFORM_ADMIN');cached.identity.tenantId=null;
   window.sessionStorage.setItem(AUTH_SESSION_STORAGE_KEY,JSON.stringify(cached));

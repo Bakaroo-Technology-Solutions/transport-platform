@@ -71,3 +71,16 @@ it('ages an unchanged location while the map stays open and clears its timer on 
     view.unmount();
   } finally { jest.useRealTimers(); }
 });
+
+it('keeps the camera region stable when only location metadata changes', () => {
+  const snapshot = { latitude: 35.4088, longitude: -80.5795, capturedAt: '2026-12-06T10:00:00Z' };
+  const view = render(<TripTrackingCard autoShowMap snapshot={snapshot} />);
+  const region = screen.UNSAFE_getByType(MapView).props.region;
+  view.rerender(<TripTrackingCard autoShowMap snapshot={{ ...snapshot, capturedAt: '2026-12-06T10:00:15Z' }} />);
+  expect(screen.UNSAFE_getByType(MapView).props.region).toBe(region);
+});
+
+it('does not animate the tracking refresh button during background polling', () => {
+  render(<TripTrackingCard snapshot={null} refreshing onRefresh={jest.fn()} />);
+  expect(screen.getByRole('button', { name: 'Refresh Tracking' }).props.accessibilityState.busy).toBe(false);
+});

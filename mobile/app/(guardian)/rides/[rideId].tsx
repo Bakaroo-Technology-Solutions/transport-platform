@@ -1,3 +1,4 @@
+import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { TripContactCard } from '@components/TripContactCard';
 import {TripDeliveryEvidence} from '@components/TripDeliveryEvidence';
 import { useTripScreenVisible, foregroundTripRefreshOptions } from '@hooks/useTripScreenVisible';
@@ -7,7 +8,7 @@ import type { BrandColors } from '@theme/branding';
 import { SupportContact } from '@components/SupportContact';
 import { RequestError } from '@components/RequestError';
 import React from 'react';
-import { StyleSheet, ScrollView, View, Text, RefreshControl } from 'react-native';
+import { StyleSheet, ScrollView, View, Text } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { riderPortalApi } from '@api/riderPortalApi';
@@ -26,7 +27,7 @@ export default function GuardianRideDetailPage() {
   const [trackingRideId, setTrackingRideId] = React.useState<string | null>(null);
   const trackingRequested = track === '1' || trackingRideId === rideId;
 
-	const { data: ride, isLoading, isError, error, refetch, isRefetching } = useQuery({
+	const { data: ride, isPending: isLoading, isError, error, refetch, isRefetching } = useQuery({
 		queryKey: ['guardian-ride-detail', rideId],
     ...foregroundTripRefreshOptions,
 		queryFn: () => riderPortalApi.getRide(Number(rideId)),
@@ -70,7 +71,7 @@ export default function GuardianRideDetailPage() {
 		<ScrollView
 			style={styles.container}
 			contentContainerStyle={styles.content}
-			refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refreshTrip()} />}
+			refreshControl={<ScreenRefreshControl onRefresh={refreshTrip} />}
 		>
 			<View style={styles.heroCard}>
 				<Text style={styles.heroTitle}>Trip details</Text>
@@ -94,7 +95,7 @@ export default function GuardianRideDetailPage() {
         error={locationError}
         pickupAddress={ride.pickupAddress}
         dropoffAddress={ride.dropoffAddress}
-        onRefresh={() => void refreshTrip()}
+        onRefresh={refreshTrip}
         refreshing={locationRefreshing || historyRefreshing || isRefetching}
       /> : isTrackableTrip(ride.status) ? <AppButton
         label="Track"

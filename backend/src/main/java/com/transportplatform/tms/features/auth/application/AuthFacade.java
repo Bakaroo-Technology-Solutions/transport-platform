@@ -290,6 +290,13 @@ public class AuthFacade {
 
     private void ensureMfaComplete(AppUser user, String code) {
         if (user.getMfaSecret() != null) {
+            if (code == null || code.isBlank()) {
+                throw new ApiException(
+                        ErrorCode.INVALID_CREDENTIALS,
+                        HttpStatus.UNAUTHORIZED,
+                        "Enter your authenticator or recovery code.",
+                        Map.of("authAction", "MFA_REQUIRED"));
+            }
             mfa.verify(user, code);
         }
     }

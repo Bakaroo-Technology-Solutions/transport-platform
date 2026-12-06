@@ -1,10 +1,12 @@
+import { RefreshNotice } from '@components/RefreshNotice';
+import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { documentContentType } from '@utils/documentContentType';
 import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
 import { DriverDocumentUploadForm, type DocumentMetadata } from '@components/DriverDocumentUploadForm';
 import { RequestError } from '@components/RequestError';
 import React, { useState } from 'react';
-import { Alert, Modal, StyleSheet, ScrollView, View, Text, RefreshControl, useWindowDimensions } from 'react-native';
+import { Alert, Modal, StyleSheet, ScrollView, View, Text, useWindowDimensions } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import axios from 'axios';
 import * as DocumentPicker from 'expo-document-picker';
@@ -23,13 +25,13 @@ export default function DriverCompliancePage() {
   const [submittedDocumentName, setSubmittedDocumentName] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [draft, setDraft] = useState<{ documentType: DriverPortalDocumentType; file: DocumentPicker.DocumentPickerAsset } | null>(null);
-  const { data, isLoading, isError, error, refetch, isRefetching } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['driver-compliance'],
     queryFn: () => driverPortalApi.getComplianceSummary(),
   });
 
   if (isLoading) return <LoadingState />;
-  if (isError) return <RequestError error={error} onRetry={() => void refetch()} />;
+  if (isError && !data) return <RequestError error={error} onRetry={() => void refetch()} />;
 
   async function uploadDocument(documentType: DriverPortalDocumentType) {
     try {
@@ -88,8 +90,9 @@ export default function DriverCompliancePage() {
           gap: isCompact ? Spacing.md : Spacing.lg,
         },
       ]}
-      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+      refreshControl={<ScreenRefreshControl onRefresh={refetch} />}
     >
+      {isError ? <RefreshNotice onRetry={() => void refetch()} /> : null}
 
       <View style={styles.uploadCard}>
         <Text style={styles.uploadTitle}>Submit a document</Text>

@@ -8,8 +8,7 @@ import { driverPortalApi } from '@api/driverPortalApi';
 import { useAuth } from '@auth/AuthContext';
 import { DashboardHeader } from '@components/DashboardHeader';
 import { StatsGrid } from '@components/StatsGrid';
-import { LoadingState } from '@components/LoadingState';
-import { RequestError } from '@components/RequestError';
+import { usePullToRefresh } from '@hooks/usePullToRefresh';
 import { RideCard } from '@components/RideCard';
 import { EmptyState } from '@components/EmptyState';
 import { ActionRow } from '@components/ActionRow';
@@ -25,18 +24,19 @@ export default function DriverDashboard() {
   const trips = useQuery({ queryKey: ['driver-rides-next-assigned'], queryFn: () => nextTripsPage(driverPortalApi.searchRides, driverNextStatuses), enabled: visible, ...foregroundTripRefreshOptions });
   const upcoming = (trips.data?.items ?? []).filter(ride => ['ASSIGNED','DRIVER_EN_ROUTE','ARRIVED','PICKED_UP','DROPPED_OFF'].includes(ride.status));
   const data = dashboard.data;
-  if (dashboard.isLoading) return <LoadingState />;
-  if (dashboard.isError) return <RequestError error={dashboard.error} onRetry={() => void dashboard.refetch()} />;
-  return <ScrollView style={styles.screen} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={dashboard.isRefetching || trips.isRefetching} onRefresh={() => { void dashboard.refetch(); void trips.refetch(); }} />}>
+  const refresh = usePullToRefresh(() => Promise.allSettled([dashboard.refetch(), trips.refetch()]));
+  return <ScrollView style={styles.screen} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.onRefresh} />}>
     <DashboardHeader name={session?.identity.firstName?.trim() || ''} />
+    {dashboard.isError ? <AppCard><Text accessibilityRole="alert" style={styles.copy}>{data ? "Summary couldn’t be refreshed. Showing the last loaded information." : "Your summary couldn’t be loaded."}</Text><AppButton label="Retry summary" variant="ghost" onPress={() => void dashboard.refetch()} /></AppCard> : null}
     <StatsGrid items={[
-      { label: 'Trips today', value: data?.ridesToday ?? '—', icon: 'calendar-today' },
-      { label: 'Assigned trips', value: data?.assignedRides ?? '—', icon: 'car-outline' },
-      { label: 'Active routes', value: data?.activeRoutesToday ?? '—', icon: 'map-marker-path' },
-      { label: 'Compliance issues', value: data?.unresolvedComplianceIssues ?? '—', icon: 'shield-check-outline', warning: (data?.unresolvedComplianceIssues ?? 0)>0 },
+      { label: 'Trips today', value: data?.ridesToday ?? '—' },
+      { label: 'Assigned trips', value: data?.assignedRides ?? '—' },
+      { label: 'Active routes', value: data?.activeRoutesToday ?? '—' },
+      { label: 'Compliance issues', value: data?.unresolvedComplianceIssues ?? '—', warning: (data?.unresolvedComplianceIssues ?? 0)>0 },
     ]} />
     <SectionHeader title="Next trips" />
-    {trips.isLoading ? <AppCard><Text style={styles.copy}>Loading your assignments…</Text></AppCard> : trips.isError ? <AppCard><Text style={styles.copy}>Assignments couldn’t be loaded.</Text><AppButton label="Retry assignments" variant="outlined" onPress={() => void trips.refetch()} /></AppCard> : upcoming.length ? upcoming.slice(0,3).map(ride => <RideCard key={ride.id} ride={ride} onPress={() => router.push(`/(driver)/rides/${ride.id}`)} />) : <AppCard><EmptyState title="No upcoming assignments" description="Your assigned trips will appear here. Pull down to refresh." /></AppCard>}
+    {trips.isError && trips.data ? <Text accessibilityRole="alert" style={styles.copy}>Assignments couldn’t be refreshed. Showing the last loaded trips. Pull down to retry.</Text> : null}
+    {trips.isPending ? <AppCard><Text style={styles.copy}>Loading your assignments…</Text></AppCard> : trips.isError && !trips.data ? <AppCard><Text style={styles.copy}>Assignments couldn’t be loaded.</Text><AppButton label="Retry assignments" variant="outlined" onPress={() => void trips.refetch()} /></AppCard> : upcoming.length ? upcoming.slice(0,3).map(ride => <RideCard key={ride.id} ride={ride} onPress={() => router.push(`/(driver)/rides/${ride.id}`)} />) : <AppCard><EmptyState title="No upcoming assignments" description="Your assigned trips will appear here. Pull down to refresh." /></AppCard>}
     <AppButton label="View all trips" variant="outlined" rightIcon="arrow-right" onPress={() => router.push('/(driver)/rides')} />
     <SectionHeader title="Manage" />
     <ActionRow icon="car-outline" title="My vehicles" onPress={() => router.push('/(driver)/vehicle')} />

@@ -35,7 +35,7 @@ const defaultBranding: RuntimeBranding = {
   faviconUrl: null,
   primaryColor: "#214e82",
   secondaryColor: "#12263e",
-  accentColor: "#00796b",
+  accentColor: "#FF8A00",
   supportEmail: "support@bakaroo.com",
   supportPhone: null,
   website: null,
