@@ -1,3 +1,5 @@
+import { RefreshNotice } from '@components/RefreshNotice';
+import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { DetailSheet } from '@components/DetailSheet';
 import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
@@ -5,7 +7,7 @@ import { Pagination } from '@components/Pagination';
 import { RequestError } from '@components/RequestError';
 import { SupportContact } from '@components/SupportContact';
 import React from 'react';
-import { StyleSheet, Share, ScrollView, View, Text, RefreshControl, useWindowDimensions } from 'react-native';
+import { StyleSheet, Share, ScrollView, View, Text, useWindowDimensions } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { riderPortalApi } from '@api/riderPortalApi';
 import { AppBadge, AppCard, AppButton } from '@components/ui';
@@ -26,7 +28,7 @@ export default function RiderBillingPage() {
   const [paymentPage, setPaymentPage] = React.useState(0);
   const { width } = useWindowDimensions();
   const isCompact = width < 380;
-  const { data: inv, isLoading: invLoading, isError: invError, refetch: refetchInv, isRefetching: invRefetching } =
+  const { data: inv, isLoading: invLoading, isError: invError, refetch: refetchInv } =
     useQuery({
       queryKey: ['rider-invoices', invoicePage],
       queryFn: () => riderPortalApi.searchInvoices({ size: 20, page: invoicePage }),
@@ -37,9 +39,7 @@ export default function RiderBillingPage() {
     queryFn: () => riderPortalApi.searchPayments({ size: 20, page: paymentPage }),
   });
 
-  if (invLoading || payLoading) return <LoadingState />;
 
-  if (invError || payError) return <RequestError message="Billing couldn’t be loaded. Check your connection and try again." onRetry={() => { void refetchInv(); void refetchPay(); }} />;
 
   const invoices = inv?.items ?? [];
   const payments = pay?.items ?? [];
@@ -54,9 +54,8 @@ export default function RiderBillingPage() {
         },
       ]}
       refreshControl={
-        <RefreshControl
-          refreshing={invRefetching}
-          onRefresh={() => { refetchInv(); refetchPay(); }}
+        <ScreenRefreshControl
+          onRefresh={() => Promise.allSettled([refetchInv(), refetchPay()])}
         />
       }
     >
@@ -76,9 +75,10 @@ export default function RiderBillingPage() {
           <SupportContact />
       </DetailSheet>
 
+      {(invError || payError) ? <RefreshNotice onRetry={() => { void refetchInv(); void refetchPay(); }} /> : null}
       <SupportContact />
       <Text style={styles.groupHeading}>Invoices</Text>
-      {invoices.length === 0 ? (
+      {invLoading ? <AppCard><Text style={styles.meta}>Loading invoices…</Text></AppCard> : invError && !inv ? <RequestError message="Invoices couldn’t be loaded." onRetry={() => void refetchInv()} /> : invoices.length === 0 ? (
         <EmptyState title="No invoices" />
       ) : (
         invoices.map((inv) => (
@@ -97,7 +97,7 @@ export default function RiderBillingPage() {
 
       <Pagination label="Invoices" page={invoicePage} pages={inv?.totalPages ?? 0} onChange={setInvoicePage} />
       <Text style={styles.groupHeading}>Payments</Text>
-      {payments.length === 0 ? (
+      {payLoading ? <AppCard><Text style={styles.meta}>Loading payments…</Text></AppCard> : payError && !pay ? <RequestError message="Payments couldn’t be loaded." onRetry={() => void refetchPay()} /> : payments.length === 0 ? (
         <EmptyState title="No payments" />
       ) : (
         payments.map((pay) => (

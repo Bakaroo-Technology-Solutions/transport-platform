@@ -4,6 +4,7 @@ import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
 import { RequestError } from '@components/RequestError';
 import React from 'react';
+import { usePullToRefresh } from '@hooks/usePullToRefresh';
 import { StyleSheet, FlatList, View, Text, TouchableOpacity, RefreshControl, useWindowDimensions } from 'react-native';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
@@ -24,7 +25,7 @@ export function PassengerTripsScreen({ role }: { role: 'rider' | 'guardian' }) {
 	const { width } = useWindowDimensions();
 	const isCompact = width < 380;
 	const [segment, setSegment] = React.useState<RideSegment>('today');
-	const { data, isLoading, isError, error, fetchNextPage, hasNextPage, isFetchingNextPage, refetch, isRefetching } = useInfiniteQuery({
+	const { data, isPending: isLoading, isError, error, fetchNextPage, hasNextPage, isFetchingNextPage, refetch } = useInfiniteQuery({
 		queryKey: [`${role}-rides`, segment],
     enabled: visible,
     ...foregroundTripRefreshOptions,
@@ -40,8 +41,7 @@ export function PassengerTripsScreen({ role }: { role: 'rider' | 'guardian' }) {
 		getNextPageParam: (last) => (last.page + 1 < last.totalPages ? last.page + 1 : undefined),
 	});
 
-	if (isLoading) return <LoadingState />;
-  if (isError && !data) return <RequestError error={error} onRetry={() => void refetch()} />;
+  const refresh = usePullToRefresh(() => refetch());
 
 	const rides = [...new Map((data?.pages.flatMap(p => p.items) ?? []).map(ride => [ride.id, ride])).values()];
 	const filtered = rides.filter(ride => segment === 'today' ? !isFinishedTrip(ride.status) : isFinishedTrip(ride.status));
@@ -72,13 +72,13 @@ export function PassengerTripsScreen({ role }: { role: 'rider' | 'guardian' }) {
 				keyExtractor={(r) => String(r.id)}
 				renderItem={({ item }) => <RideCard item={item} onPress={() => router.push(`/(${role})/rides/${item.id}`)} onTrack={() => router.push(`/(${role})/rides/${item.id}?track=1` as never)} />}
 				ItemSeparatorComponent={() => <View style={styles.sep} />}
-				ListEmptyComponent={<EmptyState
+				ListEmptyComponent={isLoading ? <LoadingState message="Loading trips…" /> : isError ? <RequestError error={error} onRetry={() => void refetch()} /> : <EmptyState
           title={role === 'guardian' ? 'No ride records' : hasNextPage ? segment === 'today' ? 'No upcoming trips on this page' : 'No finished trips on this page' : segment === 'today' ? 'No upcoming trips' : 'No past trips'}
           description={hasNextPage ? segment === 'today' ? 'Load more trips to check for assigned trips.' : 'Load more trips to view earlier trip history.' : role === 'guardian' ? 'No trips for your linked riders in this view. Pull down to refresh.' : 'Trips assigned by your transport provider will appear here.'} />}
 				onEndReached={() => (hasNextPage && !isFetchingNextPage && !isError ? fetchNextPage() : undefined)}
 				onEndReachedThreshold={0.3}
         ListFooterComponent={isError ? <AppButton label="Retry trips" onPress={() => void refetch()} /> : hasNextPage ? <AppButton label="Load more trips" variant="outlined" loading={isFetchingNextPage} onPress={() => void fetchNextPage()} /> : null}
-				refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+				refreshControl={<RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.onRefresh} />}
 				contentContainerStyle={[
 					filtered.length === 0 ? styles.emptyContent : styles.listContent,
 					{

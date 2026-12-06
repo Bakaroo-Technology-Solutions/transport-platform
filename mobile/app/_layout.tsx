@@ -13,7 +13,7 @@ import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, initialWindowMetrics } from 'react-native-safe-area-context';
 import {
   useFonts,
   Inter_400Regular,
@@ -35,7 +35,7 @@ import { useOfflineQueue } from '@stores/offlineQueueStore';
 import { usePushNotifications } from '@hooks/usePushNotifications';
 import { useBrandingColors } from '@theme/BrandingContext';
 
-SplashScreen.preventAutoHideAsync();
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 function SessionQueries({ children }: { children: React.ReactNode }) {
   const { session } = useAuth();
@@ -48,6 +48,7 @@ function SessionQueries({ children }: { children: React.ReactNode }) {
 }
 
 function AuthGate() {
+  const colors = useBrandingColors();
   const client = useQueryClient();
   const [settingsOwner, setSettingsOwner] = useState<string | null>(null);
   const {
@@ -89,7 +90,7 @@ function AuthGate() {
       }).catch(() => { void cached.finally(() => { if (!cancelled) setSettingsOwner(owner); }); /* Unknown-zone labels remain explicit. */ });
     }
     return () => { cancelled = true; setServiceTimezone(null); };
-  }, [session?.identity.id, session?.identity.tenantId, legalConsentStatus, legalConsentError]);
+  }, [session?.identity.id, session?.identity.tenantId, legalConsentStatus?.required, legalConsentError]);
 
   useEffect(() => {
     if (isLoading) return;
@@ -170,7 +171,7 @@ function AuthGate() {
   return (
     <>
     {group === '(driver)' ? <OfflineSyncStatus /> : null}
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
       <Stack.Screen name="(auth)" />
       <Stack.Screen name="(driver)" />
       <Stack.Screen name="(rider)" />
@@ -192,10 +193,6 @@ export default function RootLayout() {
     Manrope_700Bold,
   });
 
-  useEffect(() => {
-    if (fontsLoaded || fontError) void SplashScreen.hideAsync();
-  }, [fontsLoaded, fontError]);
-
   if (!fontsLoaded && !fontError) return null;
 
   return (
@@ -205,9 +202,14 @@ export default function RootLayout() {
 
 function ThemedAppRoot() {
   const colors = useBrandingColors();
+  const { isLoading: appearanceLoading } = useAppearancePreference();
+  useEffect(() => {
+    if (!appearanceLoading) void SplashScreen.hideAsync().catch(() => undefined);
+  }, [appearanceLoading]);
+  if (appearanceLoading) return null;
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.background }}>
-      <SafeAreaProvider>
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <AuthProvider>
           <SessionQueries><AppViewport><AuthGate /></AppViewport></SessionQueries>
         </AuthProvider>

@@ -1,8 +1,9 @@
+import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { RequestError } from '@components/RequestError';
 import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
 import React from 'react';
-import { StyleSheet, FlatList, View, RefreshControl, Text, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { StyleSheet, FlatList, View, Text, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { driverPortalApi, type DriverPortalRideSummaryRecord } from '@api/driverPortalApi';
@@ -28,7 +29,7 @@ export default function DriverRidesPage() {
   const isCompact = width < 380;
   const [segment, setSegment] = React.useState<DispatchSegment>('assigned');
 
-  const { data, isLoading, isError, hasNextPage, isFetchingNextPage, fetchNextPage, refetch, isRefetching } =
+  const { data, isPending: isLoading, isError, hasNextPage, isFetchingNextPage, fetchNextPage, refetch } =
     useInfiniteQuery({
       queryKey: ['driver-rides'],
       queryFn: ({ pageParam = 0 }) =>
@@ -41,8 +42,6 @@ export default function DriverRidesPage() {
   const rides = data?.pages.flatMap((p) => p.items) ?? [];
   const filteredRides = rides.filter((ride) => STATUS_SEGMENTS[segment].includes(ride.status));
 
-  if (isLoading) return <LoadingState />;
-  if (isError && !data) return <RequestError onRetry={() => void refetch()} />;
 
   return (
     <View style={styles.container}>
@@ -72,13 +71,13 @@ export default function DriverRidesPage() {
         keyExtractor={(r) => String(r.id)}
         renderItem={({ item }) => <DispatchCard item={item} onPress={() => router.push(`/(driver)/rides/${item.id}`)} />}
         ItemSeparatorComponent={() => <View style={styles.sep} />}
-        ListEmptyComponent={
+        ListEmptyComponent={isLoading ? <LoadingState message="Loading trips…" /> : isError ? <RequestError onRetry={() => void refetch()} /> :
           <EmptyState title="No matching trips" description="No matching trips in the loaded records. Load more below or pull down to refresh." />
         }
-        onEndReached={() => hasNextPage && fetchNextPage()}
+        onEndReached={() => { if (hasNextPage && !isFetchingNextPage && !isError) void fetchNextPage(); }}
         onEndReachedThreshold={0.3}
         ListFooterComponent={hasNextPage ? <AppButton label="Load more trips" variant="outlined" loading={isFetchingNextPage} onPress={() => void fetchNextPage()} /> : null}
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+        refreshControl={<ScreenRefreshControl onRefresh={refetch} />}
         contentContainerStyle={[
           filteredRides.length === 0 ? styles.emptyContent : styles.listContent,
           {

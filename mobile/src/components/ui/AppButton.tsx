@@ -36,13 +36,13 @@ function getVariantStyles(variant: Variant, styles: ReturnType<typeof createStyl
     case 'primary':
       return { container: styles.primary, label: [styles.labelFilled, { color: colors.onAccent }], iconColor: colors.onAccent };
     case 'secondary':
-      return { container: styles.secondary, label: styles.labelFilled, iconColor: colors.surface };
+      return { container: styles.secondary, label: [styles.labelFilled, { color: colors.onSecondary }], iconColor: colors.onSecondary };
     case 'outlined':
       return { container: styles.outlined, label: styles.labelDark, iconColor: colors.primary };
     case 'ghost':
       return { container: styles.ghost, label: styles.labelDark, iconColor: colors.primary };
     case 'destructive':
-      return { container: styles.destructive, label: styles.labelFilled, iconColor: colors.surface };
+      return { container: styles.destructive, label: [styles.labelFilled, { color: colors.onError }], iconColor: colors.onError };
     default:
       return { container: styles.primary, label: styles.labelFilled, iconColor: colors.surface };
   }
@@ -95,15 +95,12 @@ export function AppButton({
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
     >
-      {loading ? (
-        <ActivityIndicator size="small" color={iconColor} />
-      ) : (
-        <View style={styles.contentRow}>
+      {loading ? <ActivityIndicator style={styles.spinner} size="small" color={iconColor} /> : null}
+        <View style={[styles.contentRow, loading && styles.hiddenContent]} accessibilityElementsHidden={loading} importantForAccessibility={loading ? 'no-hide-descendants' : 'auto'}>
           {leftIcon ? <MaterialCommunityIcons name={leftIcon} size={dim.icon} color={iconColor} /> : null}
           <Text style={[styles.labelBase, { fontSize: variant === 'primary' ? Math.max(18, dim.fontSize) : dim.fontSize }, variantStyles.label, brandedText && { color: colors.primary }]}>{label}</Text>
           {rightIcon ? <MaterialCommunityIcons name={rightIcon} size={dim.icon} color={iconColor} /> : null}
         </View>
-      )}
     </Pressable>
   );
 }
@@ -114,6 +111,8 @@ const createStyles = (colors: ReturnType<typeof useBrandingColors>) => StyleShee
     alignItems: 'center',
     justifyContent: 'center',
   },
+  spinner: { position: 'absolute' },
+  hiddenContent: { opacity: 0 },
   contentRow: {
     flexShrink: 1,
     flexDirection: 'row',

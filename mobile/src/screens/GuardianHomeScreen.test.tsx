@@ -1,5 +1,5 @@
 import React from 'react';
-import { Text } from 'react-native';
+import { RefreshControl, Text } from 'react-native';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { GuardianHomeScreen, PassengerTripHomeScreen } from './GuardianHomeScreen';
@@ -92,4 +92,23 @@ it('gives riders direct tracking and arrival review without guardian-only action
   expect(mockPush).toHaveBeenLastCalledWith('/(rider)/rides/5');
   expect(screen.queryByText('Linked riders')).toBeNull();
   expect(riderPortalApi.getDashboard).not.toHaveBeenCalled();
+});
+
+it('keeps tracking visible after a failed background update without activating pull-to-refresh', async () => {
+  const view = open();
+  await screen.findByRole('button', { name: 'Track Mariam trip TRIP-1' });
+  const client = clients[clients.length - 1];
+  jest.mocked(riderPortalApi.searchRides).mockImplementation(() => new Promise(() => {}));
+  let refresh!: Promise<void>;
+  act(() => { refresh = client.refetchQueries({ queryKey: ['guardian-active-rides'] }); });
+  expect(view.UNSAFE_getByType(RefreshControl).props.refreshing).toBe(false);
+  expect(screen.getByRole('button', { name: 'Track Mariam trip TRIP-1' })).toBeTruthy();
+  // All three active status requests must settle before the combined query rejects.
+  // Replace pending requests with a single immediately rejected query for the failure check.
+  await act(async () => { await client.cancelQueries({ queryKey: ['guardian-active-rides'] }); await refresh; });
+  jest.mocked(riderPortalApi.searchRides).mockRejectedValue(new Error('Offline'));
+  await act(async () => { await client.refetchQueries({ queryKey: ['guardian-active-rides'] }); });
+  expect(await screen.findByText(/Live updates are unavailable/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Track Mariam trip TRIP-1' })).toBeTruthy();
+  expect(view.UNSAFE_getByType(RefreshControl).props.refreshing).toBe(false);
 });

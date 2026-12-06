@@ -1,8 +1,10 @@
+import { RefreshNotice } from '@components/RefreshNotice';
+import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { RequestError } from '@components/RequestError';
 import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
 import React from 'react';
-import { StyleSheet, FlatList, View, Text, TouchableOpacity, RefreshControl } from 'react-native';
+import { StyleSheet, FlatList, View, Text, TouchableOpacity } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { driverPortalApi } from '@api/driverPortalApi';
@@ -15,7 +17,7 @@ import { formatDate } from '@utils/formatDate';
 export default function DriverRoutesPage() {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
-  const { data, isLoading, isError, error, refetch, isRefetching } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['driver-routes'],
     queryFn: () => driverPortalApi.searchRoutes({ size: 50, sortBy: 'routeDate', sortDirection: 'ASC' }),
   });
@@ -23,13 +25,14 @@ export default function DriverRoutesPage() {
   const routes = data?.items ?? [];
 
   if (isLoading) return <LoadingState />;
-  if (isError) return <RequestError error={error} onRetry={() => void refetch()} />;
+  if (isError && !data) return <RequestError error={error} onRetry={() => void refetch()} />;
 
   return (
     <View style={styles.container}>
       <View style={styles.header}>
       </View>
       <FlatList
+        ListHeaderComponent={isError ? <RefreshNotice onRetry={() => void refetch()} /> : null}
         data={routes}
         keyExtractor={(r) => String(r.id)}
         renderItem={({ item }) => (
@@ -52,7 +55,7 @@ export default function DriverRoutesPage() {
         ListEmptyComponent={
           <EmptyState title="No routes" description="No routes assigned to you." />
         }
-        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+        refreshControl={<ScreenRefreshControl onRefresh={refetch} />}
         contentContainerStyle={[{ padding: Spacing.lg, gap: Spacing.sm }, routes.length === 0 && styles.emptyContent]}
       />
     </View>

@@ -9,6 +9,8 @@ export default function DriverLayout() {
     <RoleShell role="driver"><Tabs
       screenOptions={{
         headerShown: false,
+        animation: 'none',
+        sceneStyle: { backgroundColor: colors.background },
         tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: colors.accentForeground,
         tabBarInactiveTintColor: colors.textSecondary,

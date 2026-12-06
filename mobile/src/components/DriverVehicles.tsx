@@ -1,3 +1,5 @@
+import { RefreshNotice } from './RefreshNotice';
+import { usePullToRefresh } from '@hooks/usePullToRefresh';
 import React from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
@@ -31,6 +33,8 @@ export function DriverVehicles({ showHeading = true }: { showHeading?: boolean }
   }), []));
   const query = useQuery({ queryKey: ['driver-vehicles'], queryFn: driverPortalApi.getVehicles });
 
+  const refresh = usePullToRefresh(() => query.refetch());
+
   function detail(label: string, value: string) {
     return <View style={[styles.row, stacked && styles.stackedRow]}>
       <Text style={[styles.label, stacked && styles.stackedText]}>{label}</Text>
@@ -40,9 +44,10 @@ export function DriverVehicles({ showHeading = true }: { showHeading?: boolean }
   const vehicles = [...(query.data ?? [])].sort((a, b) => Number(b.assignedToCurrentDriver) - Number(a.assignedToCurrentDriver));
 
   return <View style={styles.section}>
+    {query.isError && query.data ? <RefreshNotice onRetry={() => void query.refetch()} /> : null}
     {showHeading && <SectionHeader title="My vehicles" />}
     {query.isLoading ? <AppCard><Text accessibilityLiveRegion="polite" style={styles.body}>Loading vehicles…</Text></AppCard>
-      : query.isError ? <AppCard style={styles.details}>
+      : query.isError && !query.data ? <AppCard style={styles.details}>
         <Text accessibilityRole="alert" style={styles.body}>{requestErrorMessage(query.error, 'Vehicles couldn’t be loaded. Try again.')}</Text>
         <AppButton label="Retry vehicles" variant="outlined" onPress={() => void query.refetch()} />
       </AppCard>
@@ -68,6 +73,6 @@ export function DriverVehicles({ showHeading = true }: { showHeading?: boolean }
               {detail('Inspection', vehicle.inspectionExpiryDate ? formatDate(vehicle.inspectionExpiryDate) : 'Not provided')}
             </View>
           </AppCard>)}
-    {!!query.data?.length && <AppButton label="Refresh vehicles" variant="outlined" loading={query.isRefetching} onPress={() => void query.refetch()} />}
+    {!!query.data?.length && <AppButton label="Refresh vehicles" variant="outlined" loading={refresh.refreshing} onPress={() => { void refresh.onRefresh().catch(() => undefined); }} />}
   </View>;
 }

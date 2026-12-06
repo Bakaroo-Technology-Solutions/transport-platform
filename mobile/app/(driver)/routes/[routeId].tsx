@@ -1,9 +1,10 @@
+import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { EmptyState } from '@components/EmptyState';
 import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
 import { RequestError } from '@components/RequestError';
 import React from 'react';
-import { StyleSheet, ScrollView, View, Text, RefreshControl } from 'react-native';
+import { StyleSheet, ScrollView, View, Text } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { driverPortalApi } from '@api/driverPortalApi';
@@ -19,7 +20,7 @@ export default function DriverRouteDetailPage() {
   const router = useRouter();
   const validRouteId = typeof routeId === 'string' && /^[1-9]\d*$/.test(routeId) && Number.isSafeInteger(Number(routeId));
 
-  const { data: route, isLoading, isError, error, refetch, isRefetching } = useQuery({
+  const { data: route, isPending: isLoading, isError, error, refetch } = useQuery({
     queryKey: ['driver-route', routeId],
     queryFn: () => driverPortalApi.getRoute(Number(routeId)),
     enabled: validRouteId,
@@ -33,7 +34,7 @@ export default function DriverRouteDetailPage() {
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+      refreshControl={<ScreenRefreshControl onRefresh={refetch} />}
     >
       <Text accessibilityRole="button" style={[styles.back, { minHeight: 48, paddingVertical: 12 }]} onPress={() => router.back()}>← Routes</Text>
 

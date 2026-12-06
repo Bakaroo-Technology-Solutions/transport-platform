@@ -66,3 +66,16 @@ it('uses separate server-filtered rider pages and opens tracking inside the ride
   expect(riderPortalApi.searchRides).toHaveBeenCalledWith(expect.objectContaining({ view: 'HISTORY', page: 0, sortDirection: 'DESC' }));
   expect(screen.queryByRole('button', { name: 'Track trip PAST-TRIP' })).toBeNull();
 });
+
+it('keeps trip tabs available while opening or switching to a slow-loading history', async () => {
+  jest.mocked(riderPortalApi.searchRides).mockImplementation(() => new Promise(() => {}));
+  renderRides(true);
+  expect(screen.getByRole('tab', { name: 'Upcoming' })).toBeTruthy();
+  expect(screen.getByRole('tab', { name: 'History' })).toBeTruthy();
+  expect(screen.getByText('Loading trips…')).toBeTruthy();
+  expect(screen.queryByText('No upcoming trips')).toBeNull();
+  fireEvent.press(screen.getByRole('tab', { name: 'History' }));
+  expect(screen.getByRole('tab', { name: 'History' })).toHaveProp('accessibilityState', { selected: true });
+  expect(screen.getByText('Loading trips…')).toBeTruthy();
+  expect(screen.queryByText('No past trips')).toBeNull();
+});

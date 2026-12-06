@@ -1,3 +1,5 @@
+import { RefreshNotice } from '@components/RefreshNotice';
+import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { DriverVehicles } from '@components/DriverVehicles';
 import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
@@ -9,7 +11,6 @@ import {
   ScrollView,
   View,
   Text,
-  RefreshControl,
   Pressable,
   useWindowDimensions,
 } from 'react-native';
@@ -36,7 +37,6 @@ export default function DriverProfilePage() {
     isError,
     error,
     refetch,
-    isRefetching,
   } = useQuery({
     queryKey: ['driver-profile'],
     queryFn: () => driverPortalApi.getProfile(),
@@ -54,7 +54,7 @@ export default function DriverProfilePage() {
           gap: isCompact ? Spacing.md : Spacing.lg,
         },
       ]}
-      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} />}
+      refreshControl={<ScreenRefreshControl onRefresh={refetch} />}
     >
       <View style={styles.hero}>
         <Text style={styles.heroName}>
@@ -75,7 +75,8 @@ export default function DriverProfilePage() {
         />
       </View>
 
-      {isError ? (
+      {isError && profile ? <RefreshNotice onRetry={() => void refetch()} /> : null}
+      {isError && !profile ? (
         <AppCard>
           <EmptyState
             actionLabel="Try again" onAction={() => void refetch()}
