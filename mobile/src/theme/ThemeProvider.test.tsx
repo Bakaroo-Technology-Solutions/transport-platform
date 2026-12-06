@@ -166,8 +166,8 @@ it('shows the current page title on signed-in subpages', async () => {
   expect(screen.getByRole('header', { name: 'My Trips' })).toBeTruthy();
   expect(screen.getByText('My Trips')).toBeTruthy();
 });
-it('keeps the Bakaroo logo on the authentication frame', async () => {
-  render(<ThemeProvider><AuthFrame title="Welcome back" description="Sign in"><Text>Login fields</Text></AuthFrame><AppearanceLoadedProbe /></ThemeProvider>);
+it('keeps the Bakaroo logo on the login frame', async () => {
+  render(<ThemeProvider><AuthFrame loginLayout title="Welcome back" description="Sign in"><Text>Login fields</Text></AuthFrame><AppearanceLoadedProbe /></ThemeProvider>);
   await waitForAppearanceLoad();
   expect(screen.getByLabelText('Bakaroo Transport logo')).toBeTruthy();
   expect(screen.queryByText('Blue Harbor Mobility')).toBeNull();

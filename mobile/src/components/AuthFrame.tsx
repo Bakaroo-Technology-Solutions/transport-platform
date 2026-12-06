@@ -11,7 +11,7 @@ export function AuthFrame({ title, description, titleAlign = 'left', children, f
   return <View style={styles.screen}>
     <FormScrollView contentContainerStyle={[styles.scroll, loginLayout && styles.loginScroll]}>
       <View style={styles.content}>
-        <BrandWordmark large={loginLayout} />
+        {loginLayout ? <BrandWordmark large /> : null}
         <View style={styles.form}>
           <View style={styles.heading}><Text accessibilityRole="header" style={[styles.title, loginLayout && styles.loginTitle, { textAlign: titleAlign }]}>{title}</Text>{description ? <Text style={[styles.description, loginLayout && styles.loginDescription]}>{description}</Text> : null}</View>
           {children}
@@ -26,14 +26,14 @@ export function AuthFrame({ title, description, titleAlign = 'left', children, f
   </View>;
 }
 const createStyles = (colors: ReturnType<typeof useBrandingColors>) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.surface },
+  screen: { flex: 1, backgroundColor: colors.background },
   scroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: Spacing.xxl, paddingTop: Spacing.lg, paddingBottom: 72 },
   loginScroll: { paddingBottom: 112 },
   content: { width: '100%', maxWidth: 420, alignSelf: 'center', gap: Spacing.lg },
   form: { gap: Spacing.lg },
   heading: { gap: Spacing.xs },
   title: { fontFamily: Typography.fontHeading, fontSize: 26, letterSpacing: -0.8, color: colors.textPrimary },
-  loginTitle: { fontFamily: Typography.fontBodyMedium },
+  loginTitle: { fontFamily: Typography.fontHeading },
   description: { fontFamily: Typography.fontBody, fontSize: Typography.sizeMd, lineHeight: 23, color: colors.textPrimary },
   loginDescription: { color: colors.textSecondary, textAlign: 'center' },
   note: { fontFamily: Typography.fontBody, fontSize: Typography.sizeSm, color: colors.textSecondary, textAlign: 'center' },

@@ -5,7 +5,7 @@ import type { BrandColors } from '@theme/branding';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { StyleSheet, View, Text, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { AppBadge } from './ui';
-import { Shadow, Spacing, Typography } from '@theme/tokens';
+import { Radius, Shadow, Spacing, Typography } from '@theme/tokens';
 import type { DriverPortalRideSummaryRecord } from '@api/driverPortalApi';
 import { formatShortDateTime } from '@utils/formatDate';
 
@@ -53,9 +53,9 @@ export function RideCard({ ride, onPress }: RideCardProps) {
 const createStyles = (colors: BrandColors) => StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
-    borderWidth: 0,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.divider,
-    borderRadius: 14,
+    borderRadius: Radius.lg,
     padding: Spacing.lg,
     gap: Spacing.sm,
     ...Shadow.card,

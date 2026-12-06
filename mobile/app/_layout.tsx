@@ -219,12 +219,10 @@ function ThemedAppRoot() {
 }
 
 function AppViewport({ children }: { children: React.ReactNode }) {
-  const segments = useSegments() as readonly string[];
   const colors = useBrandingColors();
   const { resolvedScheme } = useAppearancePreference();
-  const auth = segments[0] === '(auth)';
-  return <SafeAreaView style={{ flex: 1, width: '100%', maxWidth: 1000, alignSelf: 'center', backgroundColor: auth ? colors.surface : colors.secondaryDark }} edges={['top', 'left', 'right', 'bottom']}>
-    <StatusBar style={auth && resolvedScheme !== 'dark' ? 'dark' : 'light'} />
+  return <SafeAreaView style={{ flex: 1, width: '100%', maxWidth: 1000, alignSelf: 'center', backgroundColor: colors.surface }} edges={['top', 'left', 'right', 'bottom']}>
+    <StatusBar style={resolvedScheme !== 'dark' ? 'dark' : 'light'} />
     {children}
   </SafeAreaView>;
 }

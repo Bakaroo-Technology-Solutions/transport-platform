@@ -17,7 +17,7 @@ export default function DriverLayout() {
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
-          borderTopWidth: 0,
+          borderTopWidth: 0.5,
           height: 70,
           elevation: 0,
           shadowOpacity: 0,

@@ -29,10 +29,10 @@ export default function DriverDashboard() {
     <DashboardHeader name={session?.identity.firstName?.trim() || ''} />
     {dashboard.isError ? <AppCard><Text accessibilityRole="alert" style={styles.copy}>{data ? "Summary couldn’t be refreshed. Showing the last loaded information." : "Your summary couldn’t be loaded."}</Text><AppButton label="Retry summary" variant="ghost" onPress={() => void dashboard.refetch()} /></AppCard> : null}
     <StatsGrid items={[
-      { label: 'Trips today', value: data?.ridesToday ?? '—', icon: 'calendar-today' },
-      { label: 'Assigned trips', value: data?.assignedRides ?? '—', icon: 'car-outline' },
-      { label: 'Active routes', value: data?.activeRoutesToday ?? '—', icon: 'map-marker-path' },
-      { label: 'Compliance issues', value: data?.unresolvedComplianceIssues ?? '—', icon: 'shield-check-outline', warning: (data?.unresolvedComplianceIssues ?? 0)>0 },
+      { label: 'Trips today', value: data?.ridesToday ?? '—' },
+      { label: 'Assigned trips', value: data?.assignedRides ?? '—' },
+      { label: 'Active routes', value: data?.activeRoutesToday ?? '—' },
+      { label: 'Compliance issues', value: data?.unresolvedComplianceIssues ?? '—', warning: (data?.unresolvedComplianceIssues ?? 0)>0 },
     ]} />
     <SectionHeader title="Next trips" />
     {trips.isError && trips.data ? <Text accessibilityRole="alert" style={styles.copy}>Assignments couldn’t be refreshed. Showing the last loaded trips. Pull down to retry.</Text> : null}

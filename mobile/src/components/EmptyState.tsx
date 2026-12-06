@@ -16,15 +16,15 @@ interface EmptyStateProps {
 export function EmptyState({ title, description, actionLabel, onAction }: EmptyStateProps) {
   const colors = useBrandingColors();
   const styles = useThemedStyles(React.useCallback(colors => StyleSheet.create({
-    container: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.lg, padding: Spacing.xxxl },
-    icon: { width: 56, height: 56, borderRadius: 8, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
-    iconText: { fontSize: 28 }, title: { fontFamily: 'Manrope_700Bold', fontSize: Typography.sizeLg, color: colors.textPrimary, textAlign: 'center' },
-    description: { fontFamily: 'Inter_400Regular', fontSize: Typography.sizeMd, color: colors.textSecondary, textAlign: 'center', maxWidth: 280 },
+    container: { alignItems: 'center', justifyContent: 'center', gap: Spacing.sm, paddingVertical: Spacing.lg, paddingHorizontal: Spacing.sm },
+    icon: { width: 36, height: 36, borderRadius: 8, backgroundColor: colors.surfaceMuted, alignItems: 'center', justifyContent: 'center' },
+    iconText: { fontSize: 28 }, title: { fontFamily: 'Manrope_700Bold', fontSize: Typography.sizeMd, color: colors.textPrimary, textAlign: 'center' },
+    description: { fontFamily: 'Inter_400Regular', fontSize: Typography.sizeSm, lineHeight: 20, color: colors.textSecondary, textAlign: 'center', maxWidth: 280 },
   }), []));
   return (
     <View style={styles.container}>
       <View style={styles.icon}>
-        <MaterialCommunityIcons name="inbox-outline" size={28} color={colors.primary} />
+        <MaterialCommunityIcons name="inbox-outline" size={20} color={colors.primary} />
       </View>
       <Text style={styles.title}>{title}</Text>
       {description ? <Text style={styles.description}>{description}</Text> : null}

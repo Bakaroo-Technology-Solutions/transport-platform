@@ -4,7 +4,7 @@ import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { StyleSheet, View, Text } from 'react-native';
-import { Spacing, Typography } from '@theme/tokens';
+import { Radius, Spacing, Typography } from '@theme/tokens';
 
 interface MetricTileProps {
   label: string;
@@ -33,7 +33,7 @@ const createStyles = (colors: BrandColors) => StyleSheet.create({
     flexBasis: 120,
     backgroundColor: colors.surface,
     padding: Spacing.lg,
-    borderWidth: 0, borderColor: colors.border, borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, borderRadius: Radius.lg,
     alignItems: 'flex-start',
     gap: Spacing.xs,
     minWidth: 120,
