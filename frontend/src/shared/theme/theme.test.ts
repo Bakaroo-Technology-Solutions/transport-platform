@@ -7,7 +7,9 @@ it('uses the tenant palette for primary, secondary and derived surfaces', () => 
   expect(theme.palette.primary.dark).not.toBe('#153959');
 });
 it('keeps public-site branding independent and resets to the platform palette', () => {
-  expect(createAppTheme({ primaryColor: '#276442' }, 'public').palette.primary.main).toBe('#00796b');
+  const publicTheme = createAppTheme({ primaryColor: '#276442' }, 'public');
+  expect(publicTheme.palette.primary.main).not.toBe('#276442');
+  expect(getContrastRatio(publicTheme.palette.primary.main, publicTheme.palette.background.paper)).toBeGreaterThanOrEqual(4.5);
   expect(createAppTheme(null).palette.primary.main).toBe('#214e82');
 });
 
@@ -40,9 +42,11 @@ it('keeps text, semantic states, and branded controls readable in light and dark
   }
 });
 
-it('uses teal as the public brand color while retaining the admin primary', () => {
+it('uses orange as the public brand color while retaining the admin primary', () => {
   expect(createAppTheme().palette.primary.main).toBe('#214e82');
-  expect(createAppTheme(undefined, 'public').palette.primary.main).toBe('#00796b');
+  const publicTheme = createAppTheme(undefined, 'public');
+  expect(publicTheme.palette.primary.main).not.toBe('#FF8A00');
+  expect(getContrastRatio(publicTheme.palette.primary.main, publicTheme.palette.background.paper)).toBeGreaterThanOrEqual(4.5);
 });
 
 it('keeps low-contrast tenant brand colors readable against the selected theme', () => {

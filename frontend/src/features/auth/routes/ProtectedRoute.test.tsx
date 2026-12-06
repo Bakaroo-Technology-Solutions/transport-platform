@@ -187,13 +187,29 @@ describe('ProtectedRoute role boundaries', () => {
       isLoading: false,
       hasRole: () => true,
       session: session(['ROLE_PLATFORM_ADMIN'], null),
-      legalConsentStatus: { required: false },
-      legalConsentError: false,
+      legalConsentStatus: { required: true },
+      legalConsentError: true,
     });
 
     renderAt('/company/users');
 
     expect(screen.getByTestId('location').textContent).toBe('/platform');
+  });
+
+  it('redirects platform administrators away from the legal-consent screen', () => {
+    useAuth.mockReturnValue({
+      isAuthenticated: true,
+      isLoading: false,
+      hasRole: () => true,
+      session: session(['ROLE_PLATFORM_ADMIN'], null),
+      legalConsentStatus: { required: true },
+      legalConsentError: false,
+    });
+
+    renderAt('/account/legal-consent');
+
+    expect(screen.getByTestId('location').textContent).toBe('/platform');
+    expect(screen.queryByText('Legal acceptance')).toBeNull();
   });
 
   it('redirects a tenant administrator away from the platform workspace', () => {

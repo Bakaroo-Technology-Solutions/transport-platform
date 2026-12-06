@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 class LegalConsentFilterTest {
@@ -52,6 +53,22 @@ class LegalConsentFilterTest {
         var response = new MockHttpServletResponse();
 
         filter.doFilter(new MockHttpServletRequest("GET", "/v1/legal/consents/status"), response,
+                (request, result) -> ((jakarta.servlet.http.HttpServletResponse) result).setStatus(204));
+
+        assertEquals(204, response.getStatus());
+        verifyNoInteractions(consentService);
+    }
+
+    @Test
+    void doesNotRequireConsentFromPlatformAdministrators() throws Exception {
+        var platformAdmin = new AuthenticatedUser(
+                8L, null, "admin@example.test", "Platform", "Admin", "", true, true, false,
+                List.of(new SimpleGrantedAuthority("ROLE_PLATFORM_ADMIN")));
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(platformAdmin, null, platformAdmin.authorities()));
+        var response = new MockHttpServletResponse();
+
+        filter.doFilter(new MockHttpServletRequest("GET", "/platform/legal-documents"), response,
                 (request, result) -> ((jakarta.servlet.http.HttpServletResponse) result).setStatus(204));
 
         assertEquals(204, response.getStatus());

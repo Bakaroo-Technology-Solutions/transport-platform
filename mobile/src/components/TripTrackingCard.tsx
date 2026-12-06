@@ -1,5 +1,6 @@
 import { travelledPathSegments, travelledPathRegion, type TravelledPoint } from '@utils/travelledPath';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { usePullToRefresh } from '@hooks/usePullToRefresh';
 import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
 import { StyleSheet, Text, View } from 'react-native';
@@ -21,7 +22,7 @@ interface TripTrackingCardProps {
   pickupAddress?: string | null;
   dropoffAddress?: string | null;
   rideStatus?: string;
-  onRefresh?: () => void;
+  onRefresh?: () => void | Promise<unknown>;
   refreshing?: boolean;
   error?: boolean;
   autoShowMap?: boolean;
@@ -41,9 +42,11 @@ function formatSpeed(speedMps?: number | null) {
   return `${(speedMps * 3.6).toFixed(1)} km/h`;
 }
 
+const EMPTY_HISTORY: TravelledPoint[] = [];
+
 export function TripTrackingCard({
   title = 'Route Tracking',
-  history = [],
+  history = EMPTY_HISTORY,
   historyError = false,
   snapshot,
   pickupAddress,
@@ -66,16 +69,22 @@ export function TripTrackingCard({
   const validLocation = snapshot != null && isValidLocation(snapshot);
   const mapVisible = autoShowMap || showMap;
   const riderPickedUp = rideStatus === 'PICKED_UP';
-  const segments = travelledPathSegments(history);
-  const pathPoints = segments.flat();
-  const mapRegion = travelledPathRegion([...pathPoints, ...(validLocation && snapshot ? [snapshot] : [])]);
+  const segments = useMemo(() => travelledPathSegments(history), [history]);
+  const latitude = validLocation ? snapshot?.latitude : undefined;
+  const longitude = validLocation ? snapshot?.longitude : undefined;
+  const mapRegion = useMemo(() => travelledPathRegion([
+    ...segments.flat(),
+    ...(latitude != null && longitude != null ? [{ latitude, longitude }] : []),
+  ]), [segments, latitude, longitude]);
+  const manualRefresh = usePullToRefresh(() => Promise.resolve(onRefresh?.()));
 
   const refreshControl = onRefresh ? (
     <AppButton
       label="Refresh"
       accessibilityLabel="Refresh Tracking"
-      onPress={onRefresh}
-      loading={refreshing}
+      onPress={() => { void manualRefresh.onRefresh().catch(() => undefined); }}
+      loading={manualRefresh.refreshing}
+      disabled={refreshing}
       variant="outlined"
       size="sm"
     />

@@ -1,3 +1,4 @@
+import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { TripContactCard } from '@components/TripContactCard';
 import * as Location from 'expo-location';
 import {tripEvidenceApi} from '@api/tripEvidenceApi';
@@ -16,7 +17,6 @@ import {
   View,
   Text,
   Alert,
-  RefreshControl,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -69,7 +69,7 @@ export default function DriverRideDetailPage() {
   const [odometerMiles, setOdometerMiles] = React.useState('');
   const [deliveryReady,setDeliveryReady]=React.useState(false);
 
-  const { data: serverRide, isLoading, isError, error, refetch, isRefetching } = useQuery({
+  const { data: serverRide, isPending: isLoading, isError, error, refetch, isRefetching } = useQuery({
     queryKey: ['driver-ride', rideId],
     ...foregroundTripRefreshOptions,
     queryFn: () => driverPortalApi.getRide(Number(rideId)),
@@ -248,7 +248,7 @@ export default function DriverRideDetailPage() {
     <FormScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refreshTrip()} />}
+      refreshControl={<ScreenRefreshControl onRefresh={refreshTrip} />}
     >
       <View style={styles.heroCard}>
         <View style={styles.heroTopRow}>
@@ -375,7 +375,7 @@ export default function DriverRideDetailPage() {
         error={locationError}
         pickupAddress={ride.pickupAddress}
         dropoffAddress={ride.dropoffAddress}
-        onRefresh={() => void refreshTrip()}
+        onRefresh={refreshTrip}
         refreshing={locationRefreshing || historyRefreshing || isRefetching}
       />
       )}

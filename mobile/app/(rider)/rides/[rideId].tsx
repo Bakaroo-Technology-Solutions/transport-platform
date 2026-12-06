@@ -1,3 +1,4 @@
+import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { TripContactCard } from '@components/TripContactCard';
 import { requestErrorMessage } from '@utils/requestError';
 import {TripDeliveryEvidence} from '@components/TripDeliveryEvidence';
@@ -9,7 +10,7 @@ import type { BrandColors } from '@theme/branding';
 import { SupportContact } from '@components/SupportContact';
 import { RequestError } from '@components/RequestError';
 import React from 'react';
-import { StyleSheet, View, Text, Alert, RefreshControl } from 'react-native';
+import { StyleSheet, View, Text, Alert } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { riderPortalApi } from '@api/riderPortalApi';
@@ -30,7 +31,7 @@ export default function RiderRideDetailPage() {
   const qc = useQueryClient();
   const [reason, setReason] = React.useState('');
 
-  const { data: ride, isLoading, isError, error, refetch, isRefetching } = useQuery({
+  const { data: ride, isPending: isLoading, isError, error, refetch, isRefetching } = useQuery({
     queryKey: ['rider-ride', rideId],
     ...foregroundTripRefreshOptions,
     queryFn: () => riderPortalApi.getRide(Number(rideId)),
@@ -90,7 +91,7 @@ export default function RiderRideDetailPage() {
     <FormScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refreshTrip()} />}
+      refreshControl={<ScreenRefreshControl onRefresh={refreshTrip} />}
     >
       <View style={styles.heroCard}>
         <Text style={styles.heroTitle}>Trip summary</Text>
@@ -130,7 +131,7 @@ export default function RiderRideDetailPage() {
         error={locationError && isTrackableTrip(ride.status)}
         pickupAddress={ride.pickupAddress}
         dropoffAddress={ride.dropoffAddress}
-        onRefresh={() => void refreshTrip()}
+        onRefresh={refreshTrip}
         refreshing={locationRefreshing || historyRefreshing || isRefetching}
       />
       )}

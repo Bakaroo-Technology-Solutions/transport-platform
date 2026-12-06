@@ -1,5 +1,6 @@
 jest.mock('@components/TripDeliveryEvidence', () => ({TripDeliveryEvidence: () => null}));
 import React from 'react';
+import { RefreshControl } from 'react-native';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import RiderRideDetailPage from '../../../app/(rider)/rides/[rideId]';
@@ -101,7 +102,7 @@ it('refreshes active tracking automatically, pauses while hidden, and stops afte
   view.rerender(<QueryClientProvider client={client}><GuardianRideDetailPage /></QueryClientProvider>);
   await waitFor(() => expect(riderPortalApi.getRideLocationSnapshot).toHaveBeenCalledTimes(hiddenCalls + 1));
   jest.mocked(riderPortalApi.getRide).mockResolvedValue({ ...ride, status: 'COMPLETED' } as never);
-  fireEvent.press(screen.getByRole('button', { name: 'Refresh' }));
+  fireEvent(screen.UNSAFE_getByType(RefreshControl), 'refresh');
   await waitFor(() => expect(screen.queryByTestId('ride-location-map')).toBeNull());
   const calls = jest.mocked(riderPortalApi.getRideLocationSnapshot).mock.calls.length;
   await act(async () => { await jest.advanceTimersByTimeAsync(45000); });

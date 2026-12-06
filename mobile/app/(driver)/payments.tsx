@@ -1,6 +1,8 @@
+import { RefreshNotice } from '@components/RefreshNotice';
+import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { formatDate } from '../../src/utils/formatDate';
 import React from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { driverPortalApi } from '@api/driverPortalApi';
 import { AppCard } from '@components/ui';
@@ -39,14 +41,15 @@ export default function DriverPaymentsPage() {
   const payments = useQuery({ queryKey: ['driver-payments'], queryFn: driverPortalApi.getPayments });
 
   if (payments.isLoading) return <LoadingState />;
-  if (payments.isError || !payments.data) return <RequestError error={payments.error} onRetry={() => void payments.refetch()} />;
+  if (!payments.data) return <RequestError error={payments.error} onRetry={() => void payments.refetch()} />;
 
   const { currency, earnedTotal, pendingTotal, pendingReviewTotal, entries } = payments.data;
   return <ScrollView
     style={styles.screen}
     contentContainerStyle={styles.content}
-    refreshControl={<RefreshControl refreshing={payments.isRefetching} onRefresh={() => { void payments.refetch(); void payouts.refetch(); }} />}
+    refreshControl={<ScreenRefreshControl onRefresh={() => Promise.allSettled([payments.refetch(), payouts.refetch()])} />}
   >
+    {payments.isError ? <RefreshNotice onRetry={() => void payments.refetch()} /> : null}
     <View style={styles.summary}>
       <AppCard style={styles.summaryCard}>
         <Text style={styles.label}>Approved earnings</Text>
@@ -61,7 +64,7 @@ export default function DriverPaymentsPage() {
         <Text style={styles.amount}>{pendingTotal}</Text>
       </AppCard>
     </View>
-    {payouts.isError ? <RequestError error={payouts.error} onRetry={() => void payouts.refetch()} /> : null}
+    {payouts.isError ? <RefreshNotice onRetry={() => void payouts.refetch()} /> : null}
     {payouts.data && <AppCard>
       <Text style={styles.itemTitle}>Payouts</Text>
       <Text style={styles.itemDetail}>Paid: {formatCurrency(payouts.data.paidAmount, currency)}</Text>

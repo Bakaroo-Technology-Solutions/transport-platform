@@ -1,7 +1,8 @@
+import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@auth/AuthContext';
 import { mobileRoleGroup } from '@auth/access';
-import { Alert, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -31,7 +32,7 @@ export default function NotificationsScreen() {
     {items.some(item => item.readStatus === 'UNREAD') && <View style={styles.header}>
       <AppButton label="Mark all read" variant="ghost" loading={mark.isPending} onPress={() => mark.mutate(null)} />
     </View>}
-    <FlatList data={items} keyExtractor={item => String(item.id)} refreshControl={<RefreshControl refreshing={query.isRefetching && !query.isFetchingNextPage} onRefresh={() => void query.refetch()} />}
+    <FlatList data={items} keyExtractor={item => String(item.id)} refreshControl={<ScreenRefreshControl onRefresh={() => query.refetch()} />}
       contentContainerStyle={styles.list} ItemSeparatorComponent={() => <View style={{ height: Spacing.md }} />}
       renderItem={({ item }) => <AppCard style={item.readStatus === 'UNREAD' ? styles.unread : styles.item}>
         <View style={styles.metaRow}><AppBadge status={item.notificationType} /><Text style={styles.date}>{formatShortDateTime(item.sentAt ?? item.createdAt)}</Text></View>

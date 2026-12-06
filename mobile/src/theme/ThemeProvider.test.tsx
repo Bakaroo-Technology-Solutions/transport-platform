@@ -79,15 +79,15 @@ it('uses the dark palette when the device is in dark mode', async () => {
   expect(resolvePaperPalette('light')).toEqual(LightColors);
 });
 it('keeps theme text, badges, and action labels readable in both palettes', () => {
-  expect(LightColors.accent).toBe('#00796b');
-  expect(DarkColors.accent).toBe('#4db6ac');
+  expect(LightColors.accent).toBe('#FF8A00');
+  expect(DarkColors.accent).toBe('#FF8A00');
   for (const colors of [LightColors, DarkColors]) {
     for (const background of [colors.background, colors.surface, colors.surfaceMuted]) {
       expect(contrastRatio(colors.textPrimary, background)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(colors.textSecondary, background)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(colors.primary, background)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(colors.secondary, background)).toBeGreaterThanOrEqual(4.5);
-      expect(contrastRatio(colors.accent, background)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(colors.accentForeground, background)).toBeGreaterThanOrEqual(4.5);
       expect(contrastRatio(colors.error, background)).toBeGreaterThanOrEqual(4.5);
     }
     expect(contrastRatio(colors.textInverse, colors.surfaceStrong)).toBeGreaterThanOrEqual(4.5);
@@ -166,8 +166,8 @@ it('shows the current page title on signed-in subpages', async () => {
   expect(screen.getByRole('header', { name: 'My Trips' })).toBeTruthy();
   expect(screen.getByText('My Trips')).toBeTruthy();
 });
-it('keeps the Bakaroo logo on the authentication frame', async () => {
-  render(<ThemeProvider><AuthFrame title="Welcome back" description="Sign in"><Text>Login fields</Text></AuthFrame><AppearanceLoadedProbe /></ThemeProvider>);
+it('keeps the Bakaroo logo on the login frame', async () => {
+  render(<ThemeProvider><AuthFrame loginLayout title="Welcome back" description="Sign in"><Text>Login fields</Text></AuthFrame><AppearanceLoadedProbe /></ThemeProvider>);
   await waitForAppearanceLoad();
   expect(screen.getByLabelText('Bakaroo Transport logo')).toBeTruthy();
   expect(screen.queryByText('Blue Harbor Mobility')).toBeNull();

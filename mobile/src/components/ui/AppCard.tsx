@@ -16,8 +16,8 @@ export function AppCard({ children, style, noBorder, density = 'comfortable', va
     card: {
       backgroundColor: colors.surface,
       borderRadius: Radius.lg,
-      borderWidth: 0,
-      borderColor: colors.divider,
+      borderWidth: 1,
+      borderColor: colors.border,
       ...Shadow.card,
     },
     subtle: {
