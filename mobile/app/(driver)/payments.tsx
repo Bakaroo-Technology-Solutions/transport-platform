@@ -64,7 +64,10 @@ export default function DriverPaymentsPage() {
         <Text style={styles.amount}>{pendingTotal}</Text>
       </AppCard>
     </View>
-    {payouts.isError ? <RefreshNotice onRetry={() => void payouts.refetch()} /> : null}
+    {payouts.isError ? payouts.data
+      ? <RefreshNotice onRetry={() => void payouts.refetch()} />
+      : <RequestError error={payouts.error} onRetry={() => void payouts.refetch()} />
+      : null}
     {payouts.data && <AppCard>
       <Text style={styles.itemTitle}>Payouts</Text>
       <Text style={styles.itemDetail}>Paid: {formatCurrency(payouts.data.paidAmount, currency)}</Text>

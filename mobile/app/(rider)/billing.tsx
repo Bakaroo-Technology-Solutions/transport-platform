@@ -75,7 +75,7 @@ export default function RiderBillingPage() {
           <SupportContact />
       </DetailSheet>
 
-      {(invError || payError) ? <RefreshNotice onRetry={() => { void refetchInv(); void refetchPay(); }} /> : null}
+      {((invError && !!inv) || (payError && !!pay)) ? <RefreshNotice onRetry={() => { void refetchInv(); void refetchPay(); }} /> : null}
       <SupportContact />
       <Text style={styles.groupHeading}>Invoices</Text>
       {invLoading ? <AppCard><Text style={styles.meta}>Loading invoices…</Text></AppCard> : invError && !inv ? <RequestError message="Invoices couldn’t be loaded." onRetry={() => void refetchInv()} /> : invoices.length === 0 ? (
