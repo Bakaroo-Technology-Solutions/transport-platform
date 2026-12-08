@@ -1,10 +1,10 @@
+import { screenPresentation } from '@theme/screenPresentation';
 import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { TripContactCard } from '@components/TripContactCard';
 import { requestErrorMessage } from '@utils/requestError';
 import {TripDeliveryEvidence} from '@components/TripDeliveryEvidence';
 import { useTripScreenVisible, foregroundTripRefreshOptions } from '@hooks/useTripScreenVisible';
 import { FormScrollView } from '@components/FormScrollView';
-import { isTrackableTrip } from '@utils/tripPresentation';
 import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
 import { SupportContact } from '@components/SupportContact';
@@ -14,7 +14,6 @@ import { StyleSheet, View, Text, Alert } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { riderPortalApi } from '@api/riderPortalApi';
-import { TripTrackingCard } from '@components/TripTrackingCard';
 import { AppBadge, AppButton, AppInput } from '@components/ui';
 import { LoadingState } from '@components/LoadingState';
 import { Spacing, Typography } from '@theme/tokens';
@@ -31,38 +30,16 @@ export default function RiderRideDetailPage() {
   const qc = useQueryClient();
   const [reason, setReason] = React.useState('');
 
-  const { data: ride, isPending: isLoading, isError, error, refetch, isRefetching } = useQuery({
+  const { data: ride, isPending: isLoading, isError, error, refetch } = useQuery({
     queryKey: ['rider-ride', rideId],
     ...foregroundTripRefreshOptions,
     queryFn: () => riderPortalApi.getRide(Number(rideId)),
     enabled: screenVisible && validRideId,
   });
 
-  const {
-    data: locationSnapshot,
-    refetch: refetchLocationSnapshot,
-    isRefetching: locationRefreshing,
-    isError: locationError,
-  } = useQuery({
-    queryKey: ['rider-ride-location', rideId],
-    queryFn: () => riderPortalApi.getRideLocationSnapshot(Number(rideId)),
-    enabled: screenVisible && !!ride && !isError && isTrackableTrip(ride.status),
-    ...foregroundTripRefreshOptions,
-  });
-
-  const { data: locationHistory, refetch: refetchHistory, isFetching: historyRefreshing, isError: historyError } = useQuery({
-    queryKey: ['rider-ride-location-history', rideId],
-    queryFn: () => riderPortalApi.getRideLocationHistory(Number(rideId)),
-    enabled: screenVisible && !!ride && !isError && isTrackableTrip(ride.status),
-    ...foregroundTripRefreshOptions,
-  });
-
   async function refreshTrip() {
     if (!screenVisible) return;
-    const result = await refetch();
-    if (result.data && isTrackableTrip(result.data.status)) {
-      await Promise.all([refetchLocationSnapshot(), refetchHistory()]);
-    }
+    await refetch();
   }
 
   const { mutate: cancel, isPending } = useMutation({
@@ -87,7 +64,7 @@ export default function RiderRideDetailPage() {
 
   const canCancel = CANCELLABLE.has(ride.status);
 
-  return (
+  const details = (
     <FormScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
@@ -106,7 +83,7 @@ export default function RiderRideDetailPage() {
       <Text accessibilityRole="button" style={[styles.back, { minHeight: 48, paddingVertical: 12 }]} onPress={() => router.back()}>← My Rides</Text>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>SCHEDULE</Text>
+        <Text accessibilityRole="header" style={styles.sectionTitle}>SCHEDULE</Text>
         <Row label="Pickup" value={formatShortDateTime(ride.scheduledPickupAt)} />
         {ride.scheduledDropoffAt ? (
           <Row label="Drop-off" value={formatShortDateTime(ride.scheduledDropoffAt)} />
@@ -114,31 +91,18 @@ export default function RiderRideDetailPage() {
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>ROUTE</Text>
+        <Text accessibilityRole="header" style={styles.sectionTitle}>ROUTE</Text>
         <Row label="From" value={ride.pickupAddress ?? '—'} />
         <Row label="To" value={ride.dropoffAddress ?? '—'} />
       </View>
 
       <TripContactCard title="Driver" name={ride.driverName} phone={ride.driverPhone} callLabel="Call driver" emptyLabel="Driver details not available yet" />
       <TripDeliveryEvidence rideId={ride.id} status={ride.status} destination={ride.dropoffAddress ?? undefined} />
-      {isTrackableTrip(ride.status) && (
-<TripTrackingCard
-        title="Trip Tracking"
-        history={locationHistory ?? []}
-        historyError={historyError}
-        snapshot={isTrackableTrip(ride.status) ? locationSnapshot ?? null : null}
-        rideStatus={ride.status}
-        error={locationError && isTrackableTrip(ride.status)}
-        pickupAddress={ride.pickupAddress}
-        dropoffAddress={ride.dropoffAddress}
-        onRefresh={refreshTrip}
-        refreshing={locationRefreshing || historyRefreshing || isRefetching}
-      />
-      )}
+
 
       {ride.guardianName ? (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>GUARDIAN</Text>
+          <Text accessibilityRole="header" style={styles.sectionTitle}>GUARDIAN</Text>
           <Row label="Name" value={ride.guardianName} />
         </View>
       ) : null}
@@ -161,6 +125,8 @@ export default function RiderRideDetailPage() {
       <SupportContact />
     </FormScrollView>
   );
+  return details;
+
 }
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -176,13 +142,7 @@ function Row({ label, value }: { label: string; value: string }) {
 const createStyles = (colors: BrandColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   content: { padding: Spacing.lg, gap: Spacing.lg },
-  heroCard: {
-    backgroundColor: colors.surface,
-    borderWidth: 0, borderColor: colors.border,
-    borderRadius: 14,
-    padding: Spacing.lg,
-    gap: Spacing.xs,
-  },
+  heroCard: screenPresentation(colors).summary,
   heroTitle: {
     fontFamily: 'Inter_700Bold',
     fontSize: Typography.sizeSm,
@@ -205,7 +165,7 @@ const createStyles = (colors: BrandColors) => StyleSheet.create({
   },
   back: { fontFamily: 'Inter_700Bold', fontSize: Typography.sizeSm, color: colors.primary },
   section: { borderWidth: 0, borderColor: colors.border, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.surface },
-  sectionTitle: { fontFamily: 'Inter_700Bold', fontSize: Typography.sizeXs, color: colors.textSecondary, letterSpacing: 0.5, padding: Spacing.md, borderBottomWidth: 1, borderBottomColor: colors.divider, backgroundColor: colors.surfaceMuted },
+  sectionTitle: screenPresentation(colors).sectionTitle,
   actionRow: {
     flexDirection: 'row',
     gap: Spacing.sm,

@@ -13,6 +13,8 @@ export default function RiderLayout() {
         sceneStyle: { backgroundColor: colors.background },
         tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: colors.accentForeground,
+        tabBarActiveBackgroundColor: colors.warningSoft,
+        tabBarItemStyle: { borderRadius: 12, marginHorizontal: 3 },
         tabBarInactiveTintColor: colors.textSecondary,
         tabBarStyle: {
           backgroundColor: colors.surface,

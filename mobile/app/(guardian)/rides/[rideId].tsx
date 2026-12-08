@@ -1,3 +1,5 @@
+import { LiveTripLayout } from '@components/LiveTripLayout';
+import { screenPresentation } from '@theme/screenPresentation';
 import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { TripContactCard } from '@components/TripContactCard';
 import {TripDeliveryEvidence} from '@components/TripDeliveryEvidence';
@@ -67,7 +69,7 @@ export default function GuardianRideDetailPage() {
 	if (isLoading) return <LoadingState />;
   if (isError || !ride) return <RequestError error={error} onRetry={() => void refetch()} />;
 
-	return (
+	const details = (
 		<ScrollView
 			style={styles.container}
 			contentContainerStyle={styles.content}
@@ -85,19 +87,7 @@ export default function GuardianRideDetailPage() {
 
       <TripContactCard title="Driver" name={ride.driverName} phone={ride.driverPhone} callLabel="Call driver" emptyLabel="Driver details not available yet" />
       <TripDeliveryEvidence rideId={ride.id} status={ride.status} destination={ride.dropoffAddress ?? undefined} />
-      {trackingActive ? <TripTrackingCard
-        title="Driver location"
-        history={locationHistory ?? []}
-        historyError={historyError}
-        snapshot={locationSnapshot ?? null}
-        autoShowMap
-        rideStatus={ride.status}
-        error={locationError}
-        pickupAddress={ride.pickupAddress}
-        dropoffAddress={ride.dropoffAddress}
-        onRefresh={refreshTrip}
-        refreshing={locationRefreshing || historyRefreshing || isRefetching}
-      /> : isTrackableTrip(ride.status) ? <AppButton
+      {!trackingActive && isTrackableTrip(ride.status) ? <AppButton
         label="Track"
         leftIcon="map-marker-radius-outline"
         accessibilityHint="Shows the assigned driver's location on an embedded map"
@@ -111,7 +101,7 @@ export default function GuardianRideDetailPage() {
 			</AppCard>
 
 			<AppCard style={styles.routeCard}>
-				<Text style={styles.sectionTitle}>Route</Text>
+				<Text accessibilityRole="header" style={styles.sectionTitle}>Route</Text>
 				<Text style={styles.routeText}>{ride.pickupAddress ?? 'Pickup TBD'}</Text>
 				<Text style={styles.routeText}>{ride.dropoffAddress ?? 'Drop-off TBD'}</Text>
 			</AppCard>
@@ -129,18 +119,18 @@ export default function GuardianRideDetailPage() {
             <SupportContact />
 		</ScrollView>
 	);
+  return trackingActive ? <LiveTripLayout key={ride.id} ride={ride} map={<TripTrackingCard
+    mapOnly autoShowMap rideStatus={ride.status} snapshot={locationSnapshot ?? null}
+    history={locationHistory ?? []} historyError={historyError} error={locationError}
+    onRefresh={refreshTrip} refreshing={locationRefreshing || historyRefreshing || isRefetching}
+  />}>{details}</LiveTripLayout> : details;
+
 }
 
 const createStyles = (colors: BrandColors) => StyleSheet.create({
 	container: { flex: 1, backgroundColor: colors.background },
 	content: { padding: Spacing.lg, gap: Spacing.lg },
-	heroCard: {
-		backgroundColor: colors.surface,
-    borderWidth: 0, borderColor: colors.border,
-		borderRadius: 14,
-		padding: Spacing.lg,
-		gap: Spacing.xs,
-	},
+	heroCard: screenPresentation(colors).summary,
 	heroTitle: { fontFamily: 'Inter_700Bold', fontSize: Typography.sizeSm, color: colors.textPrimary },
 	heroRide: { fontFamily: 'Manrope_700Bold', fontSize: Typography.sizeXl, color: colors.textPrimary },
 	heroMetaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, justifyContent: 'space-between', alignItems: 'center' },
@@ -150,7 +140,7 @@ const createStyles = (colors: BrandColors) => StyleSheet.create({
 	personTitle: { fontFamily: 'Inter_700Bold', fontSize: Typography.sizeSm, color: colors.textSecondary, textTransform: 'uppercase' },
 	personText: { fontFamily: 'Inter_400Regular', fontSize: Typography.sizeSm, color: colors.textPrimary },
 	routeCard: { gap: Spacing.xs },
-	sectionTitle: { fontFamily: 'Inter_700Bold', fontSize: Typography.sizeSm, color: colors.textSecondary, textTransform: 'uppercase' },
+	sectionTitle: screenPresentation(colors).sectionTitle,
 	routeText: { fontFamily: 'Inter_400Regular', fontSize: Typography.sizeSm, color: colors.textPrimary },
 	actionRow: { flexDirection: 'row', gap: Spacing.sm },
 	actionSlot: { flex: 1 },

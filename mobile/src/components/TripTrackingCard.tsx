@@ -26,6 +26,7 @@ interface TripTrackingCardProps {
   refreshing?: boolean;
   error?: boolean;
   autoShowMap?: boolean;
+  mapOnly?: boolean;
 }
 
 function isValidLocation(snapshot: NonNullable<TripTrackingCardProps['snapshot']>) {
@@ -56,6 +57,7 @@ export function TripTrackingCard({
   refreshing = false,
   error = false,
   autoShowMap = false,
+  mapOnly = false,
 }: TripTrackingCardProps) {
   const styles = useThemedStyles(createStyles);
   const [showMap, setShowMap] = useState(false);
@@ -67,7 +69,7 @@ export function TripTrackingCard({
   }, []);
   const ageMinutes = snapshot ? Math.max(0, Math.floor((now - Date.parse(snapshot.capturedAt)) / 60000)) : null;
   const validLocation = snapshot != null && isValidLocation(snapshot);
-  const mapVisible = autoShowMap || showMap;
+  const mapVisible = mapOnly || autoShowMap || showMap;
   const riderPickedUp = rideStatus === 'PICKED_UP';
   const segments = useMemo(() => travelledPathSegments(history), [history]);
   const latitude = validLocation ? snapshot?.latitude : undefined;
@@ -90,19 +92,12 @@ export function TripTrackingCard({
     />
   ) : null;
 
-  return (
-    <View style={styles.section}>
-      <View style={styles.header}>
-        <Text style={styles.sectionTitle}>{title}</Text>
-        {!mapVisible ? refreshControl : null}
-      </View>
-      <View style={styles.body}>
-        {mapVisible ? (
-          <View style={styles.mapContainer}>
+  const map = (
+    <View style={[styles.mapContainer, mapOnly && styles.fullMap]}>
           <MapView
             accessibilityLabel="Map showing the latest shared ride location"
             testID="ride-location-map"
-            style={styles.map}
+            style={[styles.map, mapOnly && styles.fullMap]}
             region={mapRegion}
             mapType="standard"
             showsUserLocation={false}
@@ -126,7 +121,28 @@ export function TripTrackingCard({
           </MapView>
           {onRefresh ? <View style={styles.mapRefresh}>{refreshControl}</View> : null}
           </View>
-        ) : null}
+  );
+  if (mapOnly) return <View style={styles.fullMap}>
+    {map}
+    <View style={styles.mapNotice} pointerEvents="none">
+      <Text accessibilityRole={error ? 'alert' : 'text'} style={styles.emptyText}>{error
+        ? 'Location updates could not be loaded. Check your connection and refresh tracking.'
+        : !snapshot ? 'Waiting for the driver’s first location update.'
+        : !validLocation ? 'The latest location cannot be shown on the map.'
+        : ageMinutes != null && ageMinutes >= 2 ? `Location may be stale (${ageMinutes} minutes ago).`
+        : riderPickedUp ? 'The rider is on board. The pin shows the assigned driver’s latest reported location.' : 'Latest reported driver location'}</Text>
+      {historyError ? <Text style={styles.emptyText}>The recorded path could not be loaded. Press Refresh to try again.</Text> : null}
+    </View>
+  </View>;
+
+  return (
+    <View style={styles.section}>
+      <View style={styles.header}>
+        <Text style={styles.sectionTitle}>{title}</Text>
+        {!mapVisible ? refreshControl : null}
+      </View>
+      <View style={styles.body}>
+        {mapVisible ? map : null}
         {mapVisible ? <Text style={styles.emptyText}>
           {historyError ? 'The recorded path could not be loaded. Press Refresh to try again.'
             : segments.length ? 'Recorded route. Gaps indicate missing location updates.'
@@ -192,6 +208,8 @@ const createStyles = (colors: BrandColors) => StyleSheet.create({
     backgroundColor: colors.surfaceMuted,
   },
   path: { color: colors.primary },
+  fullMap: { flex: 1, width: '100%', height: '100%', borderRadius: 0 },
+  mapNotice: { position: 'absolute', left: Spacing.sm, bottom: Spacing.sm, right: Spacing.sm, borderRadius: 8, padding: Spacing.sm, backgroundColor: colors.surface },
   mapContainer: { position: 'relative' },
   mapRefresh: { position: 'absolute', top: Spacing.sm, right: Spacing.sm },
   sectionTitle: {

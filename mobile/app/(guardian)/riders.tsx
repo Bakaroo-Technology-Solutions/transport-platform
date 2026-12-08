@@ -28,8 +28,6 @@ export default function GuardianRidersPage() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.headerCard}>
-      </View>
       <FlatList
         ListHeaderComponent={isError ? <RefreshNotice onRetry={() => void refetch()} /> : null}
         data={riders}
@@ -78,13 +76,6 @@ function Tag({ label }: { label: string }) {
 
 const createStyles = (colors: BrandColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  headerCard: {
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.lg,
-    paddingBottom: Spacing.sm,
-    borderBottomWidth: 0,
-    backgroundColor: colors.primarySoft,
-  },
   listContent: { paddingTop: Spacing.md },
   card: { gap: Spacing.xs },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, justifyContent: 'space-between', alignItems: 'center' },

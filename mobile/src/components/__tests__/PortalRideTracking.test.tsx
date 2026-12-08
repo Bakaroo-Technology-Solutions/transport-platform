@@ -1,6 +1,5 @@
 jest.mock('@components/TripDeliveryEvidence', () => ({TripDeliveryEvidence: () => null}));
 import React from 'react';
-import { RefreshControl } from 'react-native';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import RiderRideDetailPage from '../../../app/(rider)/rides/[rideId]';
@@ -24,7 +23,7 @@ it.each([
   ['guardian', GuardianRideDetailPage, 'COMPLETED', false],
   ['rider', RiderRideDetailPage, 'CANCELLED', false],
   ['guardian', GuardianRideDetailPage, 'DROPPED_OFF', false],
-  ['rider', RiderRideDetailPage, 'PICKED_UP', true],
+  ['rider', RiderRideDetailPage, 'PICKED_UP', false],
   ['guardian', GuardianRideDetailPage, 'DRIVER_EN_ROUTE', true],
 ] as const)('%s tracking matches the %s trip lifecycle', async (_role, Page, status, active) => {
   jest.mocked(riderPortalApi.getRide).mockResolvedValue({ id: 10, rideNumber: 'TRIP-10', status, scheduledPickupAt: '2026-11-13T12:00:00', pickupAddress: 'Pickup', dropoffAddress: 'Destination' } as never);
@@ -102,7 +101,8 @@ it('refreshes active tracking automatically, pauses while hidden, and stops afte
   view.rerender(<QueryClientProvider client={client}><GuardianRideDetailPage /></QueryClientProvider>);
   await waitFor(() => expect(riderPortalApi.getRideLocationSnapshot).toHaveBeenCalledTimes(hiddenCalls + 1));
   jest.mocked(riderPortalApi.getRide).mockResolvedValue({ ...ride, status: 'COMPLETED' } as never);
-  fireEvent(screen.UNSAFE_getByType(RefreshControl), 'refresh');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Refresh Tracking' }).props.accessibilityState?.disabled).toBeFalsy());
+  fireEvent.press(screen.getByRole('button', { name: 'Refresh Tracking' }));
   await waitFor(() => expect(screen.queryByTestId('ride-location-map')).toBeNull());
   const calls = jest.mocked(riderPortalApi.getRideLocationSnapshot).mock.calls.length;
   await act(async () => { await jest.advanceTimersByTimeAsync(45000); });
@@ -127,4 +127,33 @@ it.each([RiderRideDetailPage, GuardianRideDetailPage])('rejects malformed trip l
   render(<QueryClientProvider client={client}><Page /></QueryClientProvider>);
   expect(screen.getByText('This trip link is invalid. Open a trip from your list.')).toBeTruthy();
   expect(riderPortalApi.getRide).not.toHaveBeenCalled();
+});
+
+
+it.each([GuardianRideDetailPage])('keeps the map mounted while opening and closing full trip details', async Page => {
+  mockParams = { rideId: '10', track: '1' };
+  jest.mocked(riderPortalApi.getRide).mockResolvedValue({ id: 10, rideNumber: 'TRIP-10', status: 'PICKED_UP', riderName: 'Olivia Parker', driverName: 'Mason Sullivan', scheduledPickupAt: '2026-11-13T12:00:00', pickupAddress: 'Pickup', dropoffAddress: 'Destination' } as never);
+  jest.mocked(riderPortalApi.getRideLocationSnapshot).mockResolvedValue(null);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  clients.push(client);
+  render(<QueryClientProvider client={client}><Page /></QueryClientProvider>);
+  const map = await screen.findByTestId('ride-location-map');
+  expect(screen.getByText('Rider: Olivia Parker · Driver: Mason Sullivan')).toBeTruthy();
+  expect(screen.queryByText('Destination')).toBeNull();
+  fireEvent.press(screen.getByRole('button', { name: 'View trip details' }));
+  expect(screen.getByText('Destination')).toBeTruthy();
+  fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+  expect(screen.queryByText('Destination')).toBeNull();
+  expect(screen.getByTestId('ride-location-map')).toBe(map);
+});
+
+it('shows rider trip details without a map or location requests', async () => {
+  jest.mocked(riderPortalApi.getRide).mockResolvedValue({ id: 10, rideNumber: 'TRIP-10', status: 'PICKED_UP', scheduledPickupAt: '2026-11-13T12:00:00', dropoffAddress: 'Destination' } as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  clients.push(client);
+  render(<QueryClientProvider client={client}><RiderRideDetailPage /></QueryClientProvider>);
+  expect(await screen.findByText('Destination')).toBeTruthy();
+  expect(screen.queryByTestId('ride-location-map')).toBeNull();
+  expect(riderPortalApi.getRideLocationSnapshot).not.toHaveBeenCalled();
+  expect(riderPortalApi.getRideLocationHistory).not.toHaveBeenCalled();
 });

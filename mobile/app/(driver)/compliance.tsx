@@ -1,3 +1,4 @@
+import { screenPresentation } from '@theme/screenPresentation';
 import { RefreshNotice } from '@components/RefreshNotice';
 import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { documentContentType } from '@utils/documentContentType';
@@ -115,7 +116,7 @@ export default function DriverCompliancePage() {
 
       {(data?.issues ?? []).length > 0 && (
         <>
-          <Text style={styles.groupHeading}>Open Issues</Text>
+          <Text accessibilityRole="header" style={styles.groupHeading}>Open Issues</Text>
           {data?.issues.map((issue) => (
             <View key={issue.id} style={styles.issueCard}>
               <View style={styles.row}>
@@ -136,7 +137,7 @@ export default function DriverCompliancePage() {
 
       {(data?.documents ?? []).length > 0 && (
         <>
-          <Text style={styles.groupHeading}>Documents</Text>
+          <Text accessibilityRole="header" style={styles.groupHeading}>Documents</Text>
           {data?.documents.map((doc) => (
             <View key={doc.id} style={styles.docCard}>
               <View style={styles.row}>
@@ -201,12 +202,7 @@ const createStyles = (colors: BrandColors) => StyleSheet.create({
   documentOptions: { gap: Spacing.sm },
   confirmationTitle: { fontFamily: 'Manrope_700Bold', fontSize: Typography.sizeXl, color: colors.textPrimary },
   confirmationText: { fontFamily: 'Inter_400Regular', fontSize: Typography.sizeMd, color: colors.textSecondary, lineHeight: 20 },
-  groupHeading: {
-    fontFamily: 'Manrope_700Bold',
-    fontSize: Typography.sizeLg,
-    color: colors.textPrimary,
-    marginBottom: -Spacing.xs,
-  },
+  groupHeading: screenPresentation(colors).sectionTitle,
   issueCard: {
     backgroundColor: colors.surface, borderRadius: 16,
     borderWidth: 0,

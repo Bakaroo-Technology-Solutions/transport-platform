@@ -134,3 +134,10 @@ it('routes a successful rider sign-in to the rider portal', async () => {
   fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
   await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/(rider)'));
 });
+
+
+it('opens compliance review directly from a driver summary requiring attention', () => {
+  render(<DriverDashboard />);
+  fireEvent.press(screen.getByRole('button', { name: 'Review compliance' }));
+  expect(mockPush).toHaveBeenCalledWith('/(driver)/compliance');
+});

@@ -4,6 +4,7 @@ import { Redirect, useRouter, useSegments } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useBrandingColors } from '@theme/BrandingContext';
 import { mobileDefaultRoute, mobileRoleGroup } from '@auth/access';
+import { HeaderRibbon } from './HeaderRibbon';
 import { TenantHeader } from './TenantHeader';
 import { useAuth } from '@auth/AuthContext';
 
@@ -21,20 +22,21 @@ export function RoleShell({ role, children }: { role: 'driver' | 'rider' | 'guar
     else router.replace(`/(${role})` as never);
   };
   if (!session || session.identity.mustChangePassword || mobileRoleGroup(session) !== `(${role})`) return <Redirect href={mobileDefaultRoute(session) as never} />;
-  return <View style={[styles.shell, { backgroundColor: colors.surface }]}>
-    <View style={[styles.header, { borderBottomColor: colors.border }]}>
+  return <View style={[styles.shell, { backgroundColor: colors.secondaryDark }]}>
+    <View style={styles.header}>
       <Pressable accessibilityRole="button" accessibilityLabel={home ? 'Open account' : 'Go back'} hitSlop={4} style={styles.iconButton} onPress={home ? () => router.push(`/(${role})/profile` as never) : back}>
-        <MaterialCommunityIcons name={home ? 'account-circle-outline' : 'arrow-left'} size={25} color={colors.textPrimary} />
+        <MaterialCommunityIcons name={home ? 'account-circle-outline' : 'arrow-left'} size={25} color={colors.white} />
       </Pressable>
       <View style={styles.center}><TenantHeader tenantId={session?.identity.tenantId} variant="appHeader" pageTitle={home ? undefined : titles[page]} /></View>
-      {home ? <Pressable accessibilityRole="button" accessibilityLabel="Open notifications" style={styles.iconButton} onPress={() => router.push(`/(${role})/notifications` as never)}><MaterialCommunityIcons name="bell-outline" color={colors.textPrimary} size={23} /></Pressable> : <View style={styles.iconButton} />}
+      {home ? <Pressable accessibilityRole="button" accessibilityLabel="Open notifications" style={styles.iconButton} onPress={() => router.push(`/(${role})/notifications` as never)}><MaterialCommunityIcons name="bell-outline" color={colors.white} size={23} /></Pressable> : <View style={styles.iconButton} />}
     </View>
+    <HeaderRibbon />
     <View style={[styles.body, { backgroundColor: colors.background }]}>{children}</View>
   </View>;
 }
 const styles = StyleSheet.create({
   shell: { flex: 1 },
-  header: { minHeight: 78, borderBottomWidth: StyleSheet.hairlineWidth, paddingTop: 4, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', paddingBottom: 5 },
+  header: { minHeight: 64, paddingTop: 4, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', paddingBottom: 5 },
   iconButton: { width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   center: { flex: 1, alignItems: 'center', paddingHorizontal: 4 },
   body: { flex: 1, overflow: 'hidden' },

@@ -1,3 +1,4 @@
+import { screenPresentation } from '@theme/screenPresentation';
 import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { TripContactCard } from '@components/TripContactCard';
 import * as Location from 'expo-location';
@@ -24,7 +25,6 @@ import * as Haptics from 'expo-haptics';
 import NetInfo, { useNetInfo } from '@react-native-community/netinfo';
 import { startTripTracking, stopTripTracking, useTrackingState } from '../../../src/tracking/activeTrip';
 import { driverPortalApi, type DriverRideAction } from '@api/driverPortalApi';
-import { TripTrackingCard } from '@components/TripTrackingCard';
 import { useOfflineQueue, pendingTripStatus } from '@stores/offlineQueueStore';
 import { AppBadge, AppButton, AppInput } from '@components/ui';
 import { LoadingState } from '@components/LoadingState';
@@ -69,7 +69,7 @@ export default function DriverRideDetailPage() {
   const [odometerMiles, setOdometerMiles] = React.useState('');
   const [deliveryReady,setDeliveryReady]=React.useState(false);
 
-  const { data: serverRide, isPending: isLoading, isError, error, refetch, isRefetching } = useQuery({
+  const { data: serverRide, isPending: isLoading, isError, error, refetch } = useQuery({
     queryKey: ['driver-ride', rideId],
     ...foregroundTripRefreshOptions,
     queryFn: () => driverPortalApi.getRide(Number(rideId)),
@@ -88,31 +88,9 @@ export default function DriverRideDetailPage() {
   const pendingActions = queue.filter(item => item.rideId === Number(rideId) && item.userId === session?.identity.id && item.tenantId === session?.identity.tenantId);
   const blockedActions = pendingActions.some(item => item.failed) || conflicts.some(item => item.rideId === Number(rideId) && item.userId === session?.identity.id && item.tenantId === session?.identity.tenantId);
 
-  const {
-    data: locationSnapshot,
-    refetch: refetchLocationSnapshot,
-    isRefetching: locationRefreshing,
-    isError: locationError,
-  } = useQuery({
-    queryKey: ['driver-ride-location', rideId],
-    queryFn: () => driverPortalApi.getRideLocationSnapshot(Number(rideId)),
-    enabled: screenVisible && !!ride && !isError && isTrackableTrip(ride.status),
-    ...foregroundTripRefreshOptions,
-  });
-
-  const { data: locationHistory, refetch: refetchHistory, isFetching: historyRefreshing, isError: historyError } = useQuery({
-    queryKey: ['driver-ride-location-history', rideId],
-    queryFn: () => driverPortalApi.getRideLocationHistory(Number(rideId)),
-    enabled: screenVisible && !!ride && !isError && isTrackableTrip(ride.status),
-    ...foregroundTripRefreshOptions,
-  });
-
   async function refreshTrip() {
     if (!screenVisible) return;
-    const result = await refetch();
-    if (result.data && isTrackableTrip(result.data.status)) {
-      await Promise.all([refetchLocationSnapshot(), refetchHistory()]);
-    }
+    await refetch();
   }
 
   const { mutate: performAction, isPending: actionPending } = useMutation({
@@ -365,21 +343,6 @@ export default function DriverRideDetailPage() {
         <Row label="To" value={ride.dropoffAddress ?? '—'} />
       </Section>
 
-      {isTrackableTrip(ride.status) && (
-<TripTrackingCard
-        title="Live Route"
-        history={locationHistory ?? []}
-        historyError={historyError}
-        snapshot={locationSnapshot ?? null}
-  rideStatus={ride.status}
-        error={locationError}
-        pickupAddress={ride.pickupAddress}
-        dropoffAddress={ride.dropoffAddress}
-        onRefresh={refreshTrip}
-        refreshing={locationRefreshing || historyRefreshing || isRefetching}
-      />
-      )}
-
       {/* Instructions */}
       {ride.specialInstructions ? (
         <Section title="Special Instructions">
@@ -450,21 +413,8 @@ function Row({ label, value }: { label: string; value: string }) {
 const createStyles = (colors: BrandColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   content: { padding: Spacing.lg, gap: Spacing.lg },
-  heroCard: {
-    backgroundColor: colors.surface,
-    borderWidth: 0, borderColor: colors.border,
-    borderRadius: 14,
-    padding: Spacing.lg,
-    gap: Spacing.sm,
-  },
-  earningsCard: {
-    backgroundColor: colors.surface,
-    borderWidth: 0,
-    borderColor: colors.border,
-    borderRadius: 14,
-    padding: Spacing.lg,
-    gap: Spacing.xs,
-  },
+  heroCard: screenPresentation(colors).summary,
+  earningsCard: screenPresentation(colors).summary,
   earningsTitle: {
     fontFamily: 'Inter_700Bold',
     fontSize: Typography.sizeMd,

@@ -1,3 +1,4 @@
+import { screenPresentation } from '@theme/screenPresentation';
 import { RefreshNotice } from '@components/RefreshNotice';
 import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { DriverVehicles } from '@components/DriverVehicles';
@@ -57,7 +58,7 @@ export default function DriverProfilePage() {
       refreshControl={<ScreenRefreshControl onRefresh={refetch} />}
     >
       <View style={styles.hero}>
-        <Text style={styles.heroName}>
+        <Text accessibilityRole="header" style={styles.heroName}>
           {profile ? `${profile.firstName} ${profile.lastName}` : 'Your account'}
         </Text>
       </View>
@@ -99,14 +100,14 @@ export default function DriverProfilePage() {
         <>
 
           <AppCard style={styles.section}>
-            <Text style={styles.sectionTitle}>Contact</Text>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Contact</Text>
             <Row label="Email" value={profile.email ?? '—'} />
             <Row label="Phone" value={profile.phone} />
             <Row label="Status" value={profile.status} />
           </AppCard>
 
           <AppCard style={styles.section}>
-            <Text style={styles.sectionTitle}>Qualifications</Text>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Qualifications</Text>
             <Row label="License Exp." value={profile.licenseExpiryDate ?? '—'} />
             <Row
               label="Background"
@@ -126,13 +127,13 @@ export default function DriverProfilePage() {
           </AppCard>
 
           <AppCard style={styles.section}>
-            <Text style={styles.sectionTitle}>Emergency Contact</Text>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Emergency Contact</Text>
             <Row label="Name" value={profile.emergencyContactName ?? '—'} />
             <Row label="Phone" value={profile.emergencyContactPhone ?? '—'} />
           </AppCard>
 
           <AppCard style={styles.section}>
-            <Text style={styles.sectionTitle}>Availability</Text>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Availability</Text>
             <Text style={styles.note}>{profile.availabilitySummary || 'Not set'}</Text>
           </AppCard>
         </>
@@ -176,13 +177,7 @@ function Row({ label, value }: { label: string; value: string }) {
 const createStyles = (colors: BrandColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   content: { padding: Spacing.lg, gap: Spacing.lg },
-  hero: {
-    backgroundColor: colors.surface,
-    borderWidth: 0, borderColor: colors.border,
-    borderRadius: 16,
-    padding: Spacing.lg,
-    gap: Spacing.xs,
-  },
+  hero: screenPresentation(colors).summary,
 
   heroName: {
     fontFamily: 'Manrope_700Bold',
@@ -217,13 +212,7 @@ const createStyles = (colors: BrandColors) => StyleSheet.create({
     color: colors.onAccent,
   },
   section: { gap: Spacing.sm },
-  sectionTitle: {
-    fontFamily: 'Inter_700Bold',
-    fontSize: Typography.sizeSm,
-    color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.7,
-  },
+  sectionTitle: screenPresentation(colors).sectionTitle,
   note: {
     fontFamily: 'Inter_400Regular',
     fontSize: Typography.sizeMd,
