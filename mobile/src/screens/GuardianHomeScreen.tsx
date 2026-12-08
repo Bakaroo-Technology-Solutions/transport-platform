@@ -58,8 +58,8 @@ export function PassengerTripHomeScreen({ role }: { role: 'rider' | 'guardian' }
       activeRides.map(ride => <AppCard key={ride.id} style={styles.card}>
         <View style={[styles.row, stacked && styles.stacked]}>
           <View style={styles.rider}><Text style={styles.name}>{ride.riderName || 'Rider'}</Text><Text style={styles.status}>{tripStatusLabel(ride.status)}</Text></View>
-          <AppButton label="Track" accessibilityLabel={`Track ${ride.riderName || 'rider'} trip ${ride.rideNumber}`} accessibilityHint="Opens the trip’s live map" leftIcon="map-marker-radius-outline" fullWidth={stacked}
-            onPress={() => router.push(`/(${role})/rides/${ride.id}?track=1` as never)} />
+          <AppButton label={role === 'guardian' ? 'Track' : 'View trip details'} accessibilityLabel={role === 'guardian' ? `Track ${ride.riderName || 'rider'} trip ${ride.rideNumber}` : `View trip details ${ride.rideNumber}`} accessibilityHint={role === 'guardian' ? 'Opens the trip’s live map' : 'Opens the trip’s status, schedule, route, and driver details'} leftIcon={role === 'guardian' ? 'map-marker-radius-outline' : 'text-box-outline'} fullWidth={stacked}
+            onPress={() => router.push(`/(${role})/rides/${ride.id}${role === 'guardian' ? '?track=1' : ''}` as never)} />
         </View>
       </AppCard>) : <AppCard><Text style={styles.body}>No active rides right now.</Text></AppCard>}
     {active.hasNextPage && !active.isError ? <AppButton label="Load more active rides" variant="ghost" loading={active.isFetchingNextPage} onPress={() => { if (!active.isFetchingNextPage) void active.fetchNextPage(); }} /> : null}

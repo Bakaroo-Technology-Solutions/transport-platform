@@ -295,7 +295,7 @@ All client API URLs, app IDs, Expo project IDs, and native Maps client keys are 
 
 Native resource lookup in app.config.js tries explicit preferred path, alias path, then project-root and generated-native defaults. Shared install helpers may select `google-services.dev.json` / `google-services.prod.json` and corresponding `GoogleService-Info.<profile>.plist` files when present. An explicit store pipeline must reproduce the intended resource selection; the Play bundle script does not call the entire push-profile helper sequence.
 
-`mobile/scripts/common.sh` defines `load_mobile_env`, but its definition alone does not load a file. Inspect each invoking entrypoint; do not assume all scripts automatically source `mobile/.env`. Use explicit CI environment and secret-file restoration for repeatable builds.
+`mobile/scripts/common.sh` automatically calls `load_mobile_env` when sourced, including by the Play builder and install helpers. If `mobile/.env` exists, it is sourced as shell code with exported assignments and can overwrite values already supplied by CI or the operator. Release workspaces must have no `mobile/.env` unless its contents were explicitly reviewed for that release. Verify the effective API endpoint and signing inputs after helper loading, without logging secret values. Use explicit CI environment and secret-file restoration for repeatable builds.
 
 ### Checked in mobile metadata
 
@@ -316,7 +316,7 @@ Native resource lookup in app.config.js tries explicit preferred path, alias pat
 | `expo.ios.infoPlist.UIBackgroundModes` | location | Background location entitlement/configuration; preserve reviewer explanation. |
 | `expo.android.softwareKeyboardLayoutMode` | resize | Keyboard behavior. |
 | `expo.android.blockedPermissions` | android.permission.RECORD_AUDIO | Camera plugin also disables microphone/audio requests. |
-| `transportVersionCode` | Gradle property passed from Play build-number argument | Generated native Gradle file defaults to 1; do not rely on it for repeated uploads. |
+| `transportVersionCode` | Gradle property passed from Play build-number argument | No checked-in native-generation customization consumes this property. Set `expo.android.versionCode` in `mobile/app.json` before prebuild, pass the same reserved number to the builder, and verify the resulting AAB manifest. |
 | `expo.ios.buildNumber` | No explicit checked-in value | Allocate and set before native generation/archive; no automatic allocator wired. |
 
 Android requested permissions include camera, fine/background location, foreground service/location, receive boot completed, and vibrate. Native optional-hardware plugin validates hardware feature declarations. Target/min/compile SDK values derive from the generated Expo/native toolchain, not a GitHub release variable; inspect the resolved manifest/Gradle configuration for each store artifact. Generated native files are not the durable source of application version/configuration policy.

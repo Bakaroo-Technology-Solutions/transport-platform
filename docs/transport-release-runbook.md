@@ -243,8 +243,8 @@ The proxy retains access to the previous release's hashed assets for already-ope
 The Play build command builds an AAB; uploading, track selection, review, and rollout are separate activities today.
 
 1. Allocate an unused positive build number greater than the latest uploaded Play version code. The script validates positive integer syntax but does not query Play to reserve a number. Use a central allocation record and serialize builds to prevent collisions.
-2. Update the user-visible version in `mobile/app.json` when appropriate and commit it in the candidate. Keep the app ID unchanged.
-3. Use a clean build workspace. Install dependencies, generate the native project, and provide the production push/Maps configuration. The bundle script assumes `mobile/android` exists; it does not run `npm ci` or Expo prebuild itself.
+2. Set `expo.android.versionCode` in `mobile/app.json` to the reserved build number, update `expo.version` when appropriate, and commit these values in the candidate before prebuild. Keep the app ID unchanged. Pass the same reserved number to the bundle builder: its `-PtransportVersionCode` argument has no checked-in native-generation consumer.
+3. Use a clean build workspace with no `mobile/.env` unless explicitly reviewed for this release; sourced helpers can overwrite exported CI inputs with that file. Install dependencies, generate the native project, and provide the production push/Maps configuration. The bundle script assumes `mobile/android` exists; it does not run `npm ci` or Expo prebuild itself.
 4. Restore the approved upload key through the secret manager. Export these names without printing their values:
 
    ```text
@@ -258,16 +258,20 @@ The Play build command builds an AAB; uploading, track selection, review, and ro
 6. Build in a prepared environment:
 
    ```bash
-   (cd mobile && npm ci)
-   (cd mobile && EXPO_PUBLIC_API_BASE_URL=https://transport.bakaroo.com/api npx expo prebuild --platform android --no-install)
    : "${RELEASE_ID:?Set the approved release identifier}"
    : "${RELEASE_BUILD_NUMBER:?Set the reserved Android version code}"
+   export RELEASE_ID RELEASE_BUILD_NUMBER
+   node -e 'const a=require("./mobile/app.json"); if(a.expo.android.versionCode !== Number(process.env.RELEASE_BUILD_NUMBER)) throw new Error("Commit the reserved expo.android.versionCode before prebuild")'
+   (cd mobile && npm ci)
+   (cd mobile && EXPO_PUBLIC_API_BASE_URL=https://transport.bakaroo.com/api npx expo prebuild --platform android --no-install)
    APP_RELEASE_ID="$RELEASE_ID" bash playstoreBuild.sh "$RELEASE_BUILD_NUMBER"
    ```
 
    The API URL defaults to production HTTPS and is checked for health. `AWS_API_BASE_URL` can deliberately override it with another HTTPS endpoint. Do not mistake a staging-endpoint bundle for the production bundle. Export the native push/Maps configuration consistently before prebuild and bundling.
 
 7. Retain `mobile/artifacts/transport-platform-playstore-<build-number>.aab` and its `.sha256` file. Verify the checksum and upload-certificate identity, inspect the resolved version/package/API endpoint, and retain dependency/toolchain metadata. The current script builds `arm64-v8a`; confirm the supported device coverage before release.
+   Use the approved Bundletool JAR to inspect the built bundle, for example `java -jar "$BUNDLETOOL_JAR" dump manifest --bundle="mobile/artifacts/transport-platform-playstore-${RELEASE_BUILD_NUMBER}.aab" --xpath='/manifest/@android:versionCode'`. Require the reported code to equal the reserved `RELEASE_BUILD_NUMBER`; stop before upload on any mismatch.
+
 8. Upload the signed AAB to the intended Play testing track, wait for processing, and verify installation and update from the store. Promote that production-configured build after verification rather than rebuilding it for each track.
 9. Review store findings, release notes, declarations, and target-API requirements, then submit and roll out according to the approved release record.
 

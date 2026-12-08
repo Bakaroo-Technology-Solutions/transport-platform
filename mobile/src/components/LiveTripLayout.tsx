@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useThemedStyles } from '@theme/ThemeProvider';
 import { Spacing, Typography } from '@theme/tokens';
@@ -13,6 +14,7 @@ interface Props {
 
 export function LiveTripLayout({ ride, map, children }: Props) {
   const [detailsOpen, setDetailsOpen] = useState(false);
+  useFocusEffect(useCallback(() => () => setDetailsOpen(false), []));
   const styles = useThemedStyles(colors => StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
     map: { flex: 1, minHeight: 160 },

@@ -10,7 +10,7 @@ import { riderPortalApi } from '@api/riderPortalApi';
 let mockVisible = true;
 jest.mock('@hooks/useTripScreenVisible', () => ({ useTripScreenVisible: () => mockVisible, foregroundTripRefreshOptions: jest.requireActual('@hooks/useTripScreenVisible').foregroundTripRefreshOptions }));
 let mockParams: { rideId: string; track?: string } = { rideId: '10' };
-jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams, useRouter: () => ({ back: jest.fn(), push: jest.fn(), replace: jest.fn() }) }));
+jest.mock('expo-router', () => ({ useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual('react').useEffect(() => mockVisible ? callback() : undefined, [callback, mockVisible]), useLocalSearchParams: () => mockParams, useRouter: () => ({ back: jest.fn(), push: jest.fn(), replace: jest.fn() }) }));
 jest.mock('@components/SupportContact', () => ({ SupportContact: () => null }));
 jest.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: 'Icon' }));
 jest.mock('@api/riderPortalApi', () => ({ riderPortalApi: { getRide: jest.fn(), getRideLocationHistory: jest.fn().mockResolvedValue([]), getRideLocationSnapshot: jest.fn() } }));
@@ -156,4 +156,22 @@ it('shows rider trip details without a map or location requests', async () => {
   expect(screen.queryByTestId('ride-location-map')).toBeNull();
   expect(riderPortalApi.getRideLocationSnapshot).not.toHaveBeenCalled();
   expect(riderPortalApi.getRideLocationHistory).not.toHaveBeenCalled();
+});
+
+it('dismisses the guardian trip sheet on route blur and leaves it closed on return', async () => {
+  mockParams = { rideId: '10', track: '1' };
+  jest.mocked(riderPortalApi.getRide).mockResolvedValue({ id: 10, rideNumber: 'TRIP-10', status: 'PICKED_UP', scheduledPickupAt: '2026-11-13T12:00:00', dropoffAddress: 'Destination' } as never);
+  jest.mocked(riderPortalApi.getRideLocationSnapshot).mockResolvedValue(null);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  clients.push(client);
+  const view = render(<QueryClientProvider client={client}><GuardianRideDetailPage /></QueryClientProvider>);
+  fireEvent.press(await screen.findByRole('button', { name: 'View trip details' }));
+  expect(screen.getByText('Destination')).toBeTruthy();
+  mockVisible = false;
+  view.rerender(<QueryClientProvider client={client}><GuardianRideDetailPage /></QueryClientProvider>);
+  expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+  mockVisible = true;
+  view.rerender(<QueryClientProvider client={client}><GuardianRideDetailPage /></QueryClientProvider>);
+  expect(screen.queryByText('Destination')).toBeNull();
+  expect(screen.getByTestId('ride-location-map')).toBeTruthy();
 });

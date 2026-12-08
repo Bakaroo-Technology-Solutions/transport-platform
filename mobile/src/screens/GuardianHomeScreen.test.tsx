@@ -86,8 +86,8 @@ it('gives riders direct tracking and arrival review without guardian-only action
   const original = jest.mocked(riderPortalApi.searchRides).getMockImplementation()!;
   jest.mocked(riderPortalApi.searchRides).mockImplementation(params => params?.status !== 'DROPPED_OFF' ? original(params) : Promise.resolve({ items: [ride(5, 'Taylor', 'DROPPED_OFF')], page: 0, totalPages: 1, totalElements: 1, size: 20 }));
   open('rider');
-  fireEvent.press(await screen.findByRole('button', { name: 'Track Mariam trip TRIP-1' }));
-  expect(mockPush).toHaveBeenLastCalledWith('/(rider)/rides/1?track=1');
+  fireEvent.press(await screen.findByRole('button', { name: 'View trip details TRIP-1' }));
+  expect(mockPush).toHaveBeenLastCalledWith('/(rider)/rides/1');
   fireEvent.press(await screen.findByRole('button', { name: 'Review delivery' }));
   expect(mockPush).toHaveBeenLastCalledWith('/(rider)/rides/5');
   expect(screen.queryByText('Linked riders')).toBeNull();
@@ -111,4 +111,13 @@ it('keeps tracking visible after a failed background update without activating p
   expect(await screen.findByText(/Live updates are unavailable/)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Track Mariam trip TRIP-1' })).toBeTruthy();
   expect(view.UNSAFE_getByType(RefreshControl).props.refreshing).toBe(false);
+});
+
+it('opens map-free rider details with an accurate action and hint', async () => {
+  open('rider');
+  const button = await screen.findByRole('button', { name: 'View trip details TRIP-1' });
+  expect(button.props.accessibilityHint).toBe('Opens the trip’s status, schedule, route, and driver details');
+  expect(screen.queryByRole('button', { name: 'Track Mariam trip TRIP-1' })).toBeNull();
+  fireEvent.press(button);
+  expect(mockPush).toHaveBeenLastCalledWith('/(rider)/rides/1');
 });
