@@ -1,3 +1,4 @@
+import { screenPresentation } from '@theme/screenPresentation';
 import { RefreshNotice } from '@components/RefreshNotice';
 import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { AccountActions } from '@components/AccountActions';
@@ -43,7 +44,7 @@ export default function RiderProfilePage() {
       refreshControl={<ScreenRefreshControl onRefresh={refetch} />}
     >
       <View style={styles.hero}>
-        <Text style={styles.heroName}>{profile ? `${profile.firstName} ${profile.lastName}` : 'Your account'}</Text>
+        <Text accessibilityRole="header" style={styles.heroName}>{profile ? `${profile.firstName} ${profile.lastName}` : 'Your account'}</Text>
       </View>
 
       {isError && profile ? <RefreshNotice onRetry={() => void refetch()} /> : null}
@@ -66,20 +67,20 @@ export default function RiderProfilePage() {
         <>
 
           <AppCard style={styles.section}>
-            <Text style={styles.sectionTitle}>Contact</Text>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Contact</Text>
             <Row label="Email" value={profile.email ?? '—'} />
             <Row label="Phone" value={profile.phone} />
             <Row label="Status" value={profile.status} />
           </AppCard>
 
           <AppCard style={styles.section}>
-            <Text style={styles.sectionTitle}>Addresses</Text>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Addresses</Text>
             <Row label="Default Pickup" value={profile.defaultPickupAddress ?? '—'} />
             <Row label="Default Drop-off" value={profile.defaultDropoffAddress ?? '—'} />
           </AppCard>
 
           <AppCard style={styles.section}>
-            <Text style={styles.sectionTitle}>Emergency Contact</Text>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Emergency Contact</Text>
             <Row label="Name" value={profile.emergencyContactName ?? '—'} />
             <Row label="Phone" value={profile.emergencyContactPhone ?? '—'} />
           </AppCard>
@@ -104,13 +105,7 @@ function Row({ label, value }: { label: string; value: string }) {
 const createStyles = (colors: BrandColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   content: { padding: Spacing.lg, gap: Spacing.lg },
-  hero: {
-    backgroundColor: colors.surface,
-    borderWidth: 0, borderColor: colors.border,
-    borderRadius: 16,
-    padding: Spacing.lg,
-    gap: Spacing.xs,
-  },
+  hero: screenPresentation(colors).summary,
 
   heroName: {
     fontFamily: 'Manrope_700Bold',
@@ -118,7 +113,7 @@ const createStyles = (colors: BrandColors) => StyleSheet.create({
     color: colors.textPrimary,
   },
   section: { gap: Spacing.sm },
-  sectionTitle: { fontFamily: 'Inter_700Bold', fontSize: Typography.sizeSm, color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.6 },
+  sectionTitle: screenPresentation(colors).sectionTitle,
 });
 
 const createRowStyles = (colors: BrandColors) => StyleSheet.create({

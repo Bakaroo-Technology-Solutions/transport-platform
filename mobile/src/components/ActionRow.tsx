@@ -5,7 +5,7 @@ import { Density, Motion, Radius, Shadow, Spacing, Typography } from '@theme/tok
 import { useBrandingColors } from '@theme/BrandingContext';
 import { useThemedStyles } from '@theme/ThemeProvider';
 
-type ActionRowProps = {
+export type ActionRowProps = {
   icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
   title: string;
   description?: string;
@@ -13,9 +13,10 @@ type ActionRowProps = {
   tone?: 'primary' | 'secondary';
   density?: 'compact' | 'comfortable';
   disabled?: boolean;
+  grouped?: boolean;
 };
 
-export function ActionRow({ icon, title, description, onPress, tone = 'primary', density = 'comfortable', disabled = false }: ActionRowProps) {
+export function ActionRow({ icon, title, description, onPress, tone = 'primary', density = 'comfortable', disabled = false, grouped = false }: ActionRowProps) {
   const { width } = useWindowDimensions();
   const colors = useBrandingColors();
   const styles = useThemedStyles(React.useCallback(colors => StyleSheet.create({
@@ -36,6 +37,7 @@ export function ActionRow({ icon, title, description, onPress, tone = 'primary',
     disabled={disabled}
     style={({ pressed }) => [
       styles.row,
+      grouped && { borderWidth: 0, borderRadius: 0 },
       {
         padding: spacing.contentPadding,
         minHeight: spacing.rowMinHeight,
@@ -50,7 +52,7 @@ export function ActionRow({ icon, title, description, onPress, tone = 'primary',
     accessibilityHint={description}
     accessibilityState={{ disabled }}
   >
-    <View style={[styles.icon, effectiveDensity === 'compact' && styles.iconCompact, { backgroundColor: tone === 'primary' ? colors.primarySoft : colors.secondarySoft }]}><MaterialCommunityIcons name={icon} size={iconSize} color={color} /></View>
+    <View style={[styles.icon, effectiveDensity === 'compact' && styles.iconCompact, { backgroundColor: grouped ? 'transparent' : colors.surfaceMuted }]}><MaterialCommunityIcons name={icon} size={iconSize} color={color} /></View>
     <View style={styles.copy}>
       <Text style={[styles.title, { fontSize: Typography.sizeMd }]}>{title}</Text>
       {description ? <Text style={[styles.description, { fontSize: Typography.sizeSm }]}>{description}</Text> : null}

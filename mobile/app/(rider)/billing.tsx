@@ -1,3 +1,4 @@
+import { screenPresentation } from '@theme/screenPresentation';
 import { RefreshNotice } from '@components/RefreshNotice';
 import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { DetailSheet } from '@components/DetailSheet';
@@ -75,9 +76,9 @@ export default function RiderBillingPage() {
           <SupportContact />
       </DetailSheet>
 
-      {(invError || payError) ? <RefreshNotice onRetry={() => { void refetchInv(); void refetchPay(); }} /> : null}
+      {((invError && !!inv) || (payError && !!pay)) ? <RefreshNotice onRetry={() => { void refetchInv(); void refetchPay(); }} /> : null}
       <SupportContact />
-      <Text style={styles.groupHeading}>Invoices</Text>
+      <Text accessibilityRole="header" style={styles.groupHeading}>Invoices</Text>
       {invLoading ? <AppCard><Text style={styles.meta}>Loading invoices…</Text></AppCard> : invError && !inv ? <RequestError message="Invoices couldn’t be loaded." onRetry={() => void refetchInv()} /> : invoices.length === 0 ? (
         <EmptyState title="No invoices" />
       ) : (
@@ -96,7 +97,7 @@ export default function RiderBillingPage() {
       )}
 
       <Pagination label="Invoices" page={invoicePage} pages={inv?.totalPages ?? 0} onChange={setInvoicePage} />
-      <Text style={styles.groupHeading}>Payments</Text>
+      <Text accessibilityRole="header" style={styles.groupHeading}>Payments</Text>
       {payLoading ? <AppCard><Text style={styles.meta}>Loading payments…</Text></AppCard> : payError && !pay ? <RequestError message="Payments couldn’t be loaded." onRetry={() => void refetchPay()} /> : payments.length === 0 ? (
         <EmptyState title="No payments" />
       ) : (
@@ -130,7 +131,7 @@ const createStyles = (colors: BrandColors) => StyleSheet.create({
   detailValue: { flex: 1, textAlign: 'right', fontFamily: Typography.fontBodyMedium, color: colors.textPrimary, fontSize: Typography.sizeMd },
   container: { flex: 1, backgroundColor: colors.background },
   content: { padding: Spacing.lg, gap: Spacing.md },
-  groupHeading: { fontFamily: 'Manrope_700Bold', fontSize: Typography.sizeLg, color: colors.textPrimary, marginTop: Spacing.sm },
+  groupHeading: screenPresentation(colors).sectionTitle,
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, justifyContent: 'space-between', alignItems: 'center' },
   rowInfo: { flex: 1, gap: 2 },
   rowRight: { maxWidth: '45%', alignItems: 'flex-end', gap: Spacing.xs },

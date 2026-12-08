@@ -95,11 +95,13 @@ it.each(['COMPLETED', 'DROPPED_OFF', 'CANCELLED', 'FAILED', 'RIDER_NO_SHOW', 'MI
   expect(screen.queryByRole('button', { name: 'Refresh Tracking' })).toBeNull();
   expect(driverPortalApi.getRideLocationSnapshot).not.toHaveBeenCalled();
 });
-it('keeps refresh tracking available during an active trip', async () => {
+it('keeps active driver trips free of maps and map location requests', async () => {
   mockRide = { ...mockRide, status: 'PICKED_UP' };
   await openTrip();
-  expect(screen.getByRole('button', { name: 'Refresh Tracking' })).toBeTruthy();
-  await waitFor(() => expect(driverPortalApi.getRideLocationSnapshot).toHaveBeenCalledWith(10));
+  expect(screen.queryByTestId('ride-location-map')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Refresh Tracking' })).toBeNull();
+  expect(driverPortalApi.getRideLocationSnapshot).not.toHaveBeenCalled();
+  expect(screen.getByText('Tracking is off for this trip')).toBeTruthy();
 });
 
 it('captures fresh location and milestone evidence before an online arrival action', async () => {

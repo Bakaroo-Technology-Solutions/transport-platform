@@ -56,8 +56,8 @@ export function TenantHeader({ tenantId, variant = 'inline', pageTitle }: Props)
 }
 
 const createStyles = (colors: BrandColors) => StyleSheet.create({
-  appHeader: { alignItems: 'center', justifyContent: 'center', width: '100%', minHeight: 62, gap: 2 },
-  businessName: { fontFamily: Typography.fontBodyBold, fontSize: 18, lineHeight: 23, color: colors.textPrimary, textAlign: 'center' },
+  appHeader: { alignItems: 'center', justifyContent: 'center', width: '100%', minHeight: 46, gap: 2 },
+  businessName: { fontFamily: Typography.fontBodyBold, fontSize: 18, lineHeight: 23, color: colors.white, textAlign: 'center' },
   container: {
     marginTop: Spacing.sm,
     flexDirection: 'row',

@@ -1,3 +1,4 @@
+import { screenPresentation } from '@theme/screenPresentation';
 import { RefreshNotice } from '@components/RefreshNotice';
 import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { AccountActions } from '@components/AccountActions';
@@ -43,7 +44,7 @@ export default function GuardianProfilePage() {
 			refreshControl={<ScreenRefreshControl onRefresh={refetch} />}
 		>
 			<AppCard style={styles.heroCard} noBorder>
-				<Text style={styles.heroName}>{profile ? `${profile.firstName} ${profile.lastName}` : 'Your account'}</Text>
+				<Text accessibilityRole="header" style={styles.heroName}>{profile ? `${profile.firstName} ${profile.lastName}` : 'Your account'}</Text>
 			</AppCard>
 
 			{isError && profile ? <RefreshNotice onRetry={() => void refetch()} /> : null}
@@ -65,20 +66,20 @@ export default function GuardianProfilePage() {
 				<>
 
 					<AppCard style={styles.section}>
-						<Text style={styles.sectionTitle}>Contact</Text>
+						<Text accessibilityRole="header" style={styles.sectionTitle}>Contact</Text>
 						<Row label="Phone" value={profile.phone} />
 						<Row label="Email" value={profile.email ?? '—'} />
 						<Row label="Status" value={profile.status} />
 					</AppCard>
 
 					<AppCard style={styles.section}>
-						<Text style={styles.sectionTitle}>Defaults</Text>
+						<Text accessibilityRole="header" style={styles.sectionTitle}>Defaults</Text>
 						<Row label="Pickup" value={profile.defaultPickupAddress ?? '—'} />
 						<Row label="Drop-off" value={profile.defaultDropoffAddress ?? '—'} />
 					</AppCard>
 
 					<AppCard style={styles.section}>
-						<Text style={styles.sectionTitle}>Emergency</Text>
+						<Text accessibilityRole="header" style={styles.sectionTitle}>Emergency</Text>
 						<Row label="Name" value={profile.emergencyContactName ?? '—'} />
 						<Row label="Phone" value={profile.emergencyContactPhone ?? '—'} />
 					</AppCard>
@@ -103,17 +104,12 @@ function Row({ label, value }: { label: string; value: string }) {
 const createStyles = (colors: BrandColors) => StyleSheet.create({
 	container: { flex: 1, backgroundColor: colors.background },
 	content: { padding: Spacing.lg, gap: Spacing.lg },
-	heroCard: {
-		backgroundColor: colors.surface,
-    borderWidth: 0, borderColor: colors.border,
-		borderRadius: 16,
-		gap: Spacing.xs,
-	},
+	heroCard: screenPresentation(colors).summary,
 
 	heroName: { fontFamily: 'Manrope_700Bold', fontSize: Typography.sizeXl, color: colors.textPrimary },
 
 	section: { gap: Spacing.xs },
-	sectionTitle: { fontFamily: 'Inter_700Bold', fontSize: Typography.sizeSm, color: colors.textSecondary, textTransform: 'uppercase' },
+	sectionTitle: screenPresentation(colors).sectionTitle,
 });
 
 const createRowStyles = (colors: BrandColors) => StyleSheet.create({

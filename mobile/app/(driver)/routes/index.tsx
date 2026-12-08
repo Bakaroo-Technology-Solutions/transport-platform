@@ -29,8 +29,6 @@ export default function DriverRoutesPage() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-      </View>
       <FlatList
         ListHeaderComponent={isError ? <RefreshNotice onRetry={() => void refetch()} /> : null}
         data={routes}
@@ -64,8 +62,7 @@ export default function DriverRoutesPage() {
 
 const createStyles = (colors: BrandColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  header: { padding: Spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.border },
-  card: { padding: Spacing.lg, gap: Spacing.sm, backgroundColor: colors.surface, borderWidth: 0, borderColor: colors.border, borderRadius: 10 },
+  card: { padding: Spacing.lg, gap: Spacing.sm, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 10 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, justifyContent: 'space-between', alignItems: 'center' },
   code: { fontFamily: 'Manrope_700Bold', fontSize: Typography.sizeMd, color: colors.primary },
   name: { fontFamily: 'Inter_600SemiBold', fontSize: Typography.sizeLg, color: colors.textPrimary },

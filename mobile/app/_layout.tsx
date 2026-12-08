@@ -221,9 +221,12 @@ function ThemedAppRoot() {
 function AppViewport({ children }: { children: React.ReactNode }) {
   const colors = useBrandingColors();
   const { resolvedScheme } = useAppearancePreference();
-  return <SafeAreaView style={{ flex: 1, width: '100%', maxWidth: 1000, alignSelf: 'center', backgroundColor: colors.surface }} edges={['top', 'left', 'right', 'bottom']}>
-    <StatusBar style={resolvedScheme !== 'dark' ? 'dark' : 'light'} />
-    {children}
+  const segments = useSegments() as readonly string[];
+  const roleScreen = ['(driver)', '(rider)', '(guardian)'].includes(segments[0]);
+  return <SafeAreaView style={{ flex: 1, width: '100%', maxWidth: 1000, alignSelf: 'center', backgroundColor: roleScreen ? colors.secondaryDark : colors.surface }} edges={['top', 'left', 'right']}>
+    <StatusBar style={roleScreen || resolvedScheme === 'dark' ? 'light' : 'dark'} />
+    <View style={{ flex: 1, backgroundColor: colors.background }}>{children}</View>
+    <SafeAreaView edges={['bottom']} style={{ backgroundColor: colors.surface }} />
   </SafeAreaView>;
 }
 

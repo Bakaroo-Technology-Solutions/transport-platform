@@ -7,7 +7,7 @@ import { useRouter } from 'expo-router';
 import { guardianActiveRidesPage } from '@api/guardianHomeApi';
 import { riderPortalApi } from '@api/riderPortalApi';
 import { useAuth } from '@auth/AuthContext';
-import { ActionRow } from '@components/ActionRow';
+import { ActionGroup } from '@components/ActionGroup';
 import { DashboardHeader } from '@components/DashboardHeader';
 import { SectionHeader } from '@components/SectionHeader';
 import { AppBadge, AppButton, AppCard } from '@components/ui';
@@ -50,7 +50,7 @@ export function PassengerTripHomeScreen({ role }: { role: 'rider' | 'guardian' }
   const refresh = usePullToRefresh(() => Promise.allSettled([active.refetch(), trips.refetch()]));
   return <ScrollView style={styles.screen} contentContainerStyle={styles.content}
     refreshControl={<RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.onRefresh} />}>
-    <DashboardHeader name={session?.identity.firstName?.trim() || ''} />
+    <DashboardHeader name={session?.identity.firstName?.trim() || ''} subtitle={role === 'guardian' ? 'Your riders’ trips at a glance' : 'Your trips at a glance'} />
     <SectionHeader title="Active rides" />
     {active.isError && active.data ? <Text accessibilityRole="alert" style={styles.body}>Live updates are unavailable. Showing the last loaded rides. Pull down to retry.</Text> : null}
     {active.isPending ? <AppCard style={styles.activePlaceholder}><Text accessibilityLiveRegion="polite" style={styles.body}>Loading active rides…</Text></AppCard> : active.isError && !active.data ?
@@ -58,8 +58,8 @@ export function PassengerTripHomeScreen({ role }: { role: 'rider' | 'guardian' }
       activeRides.map(ride => <AppCard key={ride.id} style={styles.card}>
         <View style={[styles.row, stacked && styles.stacked]}>
           <View style={styles.rider}><Text style={styles.name}>{ride.riderName || 'Rider'}</Text><Text style={styles.status}>{tripStatusLabel(ride.status)}</Text></View>
-          <AppButton label="Track" accessibilityLabel={`Track ${ride.riderName || 'rider'} trip ${ride.rideNumber}`} accessibilityHint="Opens the trip’s live map" leftIcon="map-marker-radius-outline" fullWidth={stacked}
-            onPress={() => router.push(`/(${role})/rides/${ride.id}?track=1` as never)} />
+          <AppButton label={role === 'guardian' ? 'Track' : 'View trip details'} accessibilityLabel={role === 'guardian' ? `Track ${ride.riderName || 'rider'} trip ${ride.rideNumber}` : `View trip details ${ride.rideNumber}`} accessibilityHint={role === 'guardian' ? 'Opens the trip’s live map' : 'Opens the trip’s status, schedule, route, and driver details'} leftIcon={role === 'guardian' ? 'map-marker-radius-outline' : 'text-box-outline'} fullWidth={stacked}
+            onPress={() => router.push(`/(${role})/rides/${ride.id}${role === 'guardian' ? '?track=1' : ''}` as never)} />
         </View>
       </AppCard>) : <AppCard><Text style={styles.body}>No active rides right now.</Text></AppCard>}
     {active.hasNextPage && !active.isError ? <AppButton label="Load more active rides" variant="ghost" loading={active.isFetchingNextPage} onPress={() => { if (!active.isFetchingNextPage) void active.fetchNextPage(); }} /> : null}
@@ -72,9 +72,12 @@ export function PassengerTripHomeScreen({ role }: { role: 'rider' | 'guardian' }
         <AppButton label={next.status === 'DROPPED_OFF' ? 'Review delivery' : 'View trip details'} variant="ghost" onPress={() => router.push(`/(${role})/rides/${next.id}` as never)} />
       </> : <Text style={styles.body}>No upcoming trips.</Text>}
     </AppCard>
-    <ActionRow icon="car-outline" title="All trips" onPress={() => router.push(`/(${role})/rides` as never)} />
-    {role === 'guardian' ? <ActionRow icon="account-group-outline" title="Linked riders" onPress={() => router.push('/(guardian)/riders')} /> : null}
-    <ActionRow icon="receipt-text-outline" title="Invoices & payments" onPress={() => router.push(`/(${role})/billing` as never)} />
+    <SectionHeader title="Manage" />
+    <ActionGroup items={[
+      { icon: 'car-outline', title: 'All trips', onPress: () => router.push(`/(${role})/rides` as never) },
+      ...(role === 'guardian' ? [{ icon: 'account-group-outline' as const, title: 'Linked riders', onPress: () => router.push('/(guardian)/riders') }] : []),
+      { icon: 'receipt-text-outline', title: 'Invoices & payments', onPress: () => router.push(`/(${role})/billing` as never) },
+    ]} />
   </ScrollView>;
 }
 const createStyles = (colors: BrandColors) => StyleSheet.create({
