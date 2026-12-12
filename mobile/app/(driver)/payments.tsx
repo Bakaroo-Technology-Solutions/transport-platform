@@ -1,8 +1,11 @@
+import { formatMoney } from '@utils/formatMoney';
+import { DetailRow } from '@components/DetailRow';
+import { tripStatusLabel } from '@utils/tripPresentation';
 import { RefreshNotice } from '@components/RefreshNotice';
 import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { formatDate } from '../../src/utils/formatDate';
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { driverPortalApi } from '@api/driverPortalApi';
 import { AppCard } from '@components/ui';
@@ -12,26 +15,24 @@ import { RequestError } from '@components/RequestError';
 import { Spacing, Typography } from '@theme/tokens';
 import { useThemedStyles } from '@theme/ThemeProvider';
 
-function formatCurrency(value: number | null, currency: string) {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(value ?? 0);
-}
-
 function statusLabel(status: string) {
   if (status === 'PENDING_CALCULATION') return 'Awaiting calculation';
-  if (status === 'PENDING_REVIEW') return 'Awaiting tenant admin approval';
-  return 'Approved';
+  if (status === 'PENDING_REVIEW') return 'Awaiting approval';
+  return tripStatusLabel(status);
 }
 
 export default function DriverPaymentsPage() {
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = width < 430 || fontScale > 1.2;
   const styles = useThemedStyles(React.useCallback(colors => StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
-    content: { padding: Spacing.md, gap: Spacing.lg, paddingBottom: Spacing.xxxl },
+    content: { padding: Spacing.lg, gap: Spacing.lg, paddingBottom: Spacing.xxxl },
     summary: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
     summaryCard: { flexGrow: 1, flexBasis: '45%', gap: Spacing.xs },
     label: { fontFamily: Typography.fontBody, color: colors.textSecondary, fontSize: Typography.sizeSm },
     amount: { fontFamily: Typography.fontHeading, color: colors.textPrimary, fontSize: 24 },
-    item: { gap: Spacing.xs },
-    itemRow: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.md },
+    item: { gap: Spacing.sm, paddingVertical: Spacing.md },
+    itemRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: Spacing.md },
     itemTitle: { flex: 1, fontFamily: Typography.fontBody, color: colors.textPrimary, fontSize: Typography.sizeMd },
     itemAmount: { fontFamily: Typography.fontHeading, color: colors.textPrimary, fontSize: Typography.sizeMd },
     itemDetail: { fontFamily: Typography.fontBody, color: colors.textSecondary, fontSize: Typography.sizeSm, lineHeight: 20 },
@@ -51,34 +52,35 @@ export default function DriverPaymentsPage() {
   >
     {payments.isError ? <RefreshNotice onRetry={() => void payments.refetch()} /> : null}
     <View style={styles.summary}>
-      <AppCard style={styles.summaryCard}>
+      <AppCard style={{ ...styles.summaryCard, ...(stacked ? { flexBasis: '100%' } : {}) }}>
         <Text style={styles.label}>Approved earnings</Text>
-        <Text style={styles.amount}>{formatCurrency(earnedTotal, currency)}</Text>
+        <Text style={styles.amount}>{formatMoney(earnedTotal, currency)}</Text>
       </AppCard>
-      <AppCard style={styles.summaryCard}>
+      <AppCard style={{ ...styles.summaryCard, ...(stacked ? { flexBasis: '100%' } : {}) }}>
         <Text style={styles.label}>Awaiting approval</Text>
-        <Text style={styles.amount}>{formatCurrency(pendingReviewTotal, currency)}</Text>
+        <Text style={styles.amount}>{formatMoney(pendingReviewTotal, currency)}</Text>
       </AppCard>
-      <AppCard style={styles.summaryCard}>
+      <AppCard style={{ ...styles.summaryCard, ...(stacked ? { flexBasis: '100%' } : {}) }}>
         <Text style={styles.label}>Awaiting calculation</Text>
-        <Text style={styles.amount}>{pendingTotal}</Text>
+        <Text style={styles.amount}>{formatMoney(pendingTotal, currency)}</Text>
       </AppCard>
     </View>
     {payouts.isError ? payouts.data
       ? <RefreshNotice onRetry={() => void payouts.refetch()} />
       : <RequestError error={payouts.error} onRetry={() => void payouts.refetch()} />
       : null}
-    {payouts.data && <AppCard>
-      <Text style={styles.itemTitle}>Payouts</Text>
-      <Text style={styles.itemDetail}>Paid: {formatCurrency(payouts.data.paidAmount, currency)}</Text>
-      <Text style={styles.itemDetail}>Outstanding: {formatCurrency(payouts.data.outstanding, currency)}</Text>
+    {payouts.data && <AppCard style={{ gap: Spacing.sm }}>
+      <Text accessibilityRole="header" style={styles.itemTitle}>Payouts</Text>
+      <DetailRow label="Paid" value={formatMoney(payouts.data.paidAmount, currency)} />
+      <DetailRow label="Outstanding" value={formatMoney(payouts.data.outstanding, currency)} />
       {payouts.data.payouts.map(p => <View key={p.id} style={styles.item}>
-        <Text style={styles.itemTitle}>{formatCurrency(p.amount, currency)} · {p.reversed ? 'Reversed' : 'Paid'}</Text>
-        <Text style={styles.itemDetail}>{p.paidOn} · {p.reference}</Text>
+        <Text style={styles.itemTitle}>{formatMoney(p.amount, currency)} · {p.reversed ? 'Reversed' : 'Paid'}</Text>
+        <Text style={styles.itemDetail}>{formatDate(p.paidOn)}{p.reference ? ` · ${p.reference}` : ''}</Text>
       </View>)}
       {!payouts.data.payouts.length && <Text style={styles.itemDetail}>No payouts recorded.</Text>}
     </AppCard>}
-    <AppCard>
+    <AppCard style={{ gap: Spacing.sm }}>
+      <Text accessibilityRole="header" style={styles.itemTitle}>Trip earnings</Text>
       {entries.length === 0 ? <EmptyState title="No payment records yet" description="Completed-trip earnings will appear here." /> : entries.map((entry, index) => (
         <React.Fragment key={entry.id}>
           {index > 0 ? <View style={styles.divider} /> : null}
@@ -88,7 +90,7 @@ export default function DriverPaymentsPage() {
                 {entry.rideNumber ?? (entry.rideId ? `Trip #${entry.rideId}` : 'Earnings adjustment')}
               </Text>
               <Text style={styles.itemAmount}>
-                {entry.amount == null ? 'Pending' : formatCurrency(entry.amount, currency)}
+                {entry.amount == null ? 'Pending' : formatMoney(entry.amount, currency)}
               </Text>
             </View>
             <Text style={styles.itemDetail}>{statusLabel(entry.status)}</Text>

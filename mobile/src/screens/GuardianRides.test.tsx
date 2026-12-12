@@ -27,11 +27,11 @@ it('shows an empty state for no rides in Upcoming and History without an error',
     items: [], totalElements: 0, totalPages: 0, page: 0, size: 20,
   });
   renderRides();
-  await waitFor(() => expect(screen.getByText('No ride records')).toBeTruthy());
+  await waitFor(() => expect(screen.getByText('No upcoming trips')).toBeTruthy());
   expect(screen.queryByText('We couldn’t load this')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Load more trips' })).toBeNull();
   fireEvent.press(screen.getByRole('tab', { name: 'History' }));
-  await screen.findByText('No ride records');
+  await screen.findByText('No past trips');
   expect(screen.queryByText('We couldn’t load this')).toBeNull();
 });
 
@@ -42,7 +42,7 @@ it('keeps actual request failures visible and allows retrying to an empty result
   await waitFor(() => expect(screen.getByText('We couldn’t load this')).toBeTruthy());
   expect(screen.getByText(/You’re offline or the service can’t be reached/)).toBeTruthy();
   fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
-  await waitFor(() => expect(screen.getByText('No ride records')).toBeTruthy());
+  await waitFor(() => expect(screen.getByText('No upcoming trips')).toBeTruthy());
   expect(screen.queryByText('We couldn’t load this')).toBeNull();
 });
 

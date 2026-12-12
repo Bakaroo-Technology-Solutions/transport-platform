@@ -2,7 +2,7 @@ import { AppButton, AppCard } from "@components/ui";
 import { AuthFrame } from "@components/AuthFrame";
 import { useSafeSignOut } from "@hooks/useSafeSignOut";
 import { useThemedStyles } from "@theme/ThemeProvider";
-import { Spacing, Typography } from "@theme/tokens";
+import { Typography } from "@theme/tokens";
 import { StyleSheet, Text } from "react-native";
 import { useBrandingColors } from "@theme/BrandingContext";
 
@@ -12,7 +12,7 @@ export default function MfaRequiredScreen() {
   return (
     <AuthFrame
       title="Authenticator setup required"
-      description="This account must finish authenticator setup before it can continue in the mobile app."
+      description="Complete authenticator setup to sign in."
     >
       <AppCard variant="subtle">
         <Text style={styles.message}>
@@ -30,6 +30,5 @@ const createStyles = (colors: ReturnType<typeof useBrandingColors>) => StyleShee
     fontSize: Typography.sizeSm,
     lineHeight: 21,
     color: colors.textSecondary,
-    margin: Spacing.md,
   },
 });

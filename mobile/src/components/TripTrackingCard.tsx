@@ -1,6 +1,7 @@
+import { DetailRow as Row } from './DetailRow';
 import { locationAge, validCoordinates, LOCATION_STALE_MS } from '@utils/locationQuality';
 import { travelledPathSegments, travelledPathRegion, type TravelledPoint } from '@utils/travelledPath';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { usePullToRefresh } from '@hooks/usePullToRefresh';
 import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
@@ -39,7 +40,7 @@ function formatSpeed(speedMps?: number | null) {
 const EMPTY_HISTORY: TravelledPoint[] = [];
 
 export function TripTrackingCard({
-  title = 'Route Tracking',
+  title = 'Trip tracking',
   history = EMPTY_HISTORY,
   historyError = false,
   snapshot,
@@ -53,6 +54,9 @@ export function TripTrackingCard({
   mapOnly = false,
 }: TripTrackingCardProps) {
   const styles = useThemedStyles(createStyles);
+  const mapRef = useRef<MapView>(null);
+  const [mapReady, setMapReady] = useState(false);
+  const cameraPositioned = useRef(false);
   const [showMap, setShowMap] = useState(false);
   const [details, setDetails] = useState(false);
   const [now, setNow] = useState(Date.now);
@@ -62,8 +66,8 @@ export function TripTrackingCard({
   }, []);
   const age = snapshot ? locationAge(snapshot.capturedAt, now) : null;
   const ageMinutes = age == null ? null : Math.floor(age / 60000);
-  const freshness = age == null ? 'Location update time is unavailable. Refresh tracking.'
-    : age >= LOCATION_STALE_MS ? `Location may be stale (${ageMinutes} minutes ago).` : 'Latest reported location';
+  const freshness = age == null ? 'Update time unavailable. Refresh to retry.'
+    : age >= LOCATION_STALE_MS ? `Last update: ${ageMinutes} min ago.` : 'Latest reported location';
   const validLocation = snapshot != null && validCoordinates(snapshot.latitude, snapshot.longitude);
   const mapVisible = mapOnly || autoShowMap || showMap;
   const riderPickedUp = rideStatus === 'PICKED_UP';
@@ -74,6 +78,13 @@ export function TripTrackingCard({
     ...segments.flat(),
     ...(latitude != null && longitude != null ? [{ latitude, longitude }] : []),
   ]), [segments, latitude, longitude]);
+  const hasMapLocation = validLocation || segments.length > 0;
+  useEffect(() => {
+    // Position once when data arrives; polling must not interrupt pan or zoom.
+    if (!mapReady || !hasMapLocation || cameraPositioned.current) return;
+    mapRef.current?.animateToRegion(mapRegion, 0);
+    cameraPositioned.current = true;
+  }, [mapReady, hasMapLocation, mapRegion]);
   const manualRefresh = usePullToRefresh(() => Promise.resolve(onRefresh?.()));
 
   const refreshControl = onRefresh ? (
@@ -94,7 +105,9 @@ export function TripTrackingCard({
             accessibilityLabel="Map showing the latest shared ride location"
             testID="ride-location-map"
             style={[styles.map, mapOnly && styles.fullMap]}
-            region={mapRegion}
+            ref={mapRef}
+            initialRegion={mapRegion}
+            onMapReady={() => setMapReady(true)}
             mapType="standard"
             showsUserLocation={false}
             showsCompass
@@ -115,19 +128,23 @@ export function TripTrackingCard({
                 : 'Latest location reported by the assigned driver.'}
             /> : null}
           </MapView>
-          {onRefresh ? <View style={styles.mapRefresh}>{refreshControl}</View> : null}
+          <View style={styles.mapRefresh}>
+            {hasMapLocation ? <AppButton label="Recenter" variant="outlined" size="sm" disabled={!mapReady}
+              onPress={() => mapRef.current?.animateToRegion(mapRegion, 250)} /> : null}
+            {refreshControl}
+          </View>
           </View>
   );
   if (mapOnly) return <View style={styles.fullMap}>
     {map}
     <View style={styles.mapNotice} pointerEvents="none">
       <Text accessibilityRole={error ? 'alert' : 'text'} style={styles.emptyText}>{error
-        ? 'Location updates could not be loaded. Check your connection and refresh tracking.'
+        ? 'Location unavailable. Refresh to retry.'
         : !snapshot ? 'Waiting for the driver’s first location update.'
         : !validLocation ? 'The latest location cannot be shown on the map.'
         : age == null || age >= LOCATION_STALE_MS ? freshness
-        : riderPickedUp ? 'The rider is on board. The pin shows the assigned driver’s latest reported location.' : 'Latest reported driver location'}</Text>
-      {historyError ? <Text style={styles.emptyText}>The recorded path could not be loaded. Press Refresh to try again.</Text> : null}
+        : riderPickedUp ? 'Rider on board · Last reported driver location' : 'Latest reported driver location'}</Text>
+      {historyError ? <Text style={styles.emptyText}>Recorded path unavailable. Refresh to retry.</Text> : null}
     </View>
   </View>;
 
@@ -140,19 +157,19 @@ export function TripTrackingCard({
       <View style={styles.body}>
         {mapVisible ? map : null}
         {mapVisible ? <Text style={styles.emptyText}>
-          {historyError ? 'The recorded path could not be loaded. Press Refresh to try again.'
+          {historyError ? 'Recorded path unavailable. Refresh to retry.'
             : segments.length ? 'Recorded route. Gaps indicate missing location updates.'
-            : 'The travelled path will appear once enough reliable GPS reports are recorded.'}
+            : 'Waiting for route history.'}
         </Text> : null}
-        {error ? <Text accessibilityRole="alert" style={styles.emptyText}>Location updates could not be loaded. Check your connection and refresh tracking.</Text> : null}
+        {error ? <Text accessibilityRole="alert" style={styles.emptyText}>Location unavailable. Refresh to retry.</Text> : null}
         {snapshot ? (
           <>
             {validLocation && !mapVisible ? <AppButton label="Show map" variant="outlined" onPress={() => setShowMap(true)} /> : null}
             {mapVisible && validLocation ? (
               <Text style={styles.emptyText}>
                 {riderPickedUp
-                  ? 'The rider is on board. The pin shows the assigned driver’s latest reported location.'
-                  : 'The pin shows the assigned driver’s latest reported location.'}
+                  ? 'Rider on board · Last reported driver location'
+                  : 'Last reported driver location'}
               </Text>
             ) : null}
             {mapVisible && !validLocation ? <Text style={styles.emptyText}>The latest location cannot be shown on the map.</Text> : null}
@@ -173,7 +190,7 @@ export function TripTrackingCard({
         ) : (
           <>
             <Text style={styles.emptyText}>
-              Waiting for the driver’s first location update. The map pin will appear when location sharing is active and the driver’s app has a connection.
+              Waiting for the driver’s first location update.
             </Text>
           </>
         )}
@@ -182,20 +199,11 @@ export function TripTrackingCard({
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
-  const styles = useThemedStyles(createStyles);
-  return (
-    <View style={styles.row}>
-      <Text style={styles.label}>{label}</Text>
-      <Text style={styles.value}>{value}</Text>
-    </View>
-  );
-}
-
 const createStyles = (colors: BrandColors) => StyleSheet.create({
   section: { borderWidth: 0, borderColor: colors.border, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.surface },
   header: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: Spacing.sm,
     padding: Spacing.md,
@@ -207,14 +215,12 @@ const createStyles = (colors: BrandColors) => StyleSheet.create({
   fullMap: { flex: 1, width: '100%', height: '100%', borderRadius: 0 },
   mapNotice: { position: 'absolute', left: Spacing.sm, bottom: Spacing.sm, right: Spacing.sm, borderRadius: 8, padding: Spacing.sm, backgroundColor: colors.surface },
   mapContainer: { position: 'relative' },
-  mapRefresh: { position: 'absolute', top: Spacing.sm, right: Spacing.sm },
+  mapRefresh: { position: 'absolute', top: Spacing.sm, right: Spacing.sm, gap: Spacing.xs },
   sectionTitle: {
     flex: 1,
     fontFamily: 'Inter_700Bold',
-    fontSize: Typography.sizeXs,
-    color: colors.textSecondary,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+    fontSize: Typography.sizeLg,
+    color: colors.textPrimary,
   },
   body: { padding: Spacing.md, gap: Spacing.sm },
   map: {
@@ -223,22 +229,10 @@ const createStyles = (colors: BrandColors) => StyleSheet.create({
     borderRadius: 14,
     backgroundColor: colors.canvas,
   },
-  row: { flexDirection: 'row', gap: Spacing.sm },
-  label: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: Typography.sizeSm,
-    color: colors.textSecondary,
-    width: 72,
-  },
-  value: {
-    flex: 1,
-    fontFamily: 'Inter_400Regular',
-    fontSize: Typography.sizeSm,
-    color: colors.textPrimary,
-  },
   emptyText: {
     fontFamily: 'Inter_400Regular',
     fontSize: Typography.sizeSm,
     color: colors.textSecondary,
+    lineHeight: 21,
   },
 });

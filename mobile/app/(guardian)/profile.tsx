@@ -1,3 +1,6 @@
+import { DetailRow as Row } from '@components/DetailRow';
+import { tripStatusLabel } from '@utils/tripPresentation';
+import { requestErrorMessage } from '@utils/requestError';
 import { screenPresentation } from '@theme/screenPresentation';
 import { RefreshNotice } from '@components/RefreshNotice';
 import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
@@ -52,14 +55,14 @@ export default function GuardianProfilePage() {
 				<AppCard>
 					<EmptyState
 						title="Unable to load profile"
-						description={error instanceof Error ? error.message : 'Pull to refresh and try again.'}
+						description={requestErrorMessage(error)}
 					/>
 				</AppCard>
 			) : !profile ? (
 				<AppCard>
 					<EmptyState
 						title="Profile unavailable"
-						description="No guardian profile data was returned yet. Pull down to refresh."
+						description="Pull down to refresh or contact your transport provider."
 					/>
 				</AppCard>
 			) : (
@@ -69,17 +72,17 @@ export default function GuardianProfilePage() {
 						<Text accessibilityRole="header" style={styles.sectionTitle}>Contact</Text>
 						<Row label="Phone" value={profile.phone} />
 						<Row label="Email" value={profile.email ?? '—'} />
-						<Row label="Status" value={profile.status} />
+						<Row label="Status" value={tripStatusLabel(profile.status)} />
 					</AppCard>
 
 					<AppCard style={styles.section}>
-						<Text accessibilityRole="header" style={styles.sectionTitle}>Defaults</Text>
+						<Text accessibilityRole="header" style={styles.sectionTitle}>Addresses</Text>
 						<Row label="Pickup" value={profile.defaultPickupAddress ?? '—'} />
 						<Row label="Drop-off" value={profile.defaultDropoffAddress ?? '—'} />
 					</AppCard>
 
 					<AppCard style={styles.section}>
-						<Text accessibilityRole="header" style={styles.sectionTitle}>Emergency</Text>
+						<Text accessibilityRole="header" style={styles.sectionTitle}>Emergency contact</Text>
 						<Row label="Name" value={profile.emergencyContactName ?? '—'} />
 						<Row label="Phone" value={profile.emergencyContactPhone ?? '—'} />
 					</AppCard>
@@ -91,29 +94,13 @@ export default function GuardianProfilePage() {
 	);
 }
 
-function Row({ label, value }: { label: string; value: string }) {
-  const rowStyles = useThemedStyles(createRowStyles);
-	return (
-		<Text style={rowStyles.line}>
-			<Text style={rowStyles.label}>{label}: </Text>
-			<Text style={rowStyles.value}>{value}</Text>
-		</Text>
-	);
-}
-
 const createStyles = (colors: BrandColors) => StyleSheet.create({
 	container: { flex: 1, backgroundColor: colors.background },
-	content: { padding: Spacing.lg, gap: Spacing.lg },
+	content: { padding: Spacing.lg, paddingBottom: Spacing.xxxl, gap: Spacing.lg },
 	heroCard: screenPresentation(colors).summary,
 
 	heroName: { fontFamily: 'Manrope_700Bold', fontSize: Typography.sizeXl, color: colors.textPrimary },
 
-	section: { gap: Spacing.xs },
+	section: { gap: Spacing.sm },
 	sectionTitle: screenPresentation(colors).sectionTitle,
-});
-
-const createRowStyles = (colors: BrandColors) => StyleSheet.create({
-	line: { paddingVertical: 2 },
-	label: { fontFamily: 'Inter_600SemiBold', fontSize: Typography.sizeSm, color: colors.textSecondary },
-	value: { fontFamily: 'Inter_400Regular', fontSize: Typography.sizeSm, color: colors.textPrimary },
 });

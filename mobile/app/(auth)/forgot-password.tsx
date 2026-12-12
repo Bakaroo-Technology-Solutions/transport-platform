@@ -17,8 +17,8 @@ export default function ForgotPasswordPage() {
     finally { setPending(false); }
   }
   return <AuthFrame title={submitted ? 'Check your email' : 'Reset your password'}
-    description={submitted ? `If an account exists for ${email.trim()}, you’ll receive a reset link shortly. Check your inbox and junk folder.` : 'Enter the email address you use for Transport. We’ll send you a secure reset link.'}
-    footer={<AppButton label="Back to sign in" leftIcon="arrow-left" variant="ghost" onPress={() => router.replace('/(auth)/login')} />}>
+    description={submitted ? `If an account exists for ${email.trim()}, you’ll receive a reset link shortly. Check your inbox and junk folder.` : 'We’ll send a reset link to your account email.'}
+    footer={!submitted ? <AppButton label="Back to sign in" leftIcon="arrow-left" variant="ghost" onPress={() => router.replace('/(auth)/login')} /> : undefined}>
     {submitted ? <AppButton label="Return to sign in" onPress={() => router.replace('/(auth)/login')} /> : <>
       <AppInput label="Email address" placeholder="you@example.com" value={email} onChangeText={setEmail} keyboardType="email-address" autoComplete="email" error={error} editable={!pending} />
       <AppButton label="Send reset link" loading={pending} onPress={() => void submit()} fullWidth />

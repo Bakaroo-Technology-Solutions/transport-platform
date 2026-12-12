@@ -20,7 +20,7 @@ export default function DriverLayout() {
         name="rides"
         options={{
           title: 'Trips',
-          tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'list' : 'list-outline'} size={size} color={color} />,
+          tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'car' : 'car-outline'} size={size} color={color} />,
         }}
       />
       <Tabs.Screen

@@ -11,13 +11,16 @@ interface MockMarkerProps {
   title: string;
 }
 
-export default function MockMapView({ children, testID, accessibilityLabel }: MockMapViewProps) {
+export const mockAnimateToRegion = jest.fn();
+const MockMapView = React.forwardRef(function MockMapView({ children, testID, accessibilityLabel }: MockMapViewProps, ref) {
+  React.useImperativeHandle(ref, () => ({ animateToRegion: mockAnimateToRegion }));
   return (
     <View testID={testID} accessibilityLabel={accessibilityLabel}>
       {children}
     </View>
   );
-}
+});
+export default MockMapView;
 
 export function Marker({ title }: MockMarkerProps) {
   return <View accessibilityLabel={title} />;

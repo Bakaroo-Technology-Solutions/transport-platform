@@ -3,7 +3,7 @@ import React, { useCallback } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, ViewStyle } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Text } from 'react-native-paper';
-import { Motion, Radius, Shadow, Spacing, Typography } from '@theme/tokens';
+import { Radius, Shadow, Spacing, Typography } from '@theme/tokens';
 import { useThemedStyles } from '@theme/ThemeProvider';
 
 type Variant = 'primary' | 'secondary' | 'outlined' | 'ghost' | 'destructive';
@@ -97,9 +97,9 @@ export function AppButton({
     >
       {loading ? <ActivityIndicator style={styles.spinner} size="small" color={iconColor} /> : null}
         <View style={[styles.contentRow, loading && styles.hiddenContent]} accessibilityElementsHidden={loading} importantForAccessibility={loading ? 'no-hide-descendants' : 'auto'}>
-          {leftIcon ? <MaterialCommunityIcons name={leftIcon} size={dim.icon} color={iconColor} /> : null}
-          <Text style={[styles.labelBase, { fontSize: variant === 'primary' ? Math.max(18, dim.fontSize) : dim.fontSize }, variantStyles.label, brandedText && { color: colors.primary }]}>{label}</Text>
-          {rightIcon ? <MaterialCommunityIcons name={rightIcon} size={dim.icon} color={iconColor} /> : null}
+          {leftIcon ? <MaterialCommunityIcons accessible={false} name={leftIcon} size={dim.icon} color={iconColor} /> : null}
+          <Text style={[styles.labelBase, { fontSize: dim.fontSize }, variantStyles.label, brandedText && { color: colors.primary }]}>{label}</Text>
+          {rightIcon ? <MaterialCommunityIcons accessible={false} name={rightIcon} size={dim.icon} color={iconColor} /> : null}
         </View>
     </Pressable>
   );
@@ -110,6 +110,7 @@ const createStyles = (colors: ReturnType<typeof useBrandingColors>) => StyleShee
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
   spinner: { position: 'absolute' },
   hiddenContent: { opacity: 0 },
@@ -144,7 +145,6 @@ const createStyles = (colors: ReturnType<typeof useBrandingColors>) => StyleShee
     opacity: 0.45,
   },
   pressed: {
-    transform: [{ scale: Motion.pressScale.subtle }],
     opacity: 0.98,
   },
   fullWidth: {

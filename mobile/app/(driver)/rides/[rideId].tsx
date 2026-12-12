@@ -1,3 +1,7 @@
+import { RefreshNotice } from '@components/RefreshNotice';
+import { formatMoney } from '@utils/formatMoney';
+import { DetailRow as Row } from '@components/DetailRow';
+import { TripRoute } from '@components/TripRoute';
 import { screenPresentation } from '@theme/screenPresentation';
 import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { TripContactCard } from '@components/TripContactCard';
@@ -35,22 +39,22 @@ import { useAuth } from '@auth/AuthContext';
 import * as Linking from 'expo-linking';
 
 const PRIMARY_STATUS_ACTIONS: Record<string, { action: DriverRideAction; label: string } | undefined> = {
-  ASSIGNED: { action: 'driver-en-route', label: 'Mark En Route' },
-  DRIVER_EN_ROUTE: { action: 'arrived', label: 'Mark Arrived' },
-  ARRIVED: { action: 'picked-up', label: 'Confirm Pickup' },
-  PICKED_UP: { action: 'dropped-off', label: 'Confirm Drop Off' },
-  DROPPED_OFF: { action: 'complete', label: 'Complete Ride' },
+  ASSIGNED: { action: 'driver-en-route', label: 'Head to pickup' },
+  DRIVER_EN_ROUTE: { action: 'arrived', label: 'Mark arrived' },
+  ARRIVED: { action: 'picked-up', label: 'Confirm pickup' },
+  PICKED_UP: { action: 'dropped-off', label: 'Confirm drop-off' },
+  DROPPED_OFF: { action: 'complete', label: 'Complete trip' },
 };
 
 const SECONDARY_STATUS_ACTIONS: Record<string, { action: DriverRideAction; label: string }[]> = {
 
-  DRIVER_EN_ROUTE: [{ action: 'failed', label: 'Report Failed Trip' }],
+  DRIVER_EN_ROUTE: [{ action: 'failed', label: 'Report failed trip' }],
   ARRIVED: [
-    { action: 'no-show', label: 'Mark No-Show' },
-    { action: 'failed', label: 'Report Failed Trip' },
+    { action: 'no-show', label: 'Mark no-show' },
+    { action: 'failed', label: 'Report failed trip' },
   ],
-  PICKED_UP: [{ action: 'failed', label: 'Report Failed Trip' }],
-  DROPPED_OFF: [{ action: 'failed', label: 'Report Failed Trip' }],
+  PICKED_UP: [{ action: 'failed', label: 'Report failed trip' }],
+  DROPPED_OFF: [{ action: 'failed', label: 'Report failed trip' }],
 };
 
 export default function DriverRideDetailPage() {
@@ -206,9 +210,12 @@ export default function DriverRideDetailPage() {
 
   if (!validRideId) return <RequestError message="This trip link is invalid. Open a trip from your list." retryLabel="Back to trips" onRetry={() => router.replace("/(driver)/rides")} />;
   if (isLoading) return <LoadingState />;
-  if (isError || !ride) return <RequestError error={error} onRetry={() => void refetch()} />;
+  if (!ride) return <RequestError error={error} onRetry={() => void refetch()} />;
 
   const primaryAction = rideActions?.[ride.status] ?? PRIMARY_STATUS_ACTIONS[ride.status];
+  const fallbackAction = PRIMARY_STATUS_ACTIONS[ride.status];
+  const primaryLabel = fallbackAction && fallbackAction.action === primaryAction?.action
+    ? fallbackAction.label : primaryAction?.label ?? '';
   const secondaryActions = SECONDARY_STATUS_ACTIONS[ride.status] ?? [];
   const currentRideId = Number(rideId);
   const queuedAction = session?.identity.tenantId
@@ -228,10 +235,11 @@ export default function DriverRideDetailPage() {
       contentContainerStyle={styles.content}
       refreshControl={<ScreenRefreshControl onRefresh={refreshTrip} />}
     >
+      {isError ? <RefreshNotice onRetry={() => void refetch()} /> : null}
       <View style={styles.heroCard}>
         <View style={styles.heroTopRow}>
           <Text style={styles.heroTitle}>{ride.journeyLeg === "RETURN" ? "Return journey" : ride.journeyLeg === "OUTBOUND" ? "Outbound journey" : "Trip summary"}</Text>
-          <Text style={[styles.onlineBadge, { backgroundColor: network.isConnected ? colors.success : colors.warning }]}>{network.isConnected ? "Online" : "Offline"}</Text>
+          <AppBadge status={network.isConnected && network.isInternetReachable !== false ? 'ACTIVE' : 'PENDING'} label={network.isConnected && network.isInternetReachable !== false ? 'Online' : 'Offline'} />
         </View>
         <Text style={styles.rideNumberHero}>{ride.rideNumber}</Text>
         <View style={styles.heroMetaRow}>
@@ -241,8 +249,7 @@ export default function DriverRideDetailPage() {
         </View>
       </View>
 
-      <TripContactCard title="Rider" name={ride.riderName} phone={ride.riderPhone} callLabel="Call rider" />
-      <TripContactCard title="Guardian" name={ride.guardianName} phone={ride.guardianPhone} callLabel="Call guardian" emptyLabel="No guardian listed for this trip" />
+
 
       {ride.status === 'COMPLETED' ? (
         <View style={styles.earningsCard}>
@@ -252,37 +259,36 @@ export default function DriverRideDetailPage() {
               <Text style={styles.earningsAmount}>
                 {rideEarnings.amount == null
                   ? 'Amount not calculated yet'
-                  : new Intl.NumberFormat('en-US', { style: 'currency', currency: rideEarnings.currency }).format(rideEarnings.amount)}
+                  : formatMoney(rideEarnings.amount, rideEarnings.currency)}
               </Text>
               <Text style={styles.instructions}>
                 {rideEarnings.status === 'PENDING_CALCULATION'
-                  ? 'Awaiting the issued ride charge or the tenant earnings rate.'
+                  ? 'Awaiting calculation.'
                   : rideEarnings.status === 'PENDING_REVIEW'
-                    ? 'Calculated and awaiting tenant admin approval.'
-                    : 'Approved by your tenant administrator.'}
+                    ? 'Awaiting provider approval.'
+                    : 'Approved by your transport provider.'}
               </Text>
             </>
           ) : (
             <Text style={styles.instructions}>
-              Earnings will appear when a ride charge is issued and the tenant rate is available.
+              Earnings will appear after the trip charge is calculated.
             </Text>
           )}
         </View>
       ) : null}
 
       {isTrackableTrip(ride.status) && (<Text accessibilityRole="text" style={{ fontFamily: Typography.fontBody, color: colors.textSecondary, lineHeight: 22 }}>{tracking.rideId === ride.id ? tracking.message : 'Tracking is off for this trip'}{tracking.rideId === ride.id && tracking.lastSyncedAt ? ` • Last synced ${new Date(tracking.lastSyncedAt).toLocaleTimeString()}` : ""}</Text>)}
-      <Text accessibilityRole="button" style={[styles.back, { minHeight: 48, paddingVertical: 12 }]} onPress={() => router.back()}>← Back to trips</Text>
 
       {ride.linkedRideId ? <Text style={styles.instructions}>This is the {ride.journeyLeg?.toLowerCase()} leg. The paired journey has a separate assignment and completion status. Contact dispatch for changes.</Text> : null}
       {/* Action */}
-      <TripDeliveryEvidence rideId={ride.id} status={ride.status} driver onReadinessChange={setDeliveryReady} destination={ride.dropoffAddress ?? undefined} />
       {['ARRIVED','PICKED_UP'].includes(ride.status)?<AppInput label="Vehicle odometer (miles)" value={odometerMiles} onChangeText={setOdometerMiles} keyboardType="decimal-pad" placeholder="e.g. 43210.5" />:null}
       {(primaryAction || secondaryActions.length > 0) && (
-        <Section title="Trip Actions">
+        <Section title="Trip actions">
           <View style={styles.primaryActionRow}>
             <View style={styles.primaryActionSlot}>
               <AppButton
                 label="Navigate"
+                leftIcon="navigation-variant-outline"
                 variant="outlined"
                 onPress={() => {
                   const target = ['PICKED_UP', 'DROPPED_OFF'].includes(ride.status) ? ride.dropoffAddress : ride.pickupAddress;
@@ -295,8 +301,8 @@ export default function DriverRideDetailPage() {
             {primaryAction ? (
               <View style={styles.primaryActionSlot}>
                 <AppButton
-                  label={primaryAction.label}
-                  onPress={() => handleAction(primaryAction.action, primaryAction.label)}
+                  label={primaryLabel}
+                  onPress={() => handleAction(primaryAction.action, primaryLabel)}
                   loading={actionPending}
                   disabled={blockedActions || (primaryAction.action === 'complete' && !deliveryReady)}
                   fullWidth
@@ -321,6 +327,7 @@ export default function DriverRideDetailPage() {
           ) : null}
         </Section>
       )}
+      <TripDeliveryEvidence rideId={ride.id} status={ride.status} driver onReadinessChange={setDeliveryReady} destination={ride.dropoffAddress ?? undefined} />
       {(ride.wheelchairRequired || ride.escortRequired || ride.companionCount > 0) ? <Section title="Passenger needs">
         {ride.wheelchairRequired ? <Row label="Needs" value="Wheelchair required" /> : null}
         {ride.escortRequired ? <Row label="Escort" value="Required" /> : null}
@@ -339,18 +346,20 @@ export default function DriverRideDetailPage() {
 
       {/* Addresses */}
       <Section title="Route">
-        <Row label="From" value={ride.pickupAddress ?? '—'} />
-        <Row label="To" value={ride.dropoffAddress ?? '—'} />
+        <TripRoute pickup={ride.pickupAddress} dropoff={ride.dropoffAddress} />
       </Section>
+
+      <TripContactCard title="Rider" name={ride.riderName} phone={ride.riderPhone} callLabel="Call rider" />
+      <TripContactCard title="Guardian" name={ride.guardianName} phone={ride.guardianPhone} callLabel="Call guardian" emptyLabel="No guardian listed for this trip" />
 
       {/* Instructions */}
       {ride.specialInstructions ? (
-        <Section title="Special Instructions">
+        <Section title="Special instructions">
           <Text style={styles.instructions}>{ride.specialInstructions}</Text>
         </Section>
       ) : null}
 
-      <Section title="Trip Notes">
+      <Section title="Trip notes">
         {ride.operationalNotes ? <Text style={styles.instructions}>{ride.operationalNotes}</Text> : null}
         <AppInput label="Trip note" value={note} onChangeText={setNote} multiline numberOfLines={3} maxLength={2000} showCount editable={!saveNote.isPending} />
         <AppButton label="Save note" onPress={() => saveNote.mutate()} loading={saveNote.isPending} disabled={!note.trim() || network.isConnected === false || network.isInternetReachable === false} />
@@ -394,25 +403,15 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   const sectionStyles = useThemedStyles(createSectionStyles);
   return (
     <View style={sectionStyles.container}>
-      <Text style={sectionStyles.title}>{title}</Text>
+      <Text accessibilityRole="header" style={sectionStyles.title}>{title}</Text>
       <View style={sectionStyles.body}>{children}</View>
-    </View>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  const rowStyles = useThemedStyles(createRowStyles);
-  return (
-    <View style={rowStyles.row}>
-      <Text style={rowStyles.label}>{label}</Text>
-      <Text style={rowStyles.value}>{value}</Text>
     </View>
   );
 }
 
 const createStyles = (colors: BrandColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  content: { padding: Spacing.lg, gap: Spacing.lg },
+  content: { padding: Spacing.lg, paddingBottom: Spacing.xxxl, gap: Spacing.lg },
   heroCard: screenPresentation(colors).summary,
   earningsCard: screenPresentation(colors).summary,
   earningsTitle: {
@@ -427,6 +426,8 @@ const createStyles = (colors: BrandColors) => StyleSheet.create({
   },
   heroTopRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
     justifyContent: 'space-between',
     alignItems: 'center',
   },
@@ -435,16 +436,6 @@ const createStyles = (colors: BrandColors) => StyleSheet.create({
     fontSize: Typography.sizeMd,
     color: colors.textPrimary,
   },
-  onlineBadge: {
-    backgroundColor: colors.success,
-    color: colors.surface,
-    fontFamily: 'Inter_700Bold',
-    fontSize: Typography.sizeXs,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 4,
-    borderRadius: 6,
-    overflow: 'hidden',
-  },
   rideNumberHero: {
     fontFamily: 'Manrope_700Bold',
     fontSize: Typography.sizeXxl,
@@ -452,6 +443,8 @@ const createStyles = (colors: BrandColors) => StyleSheet.create({
   },
   heroMetaRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
     justifyContent: 'space-between',
     alignItems: 'center',
   },
@@ -459,11 +452,6 @@ const createStyles = (colors: BrandColors) => StyleSheet.create({
     fontFamily: 'Inter_600SemiBold',
     fontSize: Typography.sizeSm,
     color: colors.textPrimary,
-  },
-  back: {
-    fontFamily: 'Inter_700Bold',
-    fontSize: Typography.sizeSm,
-    color: colors.primary,
   },
   instructions: {
     fontFamily: 'Inter_400Regular',
@@ -528,30 +516,12 @@ const createSectionStyles = (colors: BrandColors) => StyleSheet.create({
   },
   title: {
     fontFamily: 'Inter_700Bold',
-    fontSize: Typography.sizeXs,
-    color: colors.textSecondary,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+    fontSize: Typography.sizeLg,
+    color: colors.textPrimary,
     padding: Spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
     backgroundColor: colors.surfaceMuted,
   },
   body: { padding: Spacing.md, gap: Spacing.sm },
-});
-
-const createRowStyles = (colors: BrandColors) => StyleSheet.create({
-  row: { flexDirection: 'row', gap: Spacing.sm },
-  label: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: Typography.sizeSm,
-    color: colors.textSecondary,
-    width: 90,
-  },
-  value: {
-    fontFamily: 'Inter_400Regular',
-    fontSize: Typography.sizeSm,
-    color: colors.textPrimary,
-    flex: 1,
-  },
 });

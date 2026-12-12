@@ -108,7 +108,7 @@ it('keeps tracking visible after a failed background update without activating p
   await act(async () => { await client.cancelQueries({ queryKey: ['guardian-active-rides'] }); await refresh; });
   jest.mocked(riderPortalApi.searchRides).mockRejectedValue(new Error('Offline'));
   await act(async () => { await client.refetchQueries({ queryKey: ['guardian-active-rides'] }); });
-  expect(await screen.findByText(/Live updates are unavailable/)).toBeTruthy();
+  expect(await screen.findByText(/Live updates unavailable/)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Track Mariam trip TRIP-1' })).toBeTruthy();
   expect(view.UNSAFE_getByType(RefreshControl).props.refreshing).toBe(false);
 });

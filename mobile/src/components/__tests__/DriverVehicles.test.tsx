@@ -10,6 +10,6 @@ it('shows owned and company-assigned vehicles without conflating ownership and a
  {id:2,vehicleCode:'CO-2',ownershipType:'COMPANY_OWNED',ownedByCurrentDriver:false,assignedToCurrentDriver:true,year:2023,make:'Toyota',model:'Sienna',plateNumber:'CO2',plateState:'MA',capacity:6,wheelchairCapacity:0,status:'ACTIVE'}];
  render(<DriverVehicles/>);
  expect(screen.getByText('Owned by you')).toBeTruthy();expect(screen.getByText('Company owned')).toBeTruthy();
- expect(screen.getByText('Owned by you; not currently assigned to you')).toBeTruthy();expect(screen.getByText('Currently assigned to you')).toBeTruthy();
+ expect(screen.getByText('Owned by you · Unassigned')).toBeTruthy();expect(screen.getByText('Assigned to you')).toBeTruthy();
 });
 it('shows a useful empty state instead of fabricated vehicle details',()=>{mockRows=[];render(<DriverVehicles/>);expect(screen.getByText('No vehicles linked yet')).toBeTruthy();expect(screen.queryByText('Ready')).toBeNull();});

@@ -3,6 +3,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-
 import MapView, { Marker, Polyline, UrlTile } from 'react-native-maps';
 import { TripTrackingCard } from '../TripTrackingCard';
 
+const { mockAnimateToRegion } = jest.requireActual('react-native-maps');
+beforeEach(() => mockAnimateToRegion.mockClear());
 afterEach(() => { cleanup(); jest.restoreAllMocks(); });
 
 it('uses the native street map without third-party tile overlays and keeps the driver pin accurate', () => {
@@ -12,11 +14,15 @@ it('uses the native street map without third-party tile overlays and keeps the d
   expect(screen.UNSAFE_queryAllByType(UrlTile)).toHaveLength(0);
   expect(screen.queryByText(/OpenStreetMap/)).toBeNull();
   expect(screen.UNSAFE_getByType(Marker).props.coordinate).toEqual({ latitude: snapshot.latitude, longitude: snapshot.longitude });
+  fireEvent(screen.UNSAFE_getByType(MapView), 'mapReady');
+  expect(mockAnimateToRegion).toHaveBeenCalledTimes(1);
   const updated = { ...snapshot, latitude: 35.41, longitude: -80.58 };
   rerender(<TripTrackingCard autoShowMap rideStatus="PICKED_UP" snapshot={updated} />);
   expect(screen.UNSAFE_getByType(Marker).props.coordinate).toEqual({ latitude: updated.latitude, longitude: updated.longitude });
-  expect(screen.UNSAFE_getByType(MapView).props.region.latitude).toBeCloseTo(updated.latitude, 6);
-  expect(screen.UNSAFE_getByType(MapView).props.region.longitude).toBeCloseTo(updated.longitude, 6);
+  expect(screen.UNSAFE_getByType(MapView).props.region).toBeUndefined();
+  expect(mockAnimateToRegion).toHaveBeenCalledTimes(1);
+  fireEvent.press(screen.getByRole('button', { name: 'Recenter' }));
+  expect(mockAnimateToRegion).toHaveBeenLastCalledWith(expect.objectContaining({ latitude: expect.closeTo(updated.latitude, 6), longitude: expect.closeTo(updated.longitude, 6) }), 250);
 });
 
 it('does not invent a driver pin while waiting for a valid location', () => {
@@ -58,7 +64,7 @@ it('draws the recorded travelled path inside the map without changing the driver
 it('shows a useful message instead of inventing a route if history is unavailable', () => {
   render(<TripTrackingCard autoShowMap snapshot={null} historyError />);
   expect(screen.UNSAFE_queryAllByType(Polyline)).toHaveLength(0);
-  expect(screen.getByText(/recorded path could not be loaded/)).toBeTruthy();
+  expect(screen.getByText(/Recorded path unavailable/)).toBeTruthy();
 });
 
 it('ages an unchanged location while the map stays open and clears its timer on unmount', () => {
@@ -67,7 +73,7 @@ it('ages an unchanged location while the map stays open and clears its timer on 
     const view = render(<TripTrackingCard autoShowMap snapshot={{ latitude: 35, longitude: -80, capturedAt: new Date().toISOString() }} />);
     expect(screen.getByText('Latest reported location')).toBeTruthy();
     act(() => jest.advanceTimersByTime(120000));
-    expect(screen.getByText('Location may be stale (2 minutes ago).')).toBeTruthy();
+    expect(screen.getByText('Last update: 2 min ago.')).toBeTruthy();
     view.unmount();
   } finally { jest.useRealTimers(); }
 });
@@ -75,9 +81,10 @@ it('ages an unchanged location while the map stays open and clears its timer on 
 it('keeps the camera region stable when only location metadata changes', () => {
   const snapshot = { latitude: 35.4088, longitude: -80.5795, capturedAt: '2026-12-06T10:00:00Z' };
   const view = render(<TripTrackingCard autoShowMap snapshot={snapshot} />);
-  const region = screen.UNSAFE_getByType(MapView).props.region;
+  fireEvent(screen.UNSAFE_getByType(MapView), 'mapReady');
+  const calls = mockAnimateToRegion.mock.calls.length;
   view.rerender(<TripTrackingCard autoShowMap snapshot={{ ...snapshot, capturedAt: '2026-12-06T10:00:15Z' }} />);
-  expect(screen.UNSAFE_getByType(MapView).props.region).toBe(region);
+  expect(mockAnimateToRegion).toHaveBeenCalledTimes(calls);
 });
 
 it('does not animate the tracking refresh button during background polling', () => {
@@ -87,7 +94,16 @@ it('does not animate the tracking refresh button during background polling', () 
 
 it.each(['invalid', new Date(Date.now() + 3600000).toISOString()])('does not present an untrustworthy timestamp as fresh: %s', capturedAt => {
   render(<TripTrackingCard autoShowMap snapshot={{ latitude: 35, longitude: -80, capturedAt }} />);
-  expect(screen.getByText('Location update time is unavailable. Refresh tracking.')).toBeTruthy();
+  expect(screen.getByText('Update time unavailable. Refresh to retry.')).toBeTruthy();
   expect(screen.UNSAFE_getByType(Marker).props.title).toBe('Last known driver location');
   expect(screen.queryByText('Invalid Date')).toBeNull();
+});
+
+it('positions the camera once when the first valid location arrives after map readiness', () => {
+  const view = render(<TripTrackingCard autoShowMap snapshot={null} />);
+  fireEvent(screen.UNSAFE_getByType(MapView), 'mapReady');
+  expect(mockAnimateToRegion).not.toHaveBeenCalled();
+  view.rerender(<TripTrackingCard autoShowMap snapshot={{ latitude: 35, longitude: -80, capturedAt: new Date().toISOString() }} />);
+  expect(mockAnimateToRegion).toHaveBeenCalledTimes(1);
+  expect(mockAnimateToRegion).toHaveBeenCalledWith(expect.objectContaining({ latitude: 35, longitude: -80 }), 0);
 });

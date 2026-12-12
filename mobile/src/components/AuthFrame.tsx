@@ -6,7 +6,7 @@ import { useThemedStyles } from '@theme/ThemeProvider';
 import { useBrandingColors } from '@theme/BrandingContext';
 import { BrandWordmark } from './BrandWordmark';
 
-export function AuthFrame({ title, description, titleAlign = 'left', children, footer, loginLayout = false, showNote = true }: { title: string; description?: string; titleAlign?: 'left' | 'center'; children: ReactNode; footer?: ReactNode; loginLayout?: boolean; showNote?: boolean }) {
+export function AuthFrame({ title, description, titleAlign = 'left', children, footer, loginLayout = false, showNote = false }: { title: string; description?: string; titleAlign?: 'left' | 'center'; children: ReactNode; footer?: ReactNode; loginLayout?: boolean; showNote?: boolean }) {
   const styles = useThemedStyles(useCallback(createStyles, []));
   return <View style={styles.screen}>
     <FormScrollView contentContainerStyle={[styles.scroll, loginLayout && styles.loginScroll]}>

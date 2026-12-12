@@ -1,3 +1,5 @@
+import { usePullToRefresh } from '@hooks/usePullToRefresh';
+import { Typography } from '@theme/tokens';
 import React from "react";
 import { View, Text, Alert } from "react-native";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -35,6 +37,7 @@ export function TripDeliveryEvidence({
     enabled: visible && (driver || ["DROPPED_OFF", "COMPLETED"].includes(status)) && Number.isSafeInteger(rideId) && rideId > 0,
     ...foregroundTripRefreshOptions,
   });
+  const refresh = usePullToRefresh(() => query.refetch());
   React.useEffect(() => {
     onReadinessChange?.(!query.isError && query.data?.readyToComplete === true);
   }, [query.isError, query.data?.readyToComplete, onReadinessChange]);
@@ -62,47 +65,47 @@ export function TripDeliveryEvidence({
       style={{
         padding: 16,
         gap: 12,
-        borderWidth: 0,
+        borderWidth: 1,
         borderColor: colors.border,
         borderRadius: 12,
         backgroundColor: colors.surface,
       }}
     >
       <Text
-        style={{ fontSize: 18, fontWeight: "700", color: colors.textPrimary }}
+        accessibilityRole="header" style={{ fontSize: Typography.sizeLg, fontFamily: Typography.fontHeading, color: colors.textPrimary }}
       >
         Delivery confirmation
       </Text>
       {query.isPending ? (
-        <Text style={{ color: colors.textPrimary }}>
+        <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontBody, fontSize: Typography.sizeMd, lineHeight: 23 }}>
           Loading delivery evidence…
         </Text>
       ) : query.isError ? (
-        <Text style={{ color: colors.textPrimary }}>
+        <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontBody, fontSize: Typography.sizeMd, lineHeight: 23 }}>
           {requestErrorMessage(query.error, "Delivery details are unavailable. Refresh to try again.")}
         </Text>
       ) : (
         <>
           {driver && !evidence?.stops ? (
-            <Text style={{ color: colors.textPrimary }}>
+            <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontBody, fontSize: Typography.sizeMd, lineHeight: 23 }}>
               Dispatch must verify pickup and drop-off map coordinates before
               departure.
             </Text>
           ) : null}
           {evidence?.confirmation ? (
-            <Text style={{ color: colors.textPrimary }}>
+            <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontBody, fontSize: Typography.sizeMd, lineHeight: 23 }}>
               {evidence.confirmation.signed ? "Signed delivery confirmed by " : "Delivery confirmed by "} {evidence.confirmation.confirmerName} (
               {evidence.confirmation.subjectType.toLowerCase()}).
             </Text>
           ) : (
-            <Text style={{ color: colors.textPrimary }}>
+            <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontBody, fontSize: Typography.sizeMd, lineHeight: 23 }}>
               {driver
                 ? "Completion requires the rider or an authorized guardian to confirm delivery in their own app."
                 : "Confirm only after the rider has arrived safely at the booked destination."}
             </Text>
           )}
           {destination ? (
-            <Text style={{ color: colors.textPrimary }}>
+            <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontBody, fontSize: Typography.sizeMd, lineHeight: 23 }}>
               Booked destination: {destination}
             </Text>
           ) : null}
@@ -131,7 +134,7 @@ export function TripDeliveryEvidence({
             </View>
           ) : null}
           {driver && status === "DROPPED_OFF" && !evidence?.confirmation ? (
-            <Text style={{ color: colors.textPrimary }}>
+            <Text style={{ color: colors.textPrimary, fontFamily: Typography.fontBody, fontSize: Typography.sizeMd, lineHeight: 23 }}>
               Awaiting delivery confirmation. Ask the rider or guardian to open
               this trip, then refresh here.
             </Text>
@@ -142,8 +145,8 @@ export function TripDeliveryEvidence({
       <AppButton
         label="Refresh delivery evidence"
         variant="ghost"
-        loading={query.isFetching}
-        onPress={() => void query.refetch()}
+        loading={refresh.refreshing}
+        onPress={() => { void refresh.onRefresh().catch(() => undefined); }}
       />
     </View>
   );

@@ -22,7 +22,7 @@ export function TenantHeader({ tenantId, variant = 'inline', pageTitle }: Props)
   const logo = effective?.logoUrl ?? null;
 
   if (variant === 'appHeader') {
-    const businessName = name?.trim() || (tenantId ? 'Your transport provider' : 'No tenant assigned');
+    const businessName = name?.trim() || (tenantId ? 'Your transport provider' : 'Provider not assigned');
     const headerTitle = pageTitle ?? businessName;
     return <View style={styles.appHeader} accessible accessibilityRole="header" accessibilityLabel={headerTitle}>
       <Text style={styles.businessName} numberOfLines={2} ellipsizeMode="tail">{headerTitle}</Text>
@@ -32,9 +32,9 @@ export function TenantHeader({ tenantId, variant = 'inline', pageTitle }: Props)
   // If tenantId is explicitly null -> show fallback text
   if (!tenantId) {
     return (
-      <View style={styles.container} accessible accessibilityRole="header" accessibilityLabel="No tenant assigned">
+      <View style={styles.container} accessible accessibilityRole="header" accessibilityLabel="Provider not assigned">
         <View style={[styles.fallbackLogo, { backgroundColor: colors.primary }]} />
-        <Text style={styles.name}>No tenant assigned</Text>
+        <Text style={styles.name}>Provider not assigned</Text>
       </View>
     );
   }
@@ -42,7 +42,7 @@ export function TenantHeader({ tenantId, variant = 'inline', pageTitle }: Props)
   if (!name && !logo) return null;
 
   return (
-    <View style={styles.container} accessible accessibilityRole="header" accessibilityLabel={name ?? 'Tenant'}>
+    <View style={styles.container} accessible accessibilityRole="header" accessibilityLabel={name ?? 'Transport provider'}>
       {logo ? (
         <Image source={{ uri: logo }} style={styles.logo} resizeMode="contain" />
       ) : (

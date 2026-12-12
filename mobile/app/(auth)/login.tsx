@@ -44,11 +44,11 @@ export default function LoginPage() {
     }
     finally { setLoading(false); }
   }
-  return <AuthFrame title="Welcome back" description="Your transport, connected." titleAlign="center" loginLayout showNote={false}>
+  return <AuthFrame title="Welcome back" titleAlign="center" loginLayout showNote={false}>
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
     <View style={styles.fields}>
       <AppInput label="Email address" leftIcon="email-outline" value={email} onChangeText={value => { setEmail(value); resetMfaChallenge(); }} placeholder="you@example.com" keyboardType="email-address" autoComplete="email" returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => passwordInput.current?.focus()} editable={!loading} error={submitted && !/^\S+@\S+\.\S+$/.test(email.trim()) ? 'Enter a valid email address.' : undefined} />
-      <AppInput ref={passwordInput} label="Password" leftIcon="lock-outline" value={password} onChangeText={value => { setPassword(value); resetMfaChallenge(); }} placeholder="Enter your password" secureTextEntry autoComplete="current-password" returnKeyType="go" submitBehavior="submit" onSubmitEditing={() => void submit()} editable={!loading} error={submitted && !password ? 'Enter your password.' : undefined} />
+      <AppInput ref={passwordInput} label="Password" leftIcon="lock-outline" value={password} onChangeText={value => { setPassword(value); resetMfaChallenge(); }} secureTextEntry autoComplete="current-password" returnKeyType="go" submitBehavior="submit" onSubmitEditing={() => void submit()} editable={!loading} error={submitted && !password ? 'Enter your password.' : undefined} />
       <View style={styles.forgotPassword}>
         <AppButton label="Forgot your password?" variant="ghost" onPress={() => router.push('/(auth)/forgot-password')} />
       </View>

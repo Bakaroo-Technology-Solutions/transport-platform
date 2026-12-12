@@ -42,14 +42,14 @@ async function openTrip() {
   await screen.findByText('TRIP-10');
 }
 async function confirmAction() {
-  fireEvent.press(screen.getByRole('button', { name: 'Mark En Route' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Head to pickup' }));
   await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
   const buttons = jest.mocked(Alert.alert).mock.calls[0][2]!;
   await act(async () => { buttons.find(button => button.text === 'Confirm')!.onPress!(); });
 }
 it('requires confirmation before enqueueing an offline action', async () => {
   mockConnected = false; await openTrip();
-  fireEvent.press(screen.getByRole('button', { name: 'Mark En Route' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Head to pickup' }));
   await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Confirm offline action', expect.any(String), expect.any(Array), expect.any(Object)));
   expect(mockEnqueue).not.toHaveBeenCalled();
   const buttons = jest.mocked(Alert.alert).mock.calls[0][2]!;
@@ -82,7 +82,7 @@ it('stops only this trip after drop-off', async () => {
 it('blocks an offline drop-off without queuing an unverified milestone', async () => {
   mockConnected = false; mockRide = { ...mockRide, status: 'PICKED_UP' };
   await openTrip();
-  fireEvent.press(screen.getByRole('button', { name: 'Confirm Drop Off' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Confirm drop-off' }));
   await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Online verification required', expect.any(String)));
   expect(mockEnqueue).not.toHaveBeenCalled();
   expect(driverPortalApi.postRideAction).not.toHaveBeenCalled();
@@ -106,7 +106,7 @@ it('keeps active driver trips free of maps and map location requests', async () 
 
 it('captures fresh location and milestone evidence before an online arrival action', async () => {
  mockRide={...mockRide,status:'DRIVER_EN_ROUTE'};await openTrip();
- fireEvent.press(screen.getByRole('button',{name:'Mark Arrived'}));
+ fireEvent.press(screen.getByRole('button',{name:'Mark arrived'}));
  await waitFor(()=>expect(Alert.alert).toHaveBeenCalled());
  expect(Location.getCurrentPositionAsync).not.toHaveBeenCalled();
  const buttons=jest.mocked(Alert.alert).mock.calls[jest.mocked(Alert.alert).mock.calls.length-1][2]!;

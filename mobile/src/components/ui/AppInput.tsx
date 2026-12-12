@@ -82,7 +82,7 @@ export const AppInput = React.forwardRef<TextInput, AppInputProps>(function AppI
           !editable && styles.disabled,
         ]}
       >
-        {leftIcon ? <MaterialCommunityIcons name={leftIcon} size={22} color={colors.primaryDark} style={{ marginRight: Spacing.sm }} /> : null}
+        {leftIcon ? <MaterialCommunityIcons accessible={false} name={leftIcon} size={22} color={colors.primaryDark} style={{ marginRight: Spacing.sm }} /> : null}
         <TextInput
           {...inputProps}
           ref={ref}
@@ -113,7 +113,7 @@ export const AppInput = React.forwardRef<TextInput, AppInputProps>(function AppI
         />
         {secureTextEntry ? (
           <TouchableOpacity accessibilityRole="button" accessibilityLabel={showPassword ? "Hide password" : "Show password"} onPress={() => setShowPassword(!showPassword)} style={styles.eyeButton}>
-            <MaterialCommunityIcons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={22} color={colors.textSecondary} />
+            <MaterialCommunityIcons accessible={false} name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={22} color={colors.textSecondary} />
           </TouchableOpacity>
         ) : null}
       </View>
@@ -155,10 +155,6 @@ const createStyles = (colors: ReturnType<typeof useBrandingColors>) => StyleShee
   inputContainerDense: {
     minHeight: 44,
   },
-  focused: {
-    borderColor: colors.primary,
-    backgroundColor: colors.surface,
-  },
   errored: {
     borderColor: colors.error,
   },
@@ -186,9 +182,6 @@ const createStyles = (colors: ReturnType<typeof useBrandingColors>) => StyleShee
     minWidth: 48,
     justifyContent: "center",
     alignItems: "center",
-  },
-  eyeText: {
-    fontSize: Typography.sizeMd,
   },
   helperRow: {
     minHeight: 18,

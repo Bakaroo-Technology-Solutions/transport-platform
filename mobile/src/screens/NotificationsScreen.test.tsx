@@ -29,7 +29,7 @@ it('loads older alerts instead of limiting users to the first page', async () =>
 });
 it('marks a specific alert read and refreshes the visible unread controls', async () => {
   mount(); await screen.findByText('Pickup update');
-  fireEvent.press(screen.getByRole('button', { name: 'Mark as read' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Mark Pickup update as read' }));
   await waitFor(() => expect(notificationsApi.markRead).toHaveBeenCalledWith(4));
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Mark all read' })).toBeNull());
 });

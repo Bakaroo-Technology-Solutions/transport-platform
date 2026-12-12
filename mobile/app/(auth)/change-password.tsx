@@ -24,7 +24,7 @@ export default function ChangePasswordScreen() {
     catch { setError('Password could not be changed. Check your current password and try again.'); }
     finally { setSaving(false); }
   }
-  return <AuthFrame title="Make it yours" description="Choose a new password before accessing your trips. You’ll sign in again after this change.">
+  return <AuthFrame title="Change your password" description="Choose a new password, then sign in again.">
     {!!error && <Text accessibilityRole="alert" style={{ color: colors.error, fontFamily: Typography.fontBody, lineHeight: 23 }}>{error}</Text>}
     <AppInput label="Current password" value={current} onChangeText={setCurrent} secureTextEntry autoComplete="current-password" editable={!saving} />
     <AppInput label="New password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" hintText="Use at least 8 characters." editable={!saving} />

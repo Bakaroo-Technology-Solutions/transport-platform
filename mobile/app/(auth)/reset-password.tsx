@@ -26,8 +26,8 @@ export default function ResetPassword() {
     catch (error) { setError(error instanceof Error ? error.message : 'This link may have expired or already been used. Request another link or try again.'); }
     finally { setPending(false); }
   }
-  return <AuthFrame title={complete ? 'Password updated' : 'Choose a new password'} description={complete ? 'Your password has been changed. Sign in with your new password to continue.' : 'Use a unique password with at least 8 characters.'}
-    footer={<AppButton label="Back to sign in" variant="ghost" onPress={() => router.replace('/(auth)/login')} />}>
+  return <AuthFrame title={complete ? 'Password updated' : 'Choose a new password'} description={complete ? 'Sign in with your new password.' : 'Use a unique password with at least 8 characters.'}
+    footer={!complete ? <AppButton label="Back to sign in" variant="ghost" onPress={() => router.replace('/(auth)/login')} /> : undefined}>
     {complete ? <AppButton label="Sign in" onPress={() => router.replace('/(auth)/login')} /> : !token ? <>
       <Text style={styles.body}>The reset link is missing. Request a new link to continue.</Text><AppButton label="Request reset link" onPress={() => router.replace('/(auth)/forgot-password')} />
     </> : <>

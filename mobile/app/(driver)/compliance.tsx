@@ -1,3 +1,7 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { EmptyState } from '@components/EmptyState';
+import { DetailRow } from '@components/DetailRow';
+import { tripStatusLabel } from '@utils/tripPresentation';
 import { screenPresentation } from '@theme/screenPresentation';
 import { RefreshNotice } from '@components/RefreshNotice';
 import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
@@ -20,8 +24,8 @@ import { formatDate } from '@utils/formatDate';
 
 export default function DriverCompliancePage() {
   const styles = useThemedStyles(createStyles);
-  const { width } = useWindowDimensions();
-  const isCompact = width < 380;
+  const { width, fontScale } = useWindowDimensions();
+  const isCompact = width < 380 || fontScale > 1.2;
   const [documentPickerOpen, setDocumentPickerOpen] = useState(false);
   const [submittedDocumentName, setSubmittedDocumentName] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -44,6 +48,7 @@ export default function DriverCompliancePage() {
       });
       if (result.canceled) return;
       const file = result.assets[0];
+      if (!file) { Alert.alert('No file selected', 'Choose a document to upload.'); return; }
       if (file.size && file.size > 10 * 1024 * 1024) {
         Alert.alert('File too large', 'Choose a PDF, JPEG, or PNG that is 10 MB or smaller.');
         return;
@@ -96,19 +101,19 @@ export default function DriverCompliancePage() {
       {isError ? <RefreshNotice onRetry={() => void refetch()} /> : null}
 
       <View style={styles.uploadCard}>
-        <Text style={styles.uploadTitle}>Submit a document</Text>
-        <Text style={styles.uploadText}>Upload your license or another required document for your transport provider to review.</Text>
+        <Text style={styles.uploadTitle}>Documents for review</Text>
+        <Text style={styles.uploadText}>PDF, JPEG, or PNG · Up to 10 MB</Text>
         <AppButton label="Upload document" leftIcon="file-upload-outline" onPress={() => setDocumentPickerOpen(true)} loading={uploading} disabled={uploading} />
       </View>
 
       <View style={[styles.metricRow, isCompact && styles.metricRowCompact]}>
         <MetricTile
-          label="Open Issues"
+          icon="alert-circle-outline" label="Open issues"
           value={data?.unresolvedComplianceIssues ?? 0}
           warning={(data?.unresolvedComplianceIssues ?? 0) > 0}
         />
         <MetricTile
-          label="Expiring Soon"
+          icon="calendar-clock-outline" label="Expiring soon"
           value={data?.expiringDocumentsSoon ?? 0}
           warning={(data?.expiringDocumentsSoon ?? 0) > 0}
         />
@@ -116,14 +121,14 @@ export default function DriverCompliancePage() {
 
       {(data?.issues ?? []).length > 0 && (
         <>
-          <Text accessibilityRole="header" style={styles.groupHeading}>Open Issues</Text>
+          <Text accessibilityRole="header" style={styles.groupHeading}>Open issues</Text>
           {data?.issues.map((issue) => (
             <View key={issue.id} style={styles.issueCard}>
+              <Text style={styles.summary}>{issue.summary}</Text>
               <View style={styles.row}>
                 <AppBadge status={issue.issueStatus} />
                 <AppBadge status={issue.severity} />
               </View>
-              <Text style={styles.summary}>{issue.summary}</Text>
               {issue.recommendedAction ? (
                 <Text style={styles.action}>{issue.recommendedAction}</Text>
               ) : null}
@@ -141,13 +146,13 @@ export default function DriverCompliancePage() {
           {data?.documents.map((doc) => (
             <View key={doc.id} style={styles.docCard}>
               <View style={styles.row}>
-                <Text style={styles.docType}>{doc.documentType.replace(/_/g, ' ')}</Text>
+                <Text style={styles.docType}>{tripStatusLabel(doc.documentType)}</Text>
                 <AppBadge status={doc.verificationStatus} />
               </View>
               <Text style={styles.docName}>{doc.fileName}</Text>
-              <Text style={styles.docName}>Document number: {doc.documentNumber || 'Not supplied'}</Text>
-              <Text style={styles.docName}>Issuing authority: {doc.issuingAuthority || 'Not supplied'}</Text>
-              <Text style={styles.docName}>Issued: {formatDate(doc.issueDate)}</Text>
+              <DetailRow label="Document number" value={doc.documentNumber} />
+              <DetailRow label="Issuing authority" value={doc.issuingAuthority} />
+              <DetailRow label="Issued" value={formatDate(doc.issueDate)} />
               {doc.expiryDate ? (
                 <Text style={styles.expiry}>Expires: {formatDate(doc.expiryDate)}</Text>
               ) : null}
@@ -155,12 +160,13 @@ export default function DriverCompliancePage() {
           ))}
         </>
       )}
+      {!data?.documents?.length ? <EmptyState icon="file-document-outline" title="No documents submitted" description="Upload a document to send it for review." /> : null}
       <Modal visible={draft !== null} animationType="slide" onRequestClose={() => !uploading && setDraft(null)}>
         {draft ? <DriverDocumentUploadForm fileName={draft.file.name} documentType={draft.documentType} uploading={uploading}
           onCancel={() => setDraft(null)} onSubmit={submitDocument} /> : null}
       </Modal>
       <Modal transparent visible={documentPickerOpen} animationType="fade" onRequestClose={() => !uploading && setDocumentPickerOpen(false)}>
-        <View style={styles.modalOverlay}>
+        <SafeAreaView style={styles.modalOverlay}>
           <ScrollView style={styles.modalScroller} contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled">
             <Text style={styles.uploadTitle}>Choose document type</Text>
             <View style={styles.documentOptions}>
@@ -172,7 +178,7 @@ export default function DriverCompliancePage() {
               <AppButton label="Cancel" variant="ghost" onPress={() => setDocumentPickerOpen(false)} disabled={uploading} />
             </View>
           </ScrollView>
-        </View>
+        </SafeAreaView>
       </Modal>
       <Modal transparent visible={submittedDocumentName !== null} animationType="fade" onRequestClose={() => setSubmittedDocumentName(null)}>
         <View style={styles.confirmationOverlay}>
@@ -189,10 +195,10 @@ export default function DriverCompliancePage() {
 
 const createStyles = (colors: BrandColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  content: { padding: Spacing.lg, gap: Spacing.lg },
+  content: { padding: Spacing.lg, paddingBottom: Spacing.xxxl, gap: Spacing.lg },
   metricRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   metricRowCompact: { flexDirection: 'column' },
-  uploadCard: { borderRadius: 16, borderWidth: 0, borderColor: colors.border, backgroundColor: colors.surface, padding: Spacing.md, gap: Spacing.sm },
+  uploadCard: { borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: Spacing.md, gap: Spacing.sm },
   uploadTitle: { fontFamily: 'Manrope_700Bold', fontSize: Typography.sizeLg, color: colors.textPrimary },
   uploadText: { fontFamily: 'Inter_400Regular', fontSize: Typography.sizeSm, color: colors.textSecondary, lineHeight: 18 },
   modalOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: colors.scrim, padding: Spacing.md },
@@ -204,17 +210,17 @@ const createStyles = (colors: BrandColors) => StyleSheet.create({
   confirmationText: { fontFamily: 'Inter_400Regular', fontSize: Typography.sizeMd, color: colors.textSecondary, lineHeight: 20 },
   groupHeading: screenPresentation(colors).sectionTitle,
   issueCard: {
-    backgroundColor: colors.surface, borderRadius: 16,
-    borderWidth: 0,
+    backgroundColor: colors.surface, borderRadius: 12,
+    borderWidth: 1,
     borderColor: colors.border,
-    padding: Spacing.md,
-    gap: Spacing.xs,
+    padding: Spacing.lg,
+    gap: Spacing.sm,
   },
-  row: { flexDirection: 'row', gap: Spacing.sm },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.sm },
   summary: { fontFamily: 'Inter_600SemiBold', fontSize: Typography.sizeMd, color: colors.textPrimary },
   action: { fontFamily: 'Inter_400Regular', fontSize: Typography.sizeSm, color: colors.textSecondary },
   expiry: { fontFamily: 'Inter_400Regular', fontSize: Typography.sizeSm, color: colors.warning },
-  docCard: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 0, borderColor: colors.border, padding: Spacing.md, gap: Spacing.xs },
-  docType: { fontFamily: 'Inter_700Bold', fontSize: Typography.sizeSm, color: colors.textPrimary, flex: 1 },
+  docCard: { backgroundColor: colors.surface, borderRadius: 12, borderWidth: 1, borderColor: colors.border, padding: Spacing.md, gap: Spacing.xs },
+  docType: { minWidth: 120, fontFamily: 'Inter_700Bold', fontSize: Typography.sizeSm, color: colors.textPrimary, flex: 1 },
   docName: { fontFamily: 'Inter_400Regular', fontSize: Typography.sizeSm, color: colors.textSecondary },
 });

@@ -1,3 +1,6 @@
+import { DetailRow as Row } from '@components/DetailRow';
+import { tripStatusLabel } from '@utils/tripPresentation';
+import { requestErrorMessage } from '@utils/requestError';
 import { screenPresentation } from '@theme/screenPresentation';
 import { RefreshNotice } from '@components/RefreshNotice';
 import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
@@ -53,14 +56,14 @@ export default function RiderProfilePage() {
           <EmptyState
             actionLabel="Try again" onAction={() => void refetch()}
             title="Unable to load profile"
-            description={error instanceof Error ? error.message : 'Pull to refresh and try again.'}
+            description={requestErrorMessage(error)}
           />
         </AppCard>
       ) : !profile ? (
         <AppCard>
           <EmptyState
             title="Profile unavailable"
-            description="No rider profile data was returned yet. Pull down to refresh."
+            description="Pull down to refresh or contact your transport provider."
           />
         </AppCard>
       ) : (
@@ -70,17 +73,17 @@ export default function RiderProfilePage() {
             <Text accessibilityRole="header" style={styles.sectionTitle}>Contact</Text>
             <Row label="Email" value={profile.email ?? '—'} />
             <Row label="Phone" value={profile.phone} />
-            <Row label="Status" value={profile.status} />
+            <Row label="Status" value={tripStatusLabel(profile.status)} />
           </AppCard>
 
           <AppCard style={styles.section}>
             <Text accessibilityRole="header" style={styles.sectionTitle}>Addresses</Text>
-            <Row label="Default Pickup" value={profile.defaultPickupAddress ?? '—'} />
-            <Row label="Default Drop-off" value={profile.defaultDropoffAddress ?? '—'} />
+            <Row label="Default pickup" value={profile.defaultPickupAddress ?? '—'} />
+            <Row label="Default drop-off" value={profile.defaultDropoffAddress ?? '—'} />
           </AppCard>
 
           <AppCard style={styles.section}>
-            <Text accessibilityRole="header" style={styles.sectionTitle}>Emergency Contact</Text>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Emergency contact</Text>
             <Row label="Name" value={profile.emergencyContactName ?? '—'} />
             <Row label="Phone" value={profile.emergencyContactPhone ?? '—'} />
           </AppCard>
@@ -92,19 +95,9 @@ export default function RiderProfilePage() {
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
-  const rowStyles = useThemedStyles(createRowStyles);
-  return (
-    <View style={rowStyles.row}>
-      <Text style={rowStyles.label}>{label}</Text>
-      <Text style={rowStyles.value}>{value}</Text>
-    </View>
-  );
-}
-
 const createStyles = (colors: BrandColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  content: { padding: Spacing.lg, gap: Spacing.lg },
+  content: { padding: Spacing.lg, paddingBottom: Spacing.xxxl, gap: Spacing.lg },
   hero: screenPresentation(colors).summary,
 
   heroName: {
@@ -114,10 +107,4 @@ const createStyles = (colors: BrandColors) => StyleSheet.create({
   },
   section: { gap: Spacing.sm },
   sectionTitle: screenPresentation(colors).sectionTitle,
-});
-
-const createRowStyles = (colors: BrandColors) => StyleSheet.create({
-  row: { flexDirection: 'row', gap: Spacing.sm, paddingVertical: Spacing.xs },
-  label: { fontFamily: 'Inter_600SemiBold', fontSize: Typography.sizeSm, color: colors.textSecondary, width: 110 },
-  value: { fontFamily: 'Inter_400Regular', fontSize: Typography.sizeSm, color: colors.textPrimary, flex: 1 },
 });
