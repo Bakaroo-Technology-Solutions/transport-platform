@@ -1,7 +1,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { registerForPushNotifications, usePushNotifications } from './usePushNotifications';
+import { registerForPushNotifications, usePushNotifications, notificationDestination } from './usePushNotifications';
 import { pushNotificationsApi } from '@api/pushNotificationsApi';
 import { logClientEvent } from '@utils/clientTelemetry';
 const mockRouter = { push: jest.fn() };
@@ -15,7 +15,7 @@ jest.mock('@api/pushNotificationsApi', () => ({ pushNotificationsApi: { register
 jest.mock('@auth/sessionStorage', () => ({ setSessionValue: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('@utils/clientTelemetry', () => ({ logClientEvent: jest.fn() }));
 jest.mock('expo-notifications', () => ({
- setNotificationHandler: jest.fn(), AndroidImportance: { MAX: 5 },
+ clearLastNotificationResponseAsync: jest.fn().mockResolvedValue(undefined), setNotificationHandler: jest.fn(), AndroidImportance: { MAX: 5 },
  setNotificationChannelAsync: jest.fn(), getPermissionsAsync: jest.fn(), requestPermissionsAsync: jest.fn(), getExpoPushTokenAsync: jest.fn(),
  addNotificationReceivedListener: jest.fn(() => ({ remove: jest.fn() })), addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })), getLastNotificationResponseAsync: jest.fn().mockResolvedValue(null),
 }));
@@ -65,4 +65,41 @@ it('does not register notifications before the required password change', async 
  await act(async () => {});
  expect(Notifications.getExpoPushTokenAsync).not.toHaveBeenCalled();
  expect(Notifications.addNotificationResponseReceivedListener).not.toHaveBeenCalled();
+});
+
+it('allows only known role destinations and rejects malformed or expired links', () => {
+ expect(notificationDestination({ deepLink: '/(guardian)/rides/42' }, '(guardian)')).toBe('/(guardian)/rides/42');
+ for (const deepLink of ['/(driver)/rides/42', '/(guardian)/routes/42', '/(guardian)/rides/0', '/(guardian)/rides/42?redirect=evil', '/(guardian)/rides/%2e%2e', '/(guardian)/unknown', '/(guardian)/rides/9007199254740992']) {
+   expect(notificationDestination({ deepLink }, '(guardian)')).toBeNull();
+ }
+ expect(notificationDestination({ rideId: 42 }, '(rider)')).toBe('/(rider)/rides/42');
+ expect(notificationDestination({ rideId: 42, expiresAt: 'bad' }, '(rider)')).toBeNull();
+ expect(notificationDestination({ rideId: 42, expiresAt: '2020-01-01' }, '(rider)')).toBeNull();
+});
+
+it('deduplicates a cold-start notification and checks its recipient before navigating', async () => {
+ const response = { notification: { request: { identifier: 'unique-response', content: { data: {
+   tenantId: 'tenant-a', recipientUserId: 7, deepLink: '/(guardian)/rides/42',
+ } } } } } as unknown as Notifications.NotificationResponse;
+ jest.mocked(Notifications.getLastNotificationResponseAsync).mockResolvedValueOnce(response);
+ renderHook(() => usePushNotifications());
+ await act(async () => {});
+ expect(mockRouter.push).toHaveBeenCalledTimes(1);
+ const callback = jest.mocked(Notifications.addNotificationResponseReceivedListener).mock.calls[0][0];
+ act(() => callback(response));
+ act(() => callback({ notification: { request: { ...response.notification.request, identifier: 'other', content: { data: { tenantId: 'other', recipientUserId: 7, rideId: 10 } } } } } as never));
+ expect(mockRouter.push).toHaveBeenCalledTimes(1);
+});
+
+it('deduplicates repeated deliveries of the same server notification even after another alert', async () => {
+ renderHook(() => usePushNotifications());
+ await act(async () => {});
+ const callback = jest.mocked(Notifications.addNotificationResponseReceivedListener).mock.calls[0][0];
+ const response = (identifier: string, notificationId: number) => ({ notification: { request: { identifier, content: { data: {
+   tenantId: 'tenant-a', recipientUserId: 7, rideId: 42, notificationId,
+ } } } } } as never);
+ act(() => callback(response('delivery-a', 100)));
+ act(() => callback(response('delivery-b', 101)));
+ act(() => callback(response('delivery-c', 100)));
+ expect(mockRouter.push).toHaveBeenCalledTimes(2);
 });

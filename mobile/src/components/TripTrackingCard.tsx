@@ -1,3 +1,4 @@
+import { locationAge, validCoordinates, LOCATION_STALE_MS } from '@utils/locationQuality';
 import { travelledPathSegments, travelledPathRegion, type TravelledPoint } from '@utils/travelledPath';
 import React, { useEffect, useMemo, useState } from 'react';
 import { usePullToRefresh } from '@hooks/usePullToRefresh';
@@ -29,17 +30,9 @@ interface TripTrackingCardProps {
   mapOnly?: boolean;
 }
 
-function isValidLocation(snapshot: NonNullable<TripTrackingCardProps['snapshot']>) {
-  return Number.isFinite(snapshot.latitude)
-    && Number.isFinite(snapshot.longitude)
-    && snapshot.latitude >= -90
-    && snapshot.latitude <= 90
-    && snapshot.longitude >= -180
-    && snapshot.longitude <= 180;
-}
 
 function formatSpeed(speedMps?: number | null) {
-  if (speedMps == null) return '-';
+  if (typeof speedMps !== 'number' || !Number.isFinite(speedMps) || speedMps < 0) return '-';
   return `${(speedMps * 3.6).toFixed(1)} km/h`;
 }
 
@@ -67,8 +60,11 @@ export function TripTrackingCard({
     const timer = setInterval(() => setNow(Date.now()), 15000);
     return () => clearInterval(timer);
   }, []);
-  const ageMinutes = snapshot ? Math.max(0, Math.floor((now - Date.parse(snapshot.capturedAt)) / 60000)) : null;
-  const validLocation = snapshot != null && isValidLocation(snapshot);
+  const age = snapshot ? locationAge(snapshot.capturedAt, now) : null;
+  const ageMinutes = age == null ? null : Math.floor(age / 60000);
+  const freshness = age == null ? 'Location update time is unavailable. Refresh tracking.'
+    : age >= LOCATION_STALE_MS ? `Location may be stale (${ageMinutes} minutes ago).` : 'Latest reported location';
+  const validLocation = snapshot != null && validCoordinates(snapshot.latitude, snapshot.longitude);
   const mapVisible = mapOnly || autoShowMap || showMap;
   const riderPickedUp = rideStatus === 'PICKED_UP';
   const segments = useMemo(() => travelledPathSegments(history), [history]);
@@ -113,7 +109,7 @@ export function TripTrackingCard({
             />)}
             {validLocation && snapshot ? <Marker
               coordinate={{ latitude: snapshot.latitude, longitude: snapshot.longitude }}
-              title={riderPickedUp ? 'Rider and assigned driver' : 'Assigned driver'}
+              title={age == null || age >= LOCATION_STALE_MS ? 'Last known driver location' : riderPickedUp ? 'Rider and assigned driver' : 'Assigned driver'}
               description={riderPickedUp
                 ? 'The rider is traveling with the driver.'
                 : 'Latest location reported by the assigned driver.'}
@@ -129,7 +125,7 @@ export function TripTrackingCard({
         ? 'Location updates could not be loaded. Check your connection and refresh tracking.'
         : !snapshot ? 'Waiting for the driver’s first location update.'
         : !validLocation ? 'The latest location cannot be shown on the map.'
-        : ageMinutes != null && ageMinutes >= 2 ? `Location may be stale (${ageMinutes} minutes ago).`
+        : age == null || age >= LOCATION_STALE_MS ? freshness
         : riderPickedUp ? 'The rider is on board. The pin shows the assigned driver’s latest reported location.' : 'Latest reported driver location'}</Text>
       {historyError ? <Text style={styles.emptyText}>The recorded path could not be loaded. Press Refresh to try again.</Text> : null}
     </View>
@@ -160,17 +156,17 @@ export function TripTrackingCard({
               </Text>
             ) : null}
             {mapVisible && !validLocation ? <Text style={styles.emptyText}>The latest location cannot be shown on the map.</Text> : null}
-            <Text style={styles.emptyText}>{ageMinutes != null && ageMinutes >= 2 ? `Location may be stale (${ageMinutes} minutes ago).` : 'Latest reported location'}</Text>
+            <Text style={styles.emptyText}>{freshness}</Text>
             {pickupAddress ? <Row label="Pickup" value={pickupAddress} /> : null}
             {dropoffAddress ? <Row label="Drop-off" value={dropoffAddress} /> : null}
-            <Row label="Updated" value={new Date(snapshot.capturedAt).toLocaleString()} />
+            <Row label="Updated" value={age == null ? 'Unavailable' : new Date(snapshot.capturedAt).toLocaleString()} />
             <AppButton label={details ? "Hide location details" : "Location details"} variant="ghost" onPress={() => setDetails(!details)} />
             {details ? <>
-            <Row label="Accuracy" value={snapshot.accuracyMeters != null ? `${snapshot.accuracyMeters.toFixed(1)} m` : '-'} />
+            <Row label="Accuracy" value={typeof snapshot.accuracyMeters === 'number' && Number.isFinite(snapshot.accuracyMeters) && snapshot.accuracyMeters >= 0 ? `${snapshot.accuracyMeters.toFixed(1)} m` : '-'} />
             <Row label="Speed" value={formatSpeed(snapshot.speedMps)} />
             <Row
               label="Location"
-              value={`${snapshot.latitude.toFixed(6)}, ${snapshot.longitude.toFixed(6)}`}
+              value={validLocation ? `${snapshot.latitude.toFixed(6)}, ${snapshot.longitude.toFixed(6)}` : 'Unavailable'}
             />
             </> : null}
           </>

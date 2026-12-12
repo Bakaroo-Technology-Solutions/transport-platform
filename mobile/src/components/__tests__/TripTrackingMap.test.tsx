@@ -84,3 +84,10 @@ it('does not animate the tracking refresh button during background polling', () 
   render(<TripTrackingCard snapshot={null} refreshing onRefresh={jest.fn()} />);
   expect(screen.getByRole('button', { name: 'Refresh Tracking' }).props.accessibilityState.busy).toBe(false);
 });
+
+it.each(['invalid', new Date(Date.now() + 3600000).toISOString()])('does not present an untrustworthy timestamp as fresh: %s', capturedAt => {
+  render(<TripTrackingCard autoShowMap snapshot={{ latitude: 35, longitude: -80, capturedAt }} />);
+  expect(screen.getByText('Location update time is unavailable. Refresh tracking.')).toBeTruthy();
+  expect(screen.UNSAFE_getByType(Marker).props.title).toBe('Last known driver location');
+  expect(screen.queryByText('Invalid Date')).toBeNull();
+});

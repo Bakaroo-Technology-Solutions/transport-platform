@@ -1,5 +1,5 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig, type AxiosAdapter } from 'axios';
-import { apiClient, invalidateSessionRequests, onLegalConsentRequired, retryAfterDelay } from './client';
+import { apiClient, invalidateSessionRequests, onLegalConsentRequired, retryAfterDelay, unwrapResponse } from './client';
 import { getSessionValue } from '../auth/sessionStorage';
 import { Platform } from 'react-native';
 jest.mock('expo-constants',()=>({__esModule:true,default:{expoConfig:{extra:{apiBaseUrl:'https://example.test/api'}}}}));
@@ -84,4 +84,12 @@ it('notifies the consent gate on a legal-acceptance denial without expiring the 
   } finally {
     unsubscribe();
   }
+});
+
+it('rejects malformed envelopes without exposing server details and permits nullable snapshots', () => {
+  for (const body of [null, {}, '<html>unavailable</html>', { success: 'true', data: [] }, { success: true }]) {
+    expect(() => unwrapResponse(body as never)).toThrow(/response/);
+  }
+  expect(() => unwrapResponse({ success: false, data: null, error: { code: 'INTERNAL_ERROR', timestamp: '', message: 'SQLException secret' } })).toThrow('The request could not be completed. Refresh and try again.');
+  expect(unwrapResponse({ success: true, data: null })).toBeNull();
 });

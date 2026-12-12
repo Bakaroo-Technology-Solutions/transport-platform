@@ -256,8 +256,15 @@ export function onSessionExpired(cb: SessionExpiredCallback) {
 }
 
 export function unwrapResponse<T>(response: ApiResponse<T>): T {
+  // TypeScript contracts do not validate JSON received at runtime.
+  if (!response || typeof response !== 'object' || typeof response.success !== 'boolean') {
+    throw new Error('The service returned an invalid response. Refresh and try again.');
+  }
   if (!response.success) {
-    throw new Error(response.error?.message ?? 'Request failed.');
+    throw new Error('The request could not be completed. Refresh and try again.');
+  }
+  if (!Object.prototype.hasOwnProperty.call(response, 'data') || response.data === undefined) {
+    throw new Error('The service returned an incomplete response. Refresh and try again.');
   }
   return response.data;
 }

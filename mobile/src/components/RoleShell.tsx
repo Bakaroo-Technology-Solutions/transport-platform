@@ -16,7 +16,7 @@ export function RoleShell({ role, children }: { role: 'driver' | 'rider' | 'guar
   const page = segments[1] ?? 'index';
   const home = page === 'index';
   const detail = segments.length > 2 && segments[2] !== 'index';
-  const titles: Record<string, string> = { rides: detail ? 'Trip Details' : role === 'guardian' ? 'Riders’ Trips' : 'My Trips', routes: detail ? 'Route Manifest' : 'My Routes', profile: 'Profile', notifications: 'Alerts', schedule: 'Schedule', compliance: 'Documents & Compliance', vehicle: 'My Vehicles', riders: 'Linked Riders', billing: 'Billing & Payments', payments: 'Earnings' };
+  const titles: Record<string, string> = { rides: detail ? 'Trip Details' : role === 'guardian' ? 'Riders’ Trips' : 'My Trips', routes: detail ? 'Route Manifest' : 'My Routes', profile: 'Profile', notifications: 'Alerts', compliance: 'Documents & Compliance', vehicle: 'My Vehicles', riders: 'Linked Riders', billing: 'Billing & Payments', payments: 'Earnings' };
   const back = () => {
     if (router.canGoBack()) router.back();
     else router.replace(`/(${role})` as never);
