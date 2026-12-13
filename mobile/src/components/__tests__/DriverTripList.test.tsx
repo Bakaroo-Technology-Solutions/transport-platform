@@ -5,7 +5,7 @@ const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: 'Icon' }));
 jest.mock('@api/driverPortalApi', () => ({ driverPortalApi: {} }));
-jest.mock('@tanstack/react-query', () => ({ useInfiniteQuery: () => ({
+jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ removeQueries: jest.fn() }), useInfiniteQuery: () => ({
   data: { pages: [{ items: [
     { id: 1, rideNumber: 'TRIP-1', status: 'COMPLETED', scheduledPickupAt: '2026-11-06T10:00:00', pickupAddress: '310 Willow Court, Boston, MA, 02110', dropoffAddress: '201 Community Circle, Boston, MA, 02110', riderName: 'Ethan Brooks' },
     { id: 2, rideNumber: 'TRIP-2', status: 'DRIVER_EN_ROUTE', scheduledPickupAt: '2026-11-06T10:00:00', pickupAddress: 'Pickup address', dropoffAddress: 'Drop-off address', riderName: 'Taylor' },

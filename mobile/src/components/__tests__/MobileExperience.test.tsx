@@ -20,7 +20,7 @@ jest.mock('@components/TenantHeader', () => ({ TenantHeader: () => null }));
 jest.mock('@api/driverPortalApi', () => ({ driverPortalApi: {} }));
 jest.mock('@api/riderPortalApi', () => ({ riderPortalApi: {} }));
 jest.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: 'Icon' }));
-jest.mock('@tanstack/react-query', () => ({ useInfiniteQuery: () => ({
+jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ removeQueries: jest.fn() }), useInfiniteQuery: () => ({
   isLoading: false, isError: false, hasNextPage: true, isFetchingNextPage: false, isRefetching: false, fetchNextPage: mockFetchNextPage, refetch: jest.fn(),
   data: { pages: [{ items: mockRides }] },
 }), useQuery: ({ queryKey }: { queryKey: string[] }) => ({
