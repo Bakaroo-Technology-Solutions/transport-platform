@@ -1,5 +1,19 @@
 # Transport production deployment
 
+## Local deployment
+
+From the repository root, run `bash deployment/deploy-local.sh`. It stops every
+process listening on ports `8081` and `3001`, then starts the backend and admin
+frontend on those exact ports. The frontend uses strict port binding; startup
+fails instead of switching to another port. The script checks backend health
+through both the direct endpoint and the frontend `/api` proxy.
+
+The local MySQL service must already be listening on `3307` with the
+`transport_platform` schema. The script leaves the database process running.
+Backend settings, including local credentials and CORS origins, come from the
+ignored repository-root `.env.local` file. Frontend and backend logs and PID
+files are written under `${TMPDIR:-/tmp}/transport-platform-local/`.
+
 Transport now uses the deployment structure reviewed in `bingo-platform`: one
 GitHub Actions SSH release workflow, selective application builds, validated
 production configuration, protected runtime files, health checks and recovery.

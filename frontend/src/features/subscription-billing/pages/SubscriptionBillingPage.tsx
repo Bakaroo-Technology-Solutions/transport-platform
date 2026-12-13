@@ -191,6 +191,7 @@ export function SubscriptionBillingPage() {
   return (
     <Stack spacing={3}>
       {session?.identity.subscriptionRecovery && <Alert severity="warning">Subscription payment is overdue. You can review invoices here while other workspace features are restricted. Contact the platform administrator to arrange payment. Sign in again after the overdue balance is settled.</Alert>}
+      {!platform && !session?.identity.subscriptionRecovery && <Alert severity="info">Online checkout is not configured. Contact Bakaroo support to arrange payment; the invoice is updated after payment is confirmed.</Alert>}
       <SectionHeader
         eyebrow={
           platform ? "Platform administration" : "Company administration"
