@@ -24,6 +24,14 @@ public class BillingReconciliationService {
               OR i.total_amount<>i.subtotal+i.tax_amount-i.discount_amount
               OR i.balance_due<>i.total_amount-i.amount_paid OR i.total_amount<0 OR i.balance_due<0) LIMIT 200
             """,tenant,tenant));
+        result.put("invoice_payment_totals",db.queryForList("""
+            SELECT i.id AS invoice_id,i.invoice_number,i.amount_paid,
+              COALESCE(SUM(CASE WHEN p.status IN ('APPLIED','PARTIALLY_APPLIED','PARTIALLY_REFUNDED','REFUNDED')
+                THEN p.amount-COALESCE(p.refunded_amount,0) ELSE 0 END),0) AS recorded_applied
+            FROM invoices i LEFT JOIN payments p ON p.tenant_id=i.tenant_id AND p.invoice_id=i.id
+            WHERE i.tenant_id=? GROUP BY i.id,i.invoice_number,i.amount_paid
+            HAVING i.amount_paid<>recorded_applied LIMIT 200
+            """,tenant));
         result.put("overlapping_service_charges",db.queryForList("""
             WITH coverage AS (
                 SELECT l.id,l.invoice_id,l.source_reference_id AS ride_id FROM invoice_line_items l JOIN invoices i ON i.id=l.invoice_id AND i.tenant_id=l.tenant_id WHERE l.tenant_id=? AND i.status<>'VOID' AND l.charge_source_type='RIDE'
@@ -63,6 +71,17 @@ public class BillingReconciliationService {
             SELECT d.id AS driver_id,COALESCE((SELECT SUM(e.amount) FROM driver_earnings_ledger e WHERE e.tenant_id=d.tenant_id AND e.driver_id=d.id AND e.status='APPROVED'),0) AS approved,
               (SELECT SUM(p.amount) FROM driver_payouts p WHERE p.tenant_id=d.tenant_id AND p.driver_id=d.id AND p.reversed_at IS NULL) AS paid
             FROM drivers d WHERE d.tenant_id=? HAVING paid>approved LIMIT 200
+            """,tenant));
+        result.put("payout_allocation_mismatches",db.queryForList("""
+            SELECT p.id AS payout_id,p.driver_id,p.amount,COALESCE(SUM(a.amount),0) AS allocated,
+              SUM(CASE WHEN a.ledger_id IS NOT NULL AND
+                (e.status<>'APPROVED' OR a.amount>e.amount) THEN 1 ELSE 0 END) AS invalid_allocations
+            FROM driver_payouts p LEFT JOIN driver_payout_allocations a
+              ON a.tenant_id=p.tenant_id AND a.payout_id=p.id
+            LEFT JOIN driver_earnings_ledger e ON e.tenant_id=a.tenant_id AND e.id=a.ledger_id
+            WHERE p.tenant_id=? AND p.reversed_at IS NULL
+            GROUP BY p.id,p.driver_id,p.amount
+            HAVING p.amount<>allocated OR invalid_allocations>0 LIMIT 200
             """,tenant));
         return result;
     }

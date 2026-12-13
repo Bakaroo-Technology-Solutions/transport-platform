@@ -94,6 +94,11 @@ async function open() {
     );
   });
 }
+it("tells company admins how subscription payments are handled without checkout", async () => {
+  auth.roles = ["ROLE_TENANT_ADMIN"];
+  await open();
+  expect(screen.getByText(/Online checkout is not configured/)).toBeTruthy();
+});
 it("lets platform admins configure the USD monthly driver rate without enabling automatic collection", async () => {
   await open();
   fireEvent.click(screen.getByRole("button", { name: "Configure billing" }));

@@ -116,6 +116,9 @@ class FinancialReadinessMySqlTest {
         assertThat(payouts.reverse(id,reversal,"undo-1").payouts()).hasSize(1);
         payouts.record(new DriverPayoutService.PayoutRequest(d.getId(),new BigDecimal("60.00"),request.paidOn(),"BANK-2",null),"pay-2");
         assertThatThrownBy(()->payouts.record(new DriverPayoutService.PayoutRequest(d.getId(),new BigDecimal("41.00"),request.paidOn(),"BANK-3",null),"pay-3")).hasMessageContaining("cannot exceed");
+        Long activePayout=db.queryForObject("SELECT id FROM driver_payouts WHERE tenant_id=? AND driver_id=? AND reversed_at IS NULL ORDER BY id DESC LIMIT 1",Long.class,tenant,d.getId());
+        db.update("DELETE FROM driver_payout_allocations WHERE tenant_id=? AND payout_id=?",tenant,activePayout);
+        assertThat(reconciliation.report().get("payout_allocation_mismatches")).hasSize(1);
     }
     @Test void concurrentPayoutsCannotSpendTheSameApprovedBalance() throws Exception {
         Driver d=new Driver();d.setTenantId(tenant);d.setDriverCode("CONCURRENT");d.setFirstName("Test");d.setLastName("Driver");d.setPhone("5551234567");d.setDriverType(DriverType.EMPLOYEE);d.setStatus(DriverStatus.ACTIVE);d.setBackgroundCheckStatus(DriverQualificationStatus.CLEAR);d.setDrugTestStatus(DriverQualificationStatus.CLEAR);d.setTrainingStatus(DriverTrainingStatus.COMPLETED);em.persist(d);em.flush();
@@ -162,6 +165,8 @@ class FinancialReadinessMySqlTest {
     @Test void reconciliationFindsLegacyDiscrepancyWithoutChangingItsAmount() {
         var invoice=invoice();
         assertThat(reconciliation.report().get("invoice_totals")).hasSize(1);
+        db.update("UPDATE invoices SET amount_paid=1,balance_due=9 WHERE tenant_id=? AND id=?",tenant,invoice.getId());
+        assertThat(reconciliation.report().get("invoice_payment_totals")).hasSize(1);
         var trip=ride("LEGACY",RideStatus.COMPLETED);invoice.setBillToId(rider.getId()+1000);
         var wrongPayer=line(invoice,ChargeSourceType.RIDE,trip.getId(),"10.00");em.persist(wrongPayer);
         var missingRoute=line(invoice,ChargeSourceType.ROUTE,999999L,"10.00");missingRoute.setLineNumber(2);em.persist(missingRoute);em.flush();

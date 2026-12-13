@@ -57,10 +57,10 @@ export default defineConfig(({ mode }) => ({
   },
   server: {
     host: '0.0.0.0',
-    port: mode === 'admin' ? 3008 : 3007,
+    port: Number(process.env.VITE_DEV_SERVER_PORT) || (mode === 'admin' ? 3008 : 3007),
     proxy: {
       '/api': {
-        target: 'http://localhost:8082',
+        target: process.env.VITE_DEV_API_PROXY_TARGET ?? 'http://localhost:8082',
         changeOrigin: true,
       },
     },
