@@ -24,9 +24,9 @@ export function TripContactCard({ title, name, phone, callLabel, emptyLabel = 'N
   return <AppCard style={styles.card}>
     <View style={styles.header}>
       <Text accessibilityRole="header" style={styles.title}>{title}</Text>
-      {canCall ? <AppButton label={callLabel} accessibilityLabel={`${callLabel}${name ? ` ${name}` : ''}`} variant="ghost" size="sm" fullWidth={false} leftIcon="phone-outline" onPress={call} /> : null}
     </View>
     <Text style={styles.name}>{name?.trim() || emptyLabel}</Text>
     {name?.trim() || phone?.trim() ? <Text selectable style={styles.phone}>{phone?.trim() || 'Phone number not provided'}</Text> : null}
+      {canCall ? <AppButton label={callLabel} accessibilityLabel={`${callLabel}${name ? ` ${name}` : ''}`} variant="ghost" size="sm" fullWidth leftIcon="phone-outline" onPress={call} /> : null}
   </AppCard>;
 }

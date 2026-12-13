@@ -39,7 +39,7 @@ it.each([
       expect(riderPortalApi.getRideLocationSnapshot).not.toHaveBeenCalled();
     } else {
       expect(screen.getByRole('button', { name: 'Refresh Tracking' })).toBeTruthy();
-      await waitFor(() => expect(riderPortalApi.getRideLocationSnapshot).toHaveBeenCalledWith(10));
+      await waitFor(() => expect(riderPortalApi.getRideLocationSnapshot).toHaveBeenCalledWith(10, expect.any(AbortSignal)));
     }
   } else {
     expect(screen.queryByRole('button', { name: 'Refresh Tracking' })).toBeNull();
@@ -70,10 +70,10 @@ it('fetches and shows the assigned driver location map when a guardian taps Trac
   expect(riderPortalApi.getRideLocationSnapshot).toHaveBeenCalledTimes(1);
   expect(await screen.findByLabelText('Rider and assigned driver')).toBeTruthy();
   await waitFor(() => expect(screen.UNSAFE_getByType(Polyline).props.coordinates).toHaveLength(2));
-  expect(riderPortalApi.getRideLocationHistory).toHaveBeenCalledWith(10);
+  expect(riderPortalApi.getRideLocationHistory).toHaveBeenCalledWith(10, expect.any(AbortSignal));
   expect(screen.queryByRole('button', { name: 'Show map' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Open in Maps' })).toBeNull();
-  expect(screen.getByText(/The rider is on board/)).toBeTruthy();
+  expect(screen.getByText(/Rider on board/)).toBeTruthy();
 });
 
 it('refreshes active tracking automatically, pauses while hidden, and stops after completion', async () => {
@@ -174,4 +174,43 @@ it('dismisses the guardian trip sheet on route blur and leaves it closed on retu
   view.rerender(<QueryClientProvider client={client}><GuardianRideDetailPage /></QueryClientProvider>);
   expect(screen.queryByText('Destination')).toBeNull();
   expect(screen.getByTestId('ride-location-map')).toBeTruthy();
+});
+
+it('opens the live map from a rider tracking link', async () => {
+  mockParams = { rideId: '10', track: '1' };
+  jest.mocked(riderPortalApi.getRide).mockResolvedValue({ id: 10, rideNumber: 'TRIP-10', status: 'PICKED_UP', scheduledPickupAt: '2026-11-13T12:00:00' } as never);
+  jest.mocked(riderPortalApi.getRideLocationSnapshot).mockResolvedValue({ latitude: 38.9, longitude: -77, capturedAt: new Date().toISOString() } as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } }); clients.push(client);
+  render(<QueryClientProvider client={client}><RiderRideDetailPage /></QueryClientProvider>);
+  expect(await screen.findByLabelText('Rider and assigned driver')).toBeTruthy();
+  expect(riderPortalApi.getRideLocationSnapshot).toHaveBeenCalledWith(10, expect.any(AbortSignal));
+  expect(screen.getByRole('button', { name: 'View trip details' })).toBeTruthy();
+});
+
+it('keeps a guardian map mounted when trip status refresh fails and pauses location requests', async () => {
+  mockParams = { rideId: '10', track: '1' };
+  jest.mocked(riderPortalApi.getRide).mockResolvedValue({ id: 10, rideNumber: 'TRIP-10', status: 'PICKED_UP', scheduledPickupAt: '2026-11-13T12:00:00' } as never);
+  jest.mocked(riderPortalApi.getRideLocationSnapshot).mockResolvedValue({ latitude: 38.9, longitude: -77, capturedAt: new Date().toISOString() } as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } }); clients.push(client);
+  render(<QueryClientProvider client={client}><GuardianRideDetailPage /></QueryClientProvider>);
+  await screen.findByLabelText('Rider and assigned driver');
+  const map = screen.getByTestId('ride-location-map');
+  jest.mocked(riderPortalApi.getRide).mockRejectedValue(new Error('Offline'));
+  await act(async () => { await client.refetchQueries({ queryKey: ['guardian-ride-detail', '10'] }); });
+  await waitFor(() => expect(client.getQueryCache().find({ queryKey: ['guardian-ride-location', '10'] })?.isActive()).toBe(false));
+  expect(screen.getByTestId('ride-location-map')).toBe(map);
+  expect(screen.queryByText('We couldn’t load this')).toBeNull();
+  expect(screen.getByRole('button', { name: 'View trip details' })).toBeTruthy();
+  expect(client.getQueryCache().find({ queryKey: ['guardian-ride-location', '10'] })?.isActive()).toBe(false);
+});
+
+it('keeps a rider cancellation draft through a failed background refresh', async () => {
+  jest.mocked(riderPortalApi.getRide).mockResolvedValue({ id: 10, rideNumber: 'TRIP-10', status: 'ASSIGNED', scheduledPickupAt: '2026-11-13T12:00:00' } as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } }); clients.push(client);
+  render(<QueryClientProvider client={client}><RiderRideDetailPage /></QueryClientProvider>);
+  fireEvent.changeText(await screen.findByLabelText('Cancellation reason'), 'Appointment rescheduled');
+  jest.mocked(riderPortalApi.getRide).mockRejectedValue(new Error('Offline'));
+  await act(async () => { await client.refetchQueries({ queryKey: ['rider-ride', '10'] }); });
+  expect(await screen.findByText('Updates are unavailable. Showing the last loaded information.')).toBeTruthy();
+  expect(screen.getByLabelText('Cancellation reason')).toHaveProp('value', 'Appointment rescheduled');
 });

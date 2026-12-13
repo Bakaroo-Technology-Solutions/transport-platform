@@ -16,19 +16,19 @@ export function RoleShell({ role, children }: { role: 'driver' | 'rider' | 'guar
   const page = segments[1] ?? 'index';
   const home = page === 'index';
   const detail = segments.length > 2 && segments[2] !== 'index';
-  const titles: Record<string, string> = { rides: detail ? 'Trip Details' : role === 'guardian' ? 'Riders’ Trips' : 'My Trips', routes: detail ? 'Route Manifest' : 'My Routes', profile: 'Profile', notifications: 'Alerts', schedule: 'Schedule', compliance: 'Documents & Compliance', vehicle: 'My Vehicles', riders: 'Linked Riders', billing: 'Billing & Payments', payments: 'Earnings' };
+  const titles: Record<string, string> = { rides: detail ? 'Trip details' : role === 'guardian' ? 'Riders’ trips' : 'My trips', routes: detail ? 'Route manifest' : 'My routes', profile: 'Profile', notifications: 'Alerts', compliance: 'Documents & compliance', vehicle: 'My vehicles', riders: 'Linked riders', billing: 'Billing & payments', payments: 'Earnings' };
   const back = () => {
     if (router.canGoBack()) router.back();
-    else router.replace(`/(${role})` as never);
+    else router.replace((detail && ['rides', 'routes'].includes(page) ? `/(${role})/${page}` : `/(${role})`) as never);
   };
   if (!session || session.identity.mustChangePassword || mobileRoleGroup(session) !== `(${role})`) return <Redirect href={mobileDefaultRoute(session) as never} />;
   return <View style={[styles.shell, { backgroundColor: colors.secondaryDark }]}>
     <View style={styles.header}>
       <Pressable accessibilityRole="button" accessibilityLabel={home ? 'Open account' : 'Go back'} hitSlop={4} style={styles.iconButton} onPress={home ? () => router.push(`/(${role})/profile` as never) : back}>
-        <MaterialCommunityIcons name={home ? 'account-circle-outline' : 'arrow-left'} size={25} color={colors.white} />
+        <MaterialCommunityIcons accessible={false} name={home ? 'account-circle-outline' : 'arrow-left'} size={25} color={colors.white} />
       </Pressable>
       <View style={styles.center}><TenantHeader tenantId={session?.identity.tenantId} variant="appHeader" pageTitle={home ? undefined : titles[page]} /></View>
-      {home ? <Pressable accessibilityRole="button" accessibilityLabel="Open notifications" style={styles.iconButton} onPress={() => router.push(`/(${role})/notifications` as never)}><MaterialCommunityIcons name="bell-outline" color={colors.white} size={23} /></Pressable> : <View style={styles.iconButton} />}
+      {home ? <Pressable accessibilityRole="button" accessibilityLabel="Open notifications" style={styles.iconButton} onPress={() => router.push(`/(${role})/notifications` as never)}><MaterialCommunityIcons accessible={false} name="bell-outline" color={colors.white} size={23} /></Pressable> : <View style={styles.iconButton} />}
     </View>
     <HeaderRibbon />
     <View style={[styles.body, { backgroundColor: colors.background }]}>{children}</View>

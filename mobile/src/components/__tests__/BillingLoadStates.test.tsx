@@ -5,7 +5,7 @@ import RiderBillingPage from '../../../app/(rider)/billing';
 
 const mockRefetch = jest.fn();
 let mockResults: Record<string, { data?: unknown; isError?: boolean }>;
-jest.mock('@tanstack/react-query', () => ({
+jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ removeQueries: jest.fn() }),
   useQuery: ({ queryKey }: { queryKey: string[] }) => ({
     isLoading: false, isError: false, refetch: mockRefetch,
     ...mockResults[queryKey[0]],
@@ -53,4 +53,14 @@ it.each(['rider-invoices', 'rider-payments'])('explains a failed %s refresh when
   mockResults[key].isError = true;
   render(<RiderBillingPage />);
   expect(screen.getByText(notice)).toBeTruthy();
+});
+
+it('labels balances and retains record actions when a currency code is malformed', () => {
+  mockResults['rider-invoices'] = { data: { items: [{ id: 1, invoiceNumber: 'INV-1', invoiceDate: '2026-12-01', status: 'OVERDUE', currency: 'bad-currency', balanceDue: 125 }], totalPages: 1 } };
+  mockResults['rider-payments'] = { data: { items: [{ id: 2, paymentNumber: 'PAY-2', paymentDate: '2026-12-01', status: 'PAID', currency: 'USD', amount: 50 }], totalPages: 1 } };
+  render(<RiderBillingPage />);
+  expect(screen.getByText('Balance due')).toBeTruthy();
+  expect(screen.getByText('BAD-CURRENCY 125.00')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'View invoice INV-1' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Payment record PAY-2' })).toBeTruthy();
 });

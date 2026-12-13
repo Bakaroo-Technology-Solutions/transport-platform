@@ -20,7 +20,7 @@ jest.mock('@components/TenantHeader', () => ({ TenantHeader: () => null }));
 jest.mock('@api/driverPortalApi', () => ({ driverPortalApi: {} }));
 jest.mock('@api/riderPortalApi', () => ({ riderPortalApi: {} }));
 jest.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: 'Icon' }));
-jest.mock('@tanstack/react-query', () => ({ useInfiniteQuery: () => ({
+jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ removeQueries: jest.fn() }), useInfiniteQuery: () => ({
   isLoading: false, isError: false, hasNextPage: true, isFetchingNextPage: false, isRefetching: false, fetchNextPage: mockFetchNextPage, refetch: jest.fn(),
   data: { pages: [{ items: mockRides }] },
 }), useQuery: ({ queryKey }: { queryKey: string[] }) => ({
@@ -42,7 +42,7 @@ it('shows inline sign-in validation and keeps typed values after a failed sign-i
   fireEvent.changeText(screen.getByLabelText('Password'), 'test-passphrase');
   mockSignIn.mockRejectedValueOnce(new Error('Check your credentials.'));
   fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
-  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Check your credentials.'));
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('We couldn’t sign you in. Check your details and try again.'));
   expect(screen.getByLabelText('Email address')).toHaveProp('value', 'taylor@example.test');
 });
 it('provides accessible password visibility controls', () => {
@@ -59,6 +59,7 @@ it('keeps pagination actions short and prevents moving beyond page bounds', () =
 });
 it('shows actual driver summary fields instead of estimated miles or completion counts', () => {
   render(<DriverDashboard />);
+  fireEvent.press(screen.getByRole('button', { name: 'Today’s summary' }));
   expect(screen.getByText('7')).toBeTruthy(); expect(screen.getByText('Assigned trips')).toBeTruthy();
   expect(screen.queryByText(/miles|completed trips/i)).toBeNull();
   expect(screen.getByText('No upcoming assignments')).toBeTruthy();

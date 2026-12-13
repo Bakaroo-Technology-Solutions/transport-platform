@@ -1,3 +1,4 @@
+import { UserFacingError } from '@utils/UserFacingError';
 import { mobileDefaultRoute, mobileRoleGroup } from "./access";
 import { stopTripTracking } from '../tracking/activeTrip';
 import React, {
@@ -162,7 +163,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       const next = await authApi.signIn(payload);
       if (!mobileRoleGroup(next)) {
         try { await authApi.signOut(next.refreshToken); } catch { /* no unsupported credentials are retained */ }
-        throw new Error('This account needs one driver, rider, or guardian profile. Contact your transport provider, or use the web portal for administration.');
+        throw new UserFacingError('This account needs one driver, rider, or guardian profile. Contact your transport provider, or use the web portal for administration.');
       }
       useOfflineQueue.getState().retainOwner({ tenantId: next.identity.tenantId!, userId: next.identity.id });
       try {

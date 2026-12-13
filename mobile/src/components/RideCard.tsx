@@ -1,139 +1,48 @@
-import React from 'react';
+import { tripStatusLabel } from '@utils/tripPresentation';
+import { StyleSheet, View, Text, Pressable } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useBrandingColors } from '@theme/BrandingContext';
 import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { StyleSheet, View, Text, TouchableOpacity, useWindowDimensions } from 'react-native';
 import { AppBadge } from './ui';
-import { Radius, Shadow, Spacing, Typography } from '@theme/tokens';
+import { TripRoute } from './TripRoute';
+import { Radius, Spacing, Typography } from '@theme/tokens';
 import type { DriverPortalRideSummaryRecord } from '@api/driverPortalApi';
 import { formatShortDateTime } from '@utils/formatDate';
 
-interface RideCardProps {
-  ride: DriverPortalRideSummaryRecord;
-  onPress: () => void;
-}
-
-export function RideCard({ ride, onPress }: RideCardProps) {
+export function RideCard({ ride, onPress, showStatus = true }: {
+  ride: DriverPortalRideSummaryRecord; onPress: () => void; showStatus?: boolean;
+}) {
   const styles = useThemedStyles(createStyles);
-  const { width, fontScale } = useWindowDimensions();
-  const stackedHeader = width < 380 || fontScale > 1.25;
   const colors = useBrandingColors();
-  return (
-    <TouchableOpacity accessibilityRole="button" accessibilityHint="Opens trip details" style={styles.card} onPress={onPress} activeOpacity={0.85}>
-      <View style={[styles.row, stackedHeader && styles.stackedRow]}>
-        <View style={[styles.headerBlock, stackedHeader && styles.stackedHeader]}>
-          <Text style={styles.rideNumber}>{ride.rideNumber}{ride.journeyLeg ? ` • ${ride.journeyLeg === "RETURN" ? "Return" : "Outbound"}` : ""}</Text>
-        </View>
-        <AppBadge status={ride.status} />
-      </View>
-      <Text style={styles.riderName}>{ride.riderName}</Text>
-      {ride.guardianName ? (
-        <Text style={styles.meta}>Guardian: {ride.guardianName}</Text>
-      ) : null}
-      <View style={[styles.addressRow, stackedHeader && styles.stackedAddresses]}>
-        <View style={[styles.addressItem, stackedHeader && styles.stackedAddress]}>
-          <View style={styles.locationLabel}><MaterialCommunityIcons name="map-marker" size={18} color={colors.primary} /><Text style={styles.addressLabel}>FROM</Text></View>
-          <Text style={styles.addressText} numberOfLines={stackedHeader ? undefined : 2}>{ride.pickupAddress ?? '—'}</Text>
-        </View>
-        <Text style={[styles.arrow, stackedHeader && { alignSelf: 'center' }]}>{stackedHeader ? '↓' : '→'}</Text>
-        <View style={[styles.addressItem, stackedHeader && styles.stackedAddress]}>
-          <View style={styles.locationLabel}><MaterialCommunityIcons name="map-marker" size={18} color={colors.accentForeground} /><Text style={styles.addressLabel}>TO</Text></View>
-          <Text style={styles.addressText} numberOfLines={stackedHeader ? undefined : 2}>{ride.dropoffAddress ?? '—'}</Text>
-        </View>
-      </View>
-      <View style={styles.footerRow}>
-        <Text style={styles.time}>{formatShortDateTime(ride.scheduledPickupAt)}</Text>
-        <Text style={styles.footerLink}>Open trip</Text>
-      </View>
-    </TouchableOpacity>
-  );
+  return <Pressable accessibilityRole="button" accessibilityLabel={`${ride.rideNumber}. ${ride.riderName || 'Rider not provided'}. ${tripStatusLabel(ride.status)}. ${formatShortDateTime(ride.scheduledPickupAt)}. Pickup: ${ride.pickupAddress || 'Not provided'}. Drop-off: ${ride.dropoffAddress || 'Not provided'}.`}
+    accessibilityHint="Opens the schedule, route, and trip actions" onPress={onPress}
+    style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+    <View style={styles.header}>
+      <Text style={styles.rideNumber}>{ride.rideNumber}</Text>
+      {showStatus ? <AppBadge status={ride.status} /> : null}
+    </View>
+    <View style={styles.person}>
+      <Text style={styles.riderName}>{ride.riderName || 'Rider not provided'}</Text>
+      {ride.guardianName ? <Text style={styles.meta}>Guardian: {ride.guardianName}</Text> : null}
+      {ride.journeyLeg ? <Text style={styles.meta}>{ride.journeyLeg === 'RETURN' ? 'Return trip' : 'Outbound trip'}</Text> : null}
+    </View>
+    <TripRoute pickup={ride.pickupAddress} dropoff={ride.dropoffAddress} />
+    <View style={styles.footer}>
+      <View style={styles.schedule}><MaterialCommunityIcons accessible={false} name="clock-outline" size={17} color={colors.textSecondary} /><Text style={styles.time}>{formatShortDateTime(ride.scheduledPickupAt)}</Text></View>
+      <MaterialCommunityIcons accessible={false} name="chevron-right" size={22} color={colors.primary} />
+    </View>
+  </Pressable>;
 }
-
 const createStyles = (colors: BrandColors) => StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.divider,
-    borderRadius: Radius.lg,
-    padding: Spacing.lg,
-    gap: Spacing.sm,
-    ...Shadow.card,
-  },
-  row: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  stackedRow: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch' },
-  stackedHeader: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', width: '100%' },
-  headerBlock: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: 160,
-    minWidth: 0,
-    gap: 2,
-  },
-  rideNumber: {
-    fontFamily: 'Manrope_700Bold',
-    fontSize: Typography.sizeLg,
-    color: colors.textPrimary,
-    letterSpacing: -0.3,
-  },
-  riderName: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: Typography.sizeXl,
-    color: colors.textPrimary,
-  },
-  meta: {
-    fontFamily: 'Inter_400Regular',
-    fontSize: Typography.sizeSm,
-    color: colors.textSecondary,
-  },
-  addressRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    marginTop: Spacing.sm,
-    paddingVertical: Spacing.sm,
-  },
-  locationLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  addressItem: { flexGrow: 1, flexShrink: 1, flexBasis: 0, gap: 2 },
-  stackedAddresses: { flexDirection: 'column', alignItems: 'stretch' },
-  stackedAddress: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
-  addressLabel: {
-    fontFamily: 'Inter_700Bold',
-    fontSize: Typography.sizeXs,
-    color: colors.textSecondary,
-    letterSpacing: 0.5,
-  },
-  addressText: {
-    fontFamily: 'Inter_400Regular',
-    fontSize: Typography.sizeSm,
-    color: colors.textPrimary,
-  },
-  arrow: {
-    color: colors.textSecondary,
-    fontSize: Typography.sizeMd,
-  },
-  footerRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: Spacing.xs,
-  },
-  time: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: Typography.sizeSm,
-    color: colors.textSecondary,
-  },
-  footerLink: {
-    fontFamily: 'Inter_700Bold',
-    fontSize: Typography.sizeSm,
-    color: colors.primary,
-  },
+  card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: Radius.lg, padding: Spacing.lg, gap: Spacing.md },
+  pressed: { opacity: 0.8 },
+  header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.sm, justifyContent: 'space-between' },
+  rideNumber: { flexShrink: 1, fontFamily: Typography.fontBodyMedium, fontSize: Typography.sizeSm, color: colors.textSecondary },
+  person: { gap: Spacing.xs },
+  riderName: { fontFamily: Typography.fontHeading, fontSize: Typography.sizeXl, color: colors.textPrimary },
+  meta: { fontFamily: Typography.fontBody, fontSize: Typography.sizeSm, color: colors.textSecondary, lineHeight: 20 },
+  footer: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: Spacing.md },
+  schedule: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  time: { flex: 1, fontFamily: Typography.fontBodyMedium, fontSize: Typography.sizeSm, color: colors.textSecondary, lineHeight: 21 },
 });

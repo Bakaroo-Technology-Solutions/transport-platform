@@ -13,7 +13,7 @@ it('uses the current tenant cached business name offline without leaking it to a
   expect(screen.queryByText('Cached Harbor Transit')).toBeNull();
   expect(screen.getByText('Your transport provider')).toBeTruthy();
   view.rerender(<TenantHeader tenantId={null} variant="appHeader" />);
-  expect(screen.getByText('No tenant assigned')).toBeTruthy();
+  expect(screen.getByText('Provider not assigned')).toBeTruthy();
 });
 
 it('shows the screen title instead of the tenant name outside the home screen', async () => {

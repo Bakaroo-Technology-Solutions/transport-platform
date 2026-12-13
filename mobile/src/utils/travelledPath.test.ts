@@ -23,3 +23,8 @@ it('frames paths crossing the date line without zooming out to the whole world',
  expect(Math.abs(region.longitude)).toBeCloseTo(180);
  expect(region.longitudeDelta).toBeLessThan(0.1);
 });
+
+it('frames a long history without exceeding the engine argument limit', () => {
+ const points = Array.from({ length: 150000 }, (_, index) => ({ latitude: index % 2 ? 35 : 36, longitude: -80 }));
+ expect(travelledPathRegion(points)).toEqual({ latitude: 35.5, longitude: -80, latitudeDelta: 1.3, longitudeDelta: 0.012 });
+});

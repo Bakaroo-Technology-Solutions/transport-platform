@@ -1,3 +1,9 @@
+import { usePortalQuery as useQuery } from '@hooks/usePortalQuery';
+import { ScreenTabs } from '@components/ScreenTabs';
+import { formatDate } from '@utils/formatDate';
+import { DetailRow as Row } from '@components/DetailRow';
+import { tripStatusLabel } from '@utils/tripPresentation';
+import { requestErrorMessage } from '@utils/requestError';
 import { screenPresentation } from '@theme/screenPresentation';
 import { RefreshNotice } from '@components/RefreshNotice';
 import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
@@ -12,10 +18,9 @@ import {
   ScrollView,
   View,
   Text,
-  Pressable,
   useWindowDimensions,
 } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+
 import { useRouter } from 'expo-router';
 import { driverPortalApi } from '@api/driverPortalApi';
 import { LoadingState } from '@components/LoadingState';
@@ -40,7 +45,7 @@ export default function DriverProfilePage() {
     refetch,
   } = useQuery({
     queryKey: ['driver-profile'],
-    queryFn: () => driverPortalApi.getProfile(),
+    queryFn: ({ signal }) => driverPortalApi.getProfile(signal),
   });
 
   if (isLoading) return <LoadingState />;
@@ -59,22 +64,11 @@ export default function DriverProfilePage() {
     >
       <View style={styles.hero}>
         <Text accessibilityRole="header" style={styles.heroName}>
-          {profile ? `${profile.firstName} ${profile.lastName}` : 'Your account'}
+          {profile ? [profile.firstName, profile.lastName].filter(Boolean).join(' ') || 'Your account' : 'Your account'}
         </Text>
       </View>
 
-      <View style={styles.tabRow}>
-        <TabButton
-          label="Details"
-          active={tab === 'driver'}
-          onPress={() => setTab('driver')}
-        />
-        <TabButton
-          label="Vehicles"
-          active={tab === 'vehicle'}
-          onPress={() => setTab('vehicle')}
-        />
-      </View>
+      <ScreenTabs options={[{ value: 'driver', label: 'Details' }, { value: 'vehicle', label: 'Vehicles' }]} value={tab} onChange={setTab} />
 
       {isError && profile ? <RefreshNotice onRetry={() => void refetch()} /> : null}
       {isError && !profile ? (
@@ -83,9 +77,7 @@ export default function DriverProfilePage() {
             actionLabel="Try again" onAction={() => void refetch()}
             title="Unable to load profile"
             description={
-              error instanceof Error
-                ? error.message
-                : 'Please pull to refresh and try again.'
+              requestErrorMessage(error)
             }
           />
         </AppCard>
@@ -93,7 +85,7 @@ export default function DriverProfilePage() {
         <AppCard>
           <EmptyState
             title="Profile unavailable"
-            description="No driver profile data was returned yet. Pull down to refresh."
+            description="Pull down to refresh or contact your transport provider."
           />
         </AppCard>
       ) : tab === 'driver' ? (
@@ -103,23 +95,23 @@ export default function DriverProfilePage() {
             <Text accessibilityRole="header" style={styles.sectionTitle}>Contact</Text>
             <Row label="Email" value={profile.email ?? '—'} />
             <Row label="Phone" value={profile.phone} />
-            <Row label="Status" value={profile.status} />
+            <Row label="Status" value={tripStatusLabel(profile.status)} />
           </AppCard>
 
           <AppCard style={styles.section}>
             <Text accessibilityRole="header" style={styles.sectionTitle}>Qualifications</Text>
-            <Row label="License Exp." value={profile.licenseExpiryDate ?? '—'} />
+            <Row label="License expires" value={profile.licenseExpiryDate ? formatDate(profile.licenseExpiryDate) : 'Not provided'} />
             <Row
-              label="Background"
-              value={profile.backgroundCheckExpiryDate ?? '—'}
+              label="Background check expires"
+              value={profile.backgroundCheckExpiryDate ? formatDate(profile.backgroundCheckExpiryDate) : 'Not provided'}
             />
-            <Row label="Drug Test" value={profile.drugTestExpiryDate ?? '—'} />
+            <Row label="Drug test expires" value={profile.drugTestExpiryDate ? formatDate(profile.drugTestExpiryDate) : 'Not provided'} />
             <Row
-              label="Training"
-              value={profile.trainingCompletionDate ?? '—'}
+              label="Training completed"
+              value={profile.trainingCompletionDate ? formatDate(profile.trainingCompletionDate) : 'Not provided'}
             />
             <AppButton
-              label="Upload driving license"
+              label="Upload driver license"
               variant="outlined"
               leftIcon="card-account-details-outline"
               onPress={() => router.push('/(driver)/compliance')}
@@ -127,7 +119,7 @@ export default function DriverProfilePage() {
           </AppCard>
 
           <AppCard style={styles.section}>
-            <Text accessibilityRole="header" style={styles.sectionTitle}>Emergency Contact</Text>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Emergency contact</Text>
             <Row label="Name" value={profile.emergencyContactName ?? '—'} />
             <Row label="Phone" value={profile.emergencyContactPhone ?? '—'} />
           </AppCard>
@@ -147,36 +139,9 @@ export default function DriverProfilePage() {
   );
 }
 
-function TabButton({
-  label,
-  active,
-  onPress,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  const styles = useThemedStyles(createStyles);
-  return (
-    <Pressable onPress={onPress} style={[styles.tabButton, active && styles.tabButtonActive]}>
-      <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  const rowStyles = useThemedStyles(createRowStyles);
-  return (
-    <View style={rowStyles.row}>
-      <Text style={rowStyles.label}>{label}</Text>
-      <Text style={rowStyles.value}>{value}</Text>
-    </View>
-  );
-}
-
 const createStyles = (colors: BrandColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  content: { padding: Spacing.lg, gap: Spacing.lg },
+  content: { padding: Spacing.lg, paddingBottom: Spacing.xxxl, gap: Spacing.lg },
   hero: screenPresentation(colors).summary,
 
   heroName: {
@@ -185,57 +150,11 @@ const createStyles = (colors: BrandColors) => StyleSheet.create({
     color: colors.textPrimary,
   },
 
-  tabRow: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-  },
-  tabButton: {
-    flex: 1,
-    borderRadius: 10,
-    borderWidth: 0,
-    borderColor: colors.border,
-    minHeight: 48, justifyContent: 'center',
-    paddingVertical: Spacing.sm,
-    backgroundColor: colors.surface,
-  },
-  tabButtonActive: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
-  },
-  tabLabel: {
-    textAlign: 'center',
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: Typography.sizeSm,
-    color: colors.textSecondary,
-  },
-  tabLabelActive: {
-    color: colors.onAccent,
-  },
   section: { gap: Spacing.sm },
   sectionTitle: screenPresentation(colors).sectionTitle,
   note: {
     fontFamily: 'Inter_400Regular',
     fontSize: Typography.sizeMd,
     color: colors.textPrimary,
-  },
-});
-
-const createRowStyles = (colors: BrandColors) => StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-    paddingVertical: Spacing.xs,
-  },
-  label: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: Typography.sizeSm,
-    color: colors.textSecondary,
-    width: 100,
-  },
-  value: {
-    fontFamily: 'Inter_400Regular',
-    fontSize: Typography.sizeSm,
-    color: colors.textPrimary,
-    flex: 1,
   },
 });

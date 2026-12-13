@@ -1,3 +1,5 @@
+import { usePortalQuery as useQuery } from '@hooks/usePortalQuery';
+import { tripStatusLabel } from '@utils/tripPresentation';
 import { RefreshNotice } from '@components/RefreshNotice';
 import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { RequestError } from '@components/RequestError';
@@ -5,7 +7,7 @@ import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
 import React from 'react';
 import { StyleSheet, FlatList, View, Text, useWindowDimensions } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+
 import { riderPortalApi } from '@api/riderPortalApi';
 import { AppBadge, AppCard } from '@components/ui';
 import { LoadingState } from '@components/LoadingState';
@@ -18,7 +20,7 @@ export default function GuardianRidersPage() {
   const isCompact = width < 380;
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['guardian-linked-riders'],
-    queryFn: () => riderPortalApi.getLinkedRiders(),
+    queryFn: ({ signal }) => riderPortalApi.getLinkedRiders(signal),
   });
 
   if (isLoading) return <LoadingState />;
@@ -40,18 +42,18 @@ export default function GuardianRidersPage() {
             </View>
             <Text style={styles.code}>{item.riderCode}</Text>
             {item.relationshipType ? (
-              <Text style={styles.meta}>Relationship: {item.relationshipType}</Text>
+              <Text style={styles.meta}>Relationship: {tripStatusLabel(item.relationshipType)}</Text>
             ) : null}
             <View style={styles.tags}>
-              {item.primaryGuardian && <Tag label="Primary Guardian" />}
-              {item.authorizedForPickup && <Tag label="Authorised Pickup" />}
-              {item.wheelchairRequired && <Tag label="Wheelchair" />}
-              {item.escortRequired && <Tag label="Escort Required" />}
+              {item.primaryGuardian && <Tag label="Primary guardian" />}
+              {item.authorizedForPickup && <Tag label="Authorized pickup" />}
+              {item.wheelchairRequired && <Tag label="Wheelchair required" />}
+              {item.escortRequired && <Tag label="Escort required" />}
             </View>
           </AppCard>
         )}
         ItemSeparatorComponent={() => <View style={styles.sep} />}
-        ListEmptyComponent={<EmptyState title="No linked riders" description="No riders are linked to your account." />}
+        ListEmptyComponent={<EmptyState title="No linked riders" icon="account-group-outline" description="Contact your provider to link a rider." />}
         refreshControl={<ScreenRefreshControl onRefresh={refetch} />}
         contentContainerStyle={[
           riders.length === 0 ? styles.emptyContent : styles.listContent,
@@ -77,17 +79,17 @@ function Tag({ label }: { label: string }) {
 const createStyles = (colors: BrandColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   listContent: { paddingTop: Spacing.md },
-  card: { gap: Spacing.xs },
+  card: { gap: Spacing.sm },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, justifyContent: 'space-between', alignItems: 'center' },
-  name: { fontFamily: 'Inter_600SemiBold', fontSize: Typography.sizeLg, color: colors.textPrimary },
+  name: { flexShrink: 1, fontFamily: 'Inter_600SemiBold', fontSize: Typography.sizeLg, color: colors.textPrimary },
   code: { fontFamily: 'Manrope_500Medium', fontSize: Typography.sizeSm, color: colors.primary },
   meta: { fontFamily: 'Inter_400Regular', fontSize: Typography.sizeSm, color: colors.textSecondary },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs, marginTop: Spacing.xs },
   sep: { height: Spacing.sm },
-  emptyContent: { flex: 1 },
+  emptyContent: { flexGrow: 1 },
 });
 
 const createTagStyles = (colors: BrandColors) => StyleSheet.create({
-  tag: { backgroundColor: colors.divider, paddingHorizontal: Spacing.sm, paddingVertical: 2 },
-  text: { fontFamily: 'Inter_600SemiBold', fontSize: Typography.sizeXs, color: colors.textSecondary },
+  tag: { maxWidth: '100%', borderRadius: 8, backgroundColor: colors.surfaceMuted, paddingHorizontal: Spacing.sm, paddingVertical: Spacing.xs },
+  text: { fontFamily: 'Inter_600SemiBold', fontSize: Typography.sizeXs, color: colors.textSecondary, lineHeight: 18 },
 });

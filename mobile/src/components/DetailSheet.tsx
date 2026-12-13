@@ -1,3 +1,4 @@
+import { useReducedMotion } from '@hooks/useReducedMotion';
 import { FormScrollView } from '@components/FormScrollView';
 import type { ReactNode } from 'react';
 import { useThemedStyles } from '@theme/ThemeProvider';
@@ -8,9 +9,10 @@ import { Spacing, Typography } from '@theme/tokens';
 import { HeaderRibbon } from './HeaderRibbon';
 import { useBrandingColors } from '@theme/BrandingContext';
 export function DetailSheet({ visible, title, onClose, children, scrollable = true }: { visible: boolean; title: string; onClose: () => void; children: ReactNode; scrollable?: boolean }) {
+  const reducedMotion = useReducedMotion();
   const styles = useThemedStyles(createStyles);
   const colors = useBrandingColors();
-  return <Modal visible={visible} animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet">
+  return <Modal visible={visible} animationType={reducedMotion ? 'none' : 'slide'} onRequestClose={onClose} presentationStyle="pageSheet">
     <SafeAreaView style={styles.screen} edges={['top','left','right']}>
       <View style={styles.header}><Text accessibilityRole="header" style={styles.title}>{title}</Text><Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={styles.close}><Text style={styles.closeText}>Close</Text></Pressable></View>
       <HeaderRibbon />

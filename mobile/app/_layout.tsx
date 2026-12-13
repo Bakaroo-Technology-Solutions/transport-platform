@@ -1,5 +1,4 @@
-import { View, Text, Button } from 'react-native';
-import { crashDetails } from '../src/utils/crashDetails';
+import { View } from 'react-native';
 import { logClientEvent } from '../src/utils/clientTelemetry';
 import { useQueryConnectivity } from '@hooks/useQueryConnectivity';
 import { runtimeApi } from '@api/runtimeApi';
@@ -230,11 +229,4 @@ function AppViewport({ children }: { children: React.ReactNode }) {
   </SafeAreaView>;
 }
 
-export function ErrorBoundary({ retry, error }: { retry: () => void; error: Error }) {
-  useEffect(() => { logClientEvent('error', 'ui.render.failed', crashDetails(error)); }, [error]);
-  return <View style={{ flex: 1, padding: 24, justifyContent: 'center', gap: 16, backgroundColor: '#fff' }}>
-    <Text style={{ fontSize: 24, color: '#142831' }}>This screen could not open</Text>
-    <Text style={{ color: '#142831' }}>If you were updating a trip, refresh it to confirm the result before submitting again.</Text>
-    <Button title="Try again" onPress={retry} />
-  </View>;
-}
+export { ScreenErrorBoundary as ErrorBoundary } from '@components/ScreenErrorBoundary';

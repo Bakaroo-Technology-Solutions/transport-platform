@@ -1,3 +1,4 @@
+import { Typography } from '@theme/tokens';
 import React, { useMemo, useRef, useState } from 'react';
 import { Modal, PanResponder, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -66,4 +67,4 @@ export function DeliverySignaturePad({ onSave, onClose }: { onSave: (signature: 
     </SafeAreaView>
   </Modal>;
 }
-const styles = StyleSheet.create({ screen: { flexGrow: 1, padding: 20, gap: 16 }, title: { fontSize: 22, fontWeight: '700' }, pad: { minHeight: 140, borderWidth: 1, borderRadius: 8, overflow: 'hidden' } });
+const styles = StyleSheet.create({ screen: { flexGrow: 1, padding: 20, gap: 16 }, title: { fontSize: Typography.sizeXxl, fontFamily: Typography.fontHeading }, pad: { minHeight: 140, borderWidth: 1, borderRadius: 8, overflow: 'hidden' } });

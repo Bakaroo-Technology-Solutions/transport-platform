@@ -20,7 +20,7 @@ export function MetricTile({ label, value, accent, warning, icon }: MetricTilePr
   const valueColor = warning ? colors.error : accent ? colors.primary : colors.textPrimary;
   return (
     <View style={styles.tile}>
-      {icon ? <MaterialCommunityIcons name={icon} size={26} color={valueColor} /> : <View style={[styles.accentBar, accent && styles.accentBarActive, warning && styles.accentBarWarning]} />}
+      {icon ? <MaterialCommunityIcons accessible={false} name={icon} size={26} color={valueColor} /> : <View style={[styles.accentBar, accent && styles.accentBarActive, warning && styles.accentBarWarning]} />}
       <Text style={[styles.value, { color: valueColor }]}>{value}</Text>
       <Text style={styles.label}>{label}</Text>
     </View>

@@ -18,7 +18,8 @@ export function LiveTripLayout({ ride, map, children }: Props) {
   const styles = useThemedStyles(colors => StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
     map: { flex: 1, minHeight: 160 },
-    summary: { flexGrow: 0, flexShrink: 1, maxHeight: '40%', borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface },
+    summary: { flexGrow: 0, flexShrink: 1, maxHeight: '45%', borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface },
+    actions: { paddingHorizontal: Spacing.md, paddingBottom: Spacing.md },
     content: { padding: Spacing.md, gap: Spacing.sm },
     meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: Spacing.sm },
     trip: { flex: 1, minWidth: 120, fontFamily: Typography.fontBodyBold, fontSize: Typography.sizeMd, color: colors.textPrimary },
@@ -26,11 +27,13 @@ export function LiveTripLayout({ ride, map, children }: Props) {
   }));
   return <View style={styles.screen}>
     <View style={styles.map}>{map}</View>
-    <ScrollView style={styles.summary} contentContainerStyle={styles.content}>
+    <View style={styles.summary}>
+    <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={styles.content}>
       <View style={styles.meta}><Text accessibilityRole="header" style={styles.trip}>{ride.rideNumber}</Text><AppBadge status={ride.status} /></View>
       <Text style={styles.person}>Rider: {ride.riderName || 'Not provided'} · Driver: {ride.driverName || 'Not assigned'}</Text>
-      <AppButton label="View trip details" fullWidth onPress={() => setDetailsOpen(true)} />
     </ScrollView>
+    <View style={styles.actions}><AppButton label="View trip details" fullWidth onPress={() => setDetailsOpen(true)} /></View>
+    </View>
     {detailsOpen ? <DetailSheet visible title="Trip details" scrollable={false} onClose={() => setDetailsOpen(false)}>{children}</DetailSheet> : null}
   </View>;
 }

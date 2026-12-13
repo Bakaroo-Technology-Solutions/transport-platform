@@ -4,16 +4,17 @@ import { waitFor } from '@testing-library/react-native';
 import { driverPortalApi } from '@api/driverPortalApi';
 import { pauseTripTracking, resumeTripTracking, startTripTracking, stopTripTracking, refreshTripTracking, useTrackingState } from './activeTrip';
 const mockStorage = new Map<string, string>();
+let mockDeleteFailure = false;
 jest.mock('expo-task-manager', () => ({ defineTask: jest.fn() }));
 jest.mock('expo-location', () => ({ Accuracy: { Balanced: 3 }, requestForegroundPermissionsAsync: jest.fn(), requestBackgroundPermissionsAsync: jest.fn(), getForegroundPermissionsAsync: jest.fn(), hasStartedLocationUpdatesAsync: jest.fn(), startLocationUpdatesAsync: jest.fn(), stopLocationUpdatesAsync: jest.fn(), getCurrentPositionAsync: jest.fn() }));
 jest.mock('@api/client', () => ({ SESSION_KEY: 'auth_session' }));
-jest.mock('@auth/sessionStorage', () => ({ getSessionValue: async (key: string) => mockStorage.get(key) ?? null, setSessionValue: async (key: string, value: string) => { mockStorage.set(key, value); }, deleteSessionValue: async (key: string) => { mockStorage.delete(key); } }));
+jest.mock('@auth/sessionStorage', () => ({ getSessionValue: async (key: string) => mockStorage.get(key) ?? null, setSessionValue: async (key: string, value: string) => { mockStorage.set(key, value); }, deleteSessionValue: async (key: string) => { if (mockDeleteFailure) throw new Error('Storage unavailable'); mockStorage.delete(key); } }));
 jest.mock('@api/driverPortalApi', () => ({ driverPortalApi: { getRide: jest.fn(), captureRideLocationSnapshot: jest.fn() } }));
 const backgroundTask = jest.mocked(TaskManager.defineTask).mock.calls[0][1];
 const trip = { rideId: 10, tenantId: 'tenant-a', userId: 7 };
 const position = { coords: { latitude: 42, longitude: -71, accuracy: 5, speed: 2, heading: 90 }, timestamp: Date.now() } as Location.LocationObject;
 beforeEach(async () => {
-  jest.resetAllMocks(); mockStorage.clear();
+  jest.resetAllMocks(); mockStorage.clear(); mockDeleteFailure = false;
   jest.mocked(Location.hasStartedLocationUpdatesAsync).mockResolvedValue(true);
   jest.mocked(Location.stopLocationUpdatesAsync).mockResolvedValue(undefined);
   await stopTripTracking();
@@ -59,6 +60,7 @@ it('stops foreground sharing when access to the assignment is revoked', async ()
 });
 it('pauses location sharing for required legal acceptance without deleting the active trip', async () => {
   await startTripTracking(trip);
+  jest.mocked(Location.getCurrentPositionAsync).mockResolvedValue({ ...position, timestamp: position.timestamp + 1 });
   jest.mocked(driverPortalApi.captureRideLocationSnapshot).mockRejectedValueOnce({
     response: { status: 403, data: { error: { details: { authAction: 'ACCEPT_LEGAL_TERMS' } } } },
   });
@@ -113,4 +115,66 @@ it('normalizes unavailable iOS speed and heading instead of rejecting valid coor
   jest.mocked(Location.getCurrentPositionAsync).mockResolvedValue({ ...position, coords: { ...position.coords, speed: -1, heading: -1 } });
   await startTripTracking(trip);
   expect(driverPortalApi.captureRideLocationSnapshot).toHaveBeenCalledWith(10, expect.objectContaining({ latitude: 42, longitude: -71, speedMps: null, headingDegrees: null }));
+});
+
+it.each([
+  { ...position, timestamp: Date.now() - 300000 },
+  { ...position, timestamp: NaN },
+  { ...position, coords: { ...position.coords, latitude: 91 } },
+])('does not upload stale or invalid native locations', async sample => {
+  jest.mocked(Location.getCurrentPositionAsync).mockResolvedValue(sample);
+  await startTripTracking(trip);
+  expect(driverPortalApi.captureRideLocationSnapshot).not.toHaveBeenCalled();
+});
+
+it('surfaces native background errors without logging SDK details', async () => {
+  await startTripTracking(trip);
+  await backgroundTask({ data: null, error: { message: 'private native details' } } as never);
+  expect(useTrackingState.getState().message).toContain('Background location is unavailable');
+});
+
+it('ignores duplicate and out-of-order background samples', async () => {
+  await startTripTracking(trip);
+  await backgroundTask({ data: { locations: [position, { ...position, timestamp: position.timestamp - 1000 }] }, error: null } as never);
+  expect(driverPortalApi.captureRideLocationSnapshot).toHaveBeenCalledTimes(1);
+});
+
+it('releases foreground polling after a GPS timeout and ignores the late result', async () => {
+  jest.useFakeTimers();
+  try {
+    let finish!: (value: Location.LocationObject) => void;
+    jest.mocked(Location.getCurrentPositionAsync).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const starting = startTripTracking(trip);
+    await jest.advanceTimersByTimeAsync(20000);
+    await starting;
+    expect(driverPortalApi.captureRideLocationSnapshot).not.toHaveBeenCalled();
+    finish(position);
+    await Promise.resolve();
+    expect(driverPortalApi.captureRideLocationSnapshot).not.toHaveBeenCalled();
+    await refreshTripTracking();
+    expect(driverPortalApi.captureRideLocationSnapshot).toHaveBeenCalledTimes(1);
+  } finally { jest.useRealTimers(); }
+});
+
+it('stops native updates and rejects late background uploads even if secure deletion fails', async () => {
+  await startTripTracking(trip);
+  jest.mocked(Location.stopLocationUpdatesAsync).mockClear();
+  jest.mocked(driverPortalApi.captureRideLocationSnapshot).mockClear();
+  mockDeleteFailure = true;
+  try {
+    await expect(stopTripTracking()).rejects.toThrow('Storage unavailable');
+    expect(Location.stopLocationUpdatesAsync).toHaveBeenCalledTimes(1);
+    await backgroundTask({ data: { locations: [{ ...position, timestamp: Date.now() }] }, error: null, executionInfo: {} } as never);
+    expect(driverPortalApi.captureRideLocationSnapshot).not.toHaveBeenCalled();
+    expect(useTrackingState.getState().active).toBe(false);
+  } finally { mockDeleteFailure = false; }
+});
+
+it('does not upload a background fix after location permission is revoked', async () => {
+  await startTripTracking(trip);
+  jest.mocked(driverPortalApi.captureRideLocationSnapshot).mockClear();
+  jest.mocked(Location.getForegroundPermissionsAsync).mockResolvedValue({ status: 'denied' } as Location.LocationPermissionResponse);
+  await backgroundTask({ data: { locations: [{ ...position, timestamp: Date.now() }] }, error: null, executionInfo: {} } as never);
+  expect(driverPortalApi.captureRideLocationSnapshot).not.toHaveBeenCalled();
+  expect(mockStorage.has('active-trip-tracking')).toBe(false);
 });

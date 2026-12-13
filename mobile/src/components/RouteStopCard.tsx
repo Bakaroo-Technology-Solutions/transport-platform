@@ -1,3 +1,4 @@
+import { TripRoute } from './TripRoute';
 import React from 'react';
 import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
@@ -9,24 +10,24 @@ import type { DriverPortalRouteStopRecord } from '@api/driverPortalApi';
 interface RouteStopCardProps {
   stop: DriverPortalRouteStopRecord;
   isLast?: boolean;
+  isNext?: boolean;
 }
 
-export function RouteStopCard({ stop, isLast }: RouteStopCardProps) {
+export function RouteStopCard({ stop, isLast, isNext }: RouteStopCardProps) {
   const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.container}>
-      <View style={styles.timeline}>
+      <View style={styles.timeline} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <View style={styles.dot} />
         {!isLast && <View style={styles.line} />}
       </View>
       <View style={[styles.content, isLast && styles.contentLast]}>
         <View style={styles.row}>
-          <Text style={styles.seq}>Stop {stop.stopSequence}</Text>
+          <Text accessibilityRole="header" style={styles.seq}>Stop {stop.stopSequence}{isNext ? ' · Next stop' : ''}</Text>
           <AppBadge status={stop.status} />
         </View>
         <Text style={styles.rider}>{stop.riderName}</Text>
-        <Text style={styles.address} numberOfLines={2}>{stop.pickupAddress ?? '—'}</Text>
-        <Text style={styles.address} numberOfLines={2}>{stop.dropoffAddress ?? '—'}</Text>
+        <TripRoute pickup={stop.pickupAddress} dropoff={stop.dropoffAddress} />
       </View>
     </View>
   );
@@ -57,7 +58,7 @@ const createStyles = (colors: BrandColors) => StyleSheet.create({
   content: {
     flex: 1,
     paddingBottom: Spacing.lg,
-    gap: Spacing.xs,
+    gap: Spacing.sm,
   },
   contentLast: {
     paddingBottom: 0,
@@ -78,10 +79,5 @@ const createStyles = (colors: BrandColors) => StyleSheet.create({
     fontFamily: 'Inter_600SemiBold',
     fontSize: Typography.sizeLg,
     color: colors.textPrimary,
-  },
-  address: {
-    fontFamily: 'Inter_400Regular',
-    fontSize: Typography.sizeSm,
-    color: colors.textSecondary,
   },
 });

@@ -123,11 +123,11 @@ it('does not show the MFA field for accounts that sign in without MFA', async ()
   expect(screen.queryByLabelText('Authenticator or recovery code')).toBeNull();
 });
 
-it('keeps the login heading, tagline, visible labels, and forgot link in the intended order', () => {
+it('keeps the login heading, visible labels, and forgot link in the intended order', () => {
   render(<LoginPage />);
 
   expect(screen.getByRole('header', { name: 'Welcome back' })).toBeTruthy();
-  expect(screen.getByText('Your transport, connected.')).toBeTruthy();
+  expect(screen.queryByText('Your transport, connected.')).toBeNull();
   expect(screen.getByText('Email address')).toBeTruthy();
   expect(screen.getByText('Password')).toBeTruthy();
   expect(screen.getByTestId('login-input-email-outline')).toBeTruthy();

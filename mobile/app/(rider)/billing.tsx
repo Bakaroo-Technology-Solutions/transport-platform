@@ -1,3 +1,6 @@
+import { usePortalQuery as useQuery } from '@hooks/usePortalQuery';
+import { formatMoney as money } from '@utils/formatMoney';
+import { DetailRow } from '@components/DetailRow';
 import { screenPresentation } from '@theme/screenPresentation';
 import { RefreshNotice } from '@components/RefreshNotice';
 import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
@@ -8,8 +11,8 @@ import { Pagination } from '@components/Pagination';
 import { RequestError } from '@components/RequestError';
 import { SupportContact } from '@components/SupportContact';
 import React from 'react';
-import { StyleSheet, Share, ScrollView, View, Text, useWindowDimensions } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+import { Alert, StyleSheet, Share, ScrollView, View, Text, useWindowDimensions } from 'react-native';
+
 import { riderPortalApi } from '@api/riderPortalApi';
 import { AppBadge, AppCard, AppButton } from '@components/ui';
 import { LoadingState } from '@components/LoadingState';
@@ -22,9 +25,8 @@ export default function RiderBillingPage() {
   const styles = useThemedStyles(createStyles);
   const [selectedInvoice, setSelectedInvoice] = React.useState<number | null>(null);
   const [selectedPayment, setSelectedPayment] = React.useState<number | null>(null);
-  const detail = useQuery({ queryKey: ['invoice-detail', selectedInvoice], queryFn: () => riderPortalApi.invoiceDetail(selectedInvoice!), enabled: selectedInvoice != null });
-  const receipt = useQuery({ queryKey: ['payment-receipt', selectedPayment], queryFn: () => riderPortalApi.paymentReceipt(selectedPayment!), enabled: selectedPayment != null });
-  const money = (amount: number, currency: string) => new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount);
+  const detail = useQuery({ queryKey: ['invoice-detail', selectedInvoice], queryFn: ({ signal }) => riderPortalApi.invoiceDetail(selectedInvoice!, signal), enabled: selectedInvoice != null });
+  const receipt = useQuery({ queryKey: ['payment-receipt', selectedPayment], queryFn: ({ signal }) => riderPortalApi.paymentReceipt(selectedPayment!, signal), enabled: selectedPayment != null });
   const [invoicePage, setInvoicePage] = React.useState(0);
   const [paymentPage, setPaymentPage] = React.useState(0);
   const { width } = useWindowDimensions();
@@ -32,12 +34,12 @@ export default function RiderBillingPage() {
   const { data: inv, isLoading: invLoading, isError: invError, refetch: refetchInv } =
     useQuery({
       queryKey: ['rider-invoices', invoicePage],
-      queryFn: () => riderPortalApi.searchInvoices({ size: 20, page: invoicePage }),
+      queryFn: ({ signal }) => riderPortalApi.searchInvoices({ size: 20, page: invoicePage }, signal),
     });
 
   const { data: pay, isLoading: payLoading, isError: payError, refetch: refetchPay } = useQuery({
     queryKey: ['rider-payments', paymentPage],
-    queryFn: () => riderPortalApi.searchPayments({ size: 20, page: paymentPage }),
+    queryFn: ({ signal }) => riderPortalApi.searchPayments({ size: 20, page: paymentPage }, signal),
   });
 
 
@@ -71,27 +73,22 @@ export default function RiderBillingPage() {
           </> : null}
           {selectedPayment != null && receipt.data ? <>
             <AppCard style={styles.detailCard}><Text style={styles.detailTitle}>{receipt.data.paymentNumber}</Text><AppBadge status={receipt.data.status} /><Text style={styles.amount}>{money(receipt.data.amount, receipt.data.currency)}</Text><DetailRow label="Invoice" value={receipt.data.invoiceNumber} /><DetailRow label="Date" value={formatDate(receipt.data.paymentDate)} /><DetailRow label="Method" value={receipt.data.paymentMethod.replace(/_/g, ' ')} /></AppCard>
-            <AppButton label="Share payment record" leftIcon="share-variant-outline" onPress={() => { const value = receipt.data!; void Share.share({ message: `Payment record ${value.paymentNumber}\nInvoice ${value.invoiceNumber}\n${value.paymentDate}\n${money(value.amount, value.currency)}\nStatus: ${value.status}` }); }} />
+            <AppButton label="Share payment record" leftIcon="share-variant-outline" onPress={() => { const value = receipt.data!; void Share.share({ message: `Payment record ${value.paymentNumber}\nInvoice ${value.invoiceNumber}\n${value.paymentDate}\n${money(value.amount, value.currency)}\nStatus: ${value.status}` }).catch(() => Alert.alert('Couldn’t share record', 'Try again or contact your transport provider.')); }} />
           </> : null}
           <SupportContact />
       </DetailSheet>
 
       {((invError && !!inv) || (payError && !!pay)) ? <RefreshNotice onRetry={() => { void refetchInv(); void refetchPay(); }} /> : null}
-      <SupportContact />
       <Text accessibilityRole="header" style={styles.groupHeading}>Invoices</Text>
       {invLoading ? <AppCard><Text style={styles.meta}>Loading invoices…</Text></AppCard> : invError && !inv ? <RequestError message="Invoices couldn’t be loaded." onRetry={() => void refetchInv()} /> : invoices.length === 0 ? (
         <EmptyState title="No invoices" />
       ) : (
         invoices.map((inv) => (
-          <AppCard key={inv.id} style={styles.row}>
-            <View style={styles.rowInfo}>
-              <Text style={styles.num}>{inv.invoiceNumber}</Text>
-              <Text style={styles.meta}>{formatDate(inv.invoiceDate)}</Text><AppButton label="View invoice" variant="ghost" onPress={() => setSelectedInvoice(inv.id)} />
-            </View>
-            <View style={styles.rowRight}>
-              <AppBadge status={inv.status} />
-              <Text style={styles.amount}>{new Intl.NumberFormat(undefined, { style: 'currency', currency: inv.currency }).format(inv.balanceDue)}</Text>
-            </View>
+          <AppCard key={inv.id} style={styles.detailCard}>
+            <View style={styles.recordHeader}><Text style={styles.num}>{inv.invoiceNumber}</Text><AppBadge status={inv.status} /></View>
+            <Text style={styles.meta}>{formatDate(inv.invoiceDate)}</Text>
+            <DetailRow label="Balance due" value={money(inv.balanceDue, inv.currency)} />
+            <AppButton label="View invoice" accessibilityLabel={`View invoice ${inv.invoiceNumber}`} variant="outlined" fullWidth onPress={() => setSelectedInvoice(inv.id)} />
           </AppCard>
         ))
       )}
@@ -102,40 +99,30 @@ export default function RiderBillingPage() {
         <EmptyState title="No payments" />
       ) : (
         payments.map((pay) => (
-          <AppCard key={pay.id} style={styles.row}>
-            <View style={styles.rowInfo}>
-              <Text style={styles.num}>{pay.paymentNumber}</Text>
-              {pay.invoiceNumber ? <Text style={styles.meta}>Inv: {pay.invoiceNumber}</Text> : null}
-              <Text style={styles.meta}>{formatDate(pay.paymentDate)}</Text><AppButton label="Payment record" variant="ghost" onPress={() => setSelectedPayment(pay.id)} />
-            </View>
-            <View style={styles.rowRight}>
-              <AppBadge status={pay.status} />
-              <Text style={styles.amount}>{pay.currency ? money(pay.amount, pay.currency) : pay.amount.toFixed(2)}</Text>
-            </View>
+          <AppCard key={pay.id} style={styles.detailCard}>
+            <View style={styles.recordHeader}><Text style={styles.num}>{pay.paymentNumber}</Text><AppBadge status={pay.status} /></View>
+            {pay.invoiceNumber ? <Text style={styles.meta}>Invoice {pay.invoiceNumber}</Text> : null}
+            <Text style={styles.meta}>{formatDate(pay.paymentDate)}</Text>
+            <DetailRow label="Amount" value={money(pay.amount, pay.currency)} />
+            <AppButton label="Payment record" accessibilityLabel={`Payment record ${pay.paymentNumber}`} variant="outlined" fullWidth onPress={() => setSelectedPayment(pay.id)} />
           </AppCard>
         ))
       )}
       <Pagination label="Payments" page={paymentPage} pages={pay?.totalPages ?? 0} onChange={setPaymentPage} />
+      <SupportContact />
     </ScrollView>
   );
 }
-
-function DetailRow({ label, value }: { label: string; value: string }) {
-  const styles = useThemedStyles(createStyles); return <View style={styles.detailRow}><Text style={styles.meta}>{label}</Text><Text style={styles.detailValue}>{value}</Text></View>; }
 
 const createStyles = (colors: BrandColors) => StyleSheet.create({
   detailCard: { gap: Spacing.md },
   detailTitle: { fontFamily: Typography.fontHeading, fontSize: Typography.sizeXxl, color: colors.textPrimary },
   detailText: { fontFamily: Typography.fontBody, fontSize: Typography.sizeMd, color: colors.textPrimary, lineHeight: 23 },
-  detailRow: { flexDirection: 'row', gap: Spacing.md, justifyContent: 'space-between', alignItems: 'flex-start' },
-  detailValue: { flex: 1, textAlign: 'right', fontFamily: Typography.fontBodyMedium, color: colors.textPrimary, fontSize: Typography.sizeMd },
   container: { flex: 1, backgroundColor: colors.background },
-  content: { padding: Spacing.lg, gap: Spacing.md },
+  content: { padding: Spacing.lg, paddingBottom: Spacing.xxxl, gap: Spacing.md },
+  recordHeader: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, alignItems: 'center', justifyContent: 'space-between' },
   groupHeading: screenPresentation(colors).sectionTitle,
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, justifyContent: 'space-between', alignItems: 'center' },
-  rowInfo: { flex: 1, gap: 2 },
-  rowRight: { maxWidth: '45%', alignItems: 'flex-end', gap: Spacing.xs },
-  num: { fontFamily: 'Inter_600SemiBold', fontSize: Typography.sizeMd, color: colors.textPrimary },
-  meta: { fontFamily: 'Inter_400Regular', fontSize: Typography.sizeXs, color: colors.textSecondary },
+  num: { fontFamily: 'Inter_600SemiBold', fontSize: Typography.sizeMd, color: colors.textPrimary, flexShrink: 1 },
+  meta: { fontFamily: 'Inter_400Regular', fontSize: Typography.sizeSm, color: colors.textSecondary },
   amount: { fontFamily: 'Manrope_700Bold', fontSize: Typography.sizeLg, color: colors.textPrimary },
 });

@@ -1,3 +1,8 @@
+import { usePortalQuery as useQuery } from '@hooks/usePortalQuery';
+import { canShowCachedResource } from '@utils/requestError';
+import { RefreshNotice } from '@components/RefreshNotice';
+import { TripRoute } from '@components/TripRoute';
+import { DetailRow } from '@components/DetailRow';
 import { LiveTripLayout } from '@components/LiveTripLayout';
 import { screenPresentation } from '@theme/screenPresentation';
 import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
@@ -12,7 +17,7 @@ import { RequestError } from '@components/RequestError';
 import React from 'react';
 import { StyleSheet, ScrollView, View, Text } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+
 import { riderPortalApi } from '@api/riderPortalApi';
 import { TripTrackingCard } from '@components/TripTrackingCard';
 import { AppBadge, AppButton, AppCard } from '@components/ui';
@@ -32,11 +37,11 @@ export default function GuardianRideDetailPage() {
 	const { data: ride, isPending: isLoading, isError, error, refetch, isRefetching } = useQuery({
 		queryKey: ['guardian-ride-detail', rideId],
     ...foregroundTripRefreshOptions,
-		queryFn: () => riderPortalApi.getRide(Number(rideId)),
+		queryFn: ({ signal }) => riderPortalApi.getRide(Number(rideId), signal),
 		enabled: screenVisible && validRideId,
 	});
 
-  const trackingActive = !!ride && !isError && isTrackableTrip(ride.status) && trackingRequested;
+  const trackingActive = !!ride && isTrackableTrip(ride.status) && trackingRequested;
 
 	const {
 		data: locationSnapshot,
@@ -45,29 +50,29 @@ export default function GuardianRideDetailPage() {
     isError: locationError,
 	} = useQuery({
 		queryKey: ['guardian-ride-location', rideId],
-		queryFn: () => riderPortalApi.getRideLocationSnapshot(Number(rideId)),
-		enabled: screenVisible && trackingActive,
+		queryFn: ({ signal }) => riderPortalApi.getRideLocationSnapshot(Number(rideId), signal),
+		enabled: screenVisible && trackingActive && !isError,
     ...foregroundTripRefreshOptions,
 	});
 
   const { data: locationHistory, refetch: refetchHistory, isFetching: historyRefreshing, isError: historyError } = useQuery({
     queryKey: ['guardian-ride-location-history', rideId],
-    queryFn: () => riderPortalApi.getRideLocationHistory(Number(rideId)),
-    enabled: screenVisible && trackingActive,
+    queryFn: ({ signal }) => riderPortalApi.getRideLocationHistory(Number(rideId), signal),
+    enabled: screenVisible && trackingActive && !isError,
     ...foregroundTripRefreshOptions,
   });
 
   async function refreshTrip() {
     if (!screenVisible) return;
     const result = await refetch();
-    if (result.data && isTrackableTrip(result.data.status) && trackingRequested) {
+    if (!result.isError && result.data && isTrackableTrip(result.data.status) && trackingRequested) {
       await Promise.all([refetchLocationSnapshot(), refetchHistory()]);
     }
   }
 
   if (!validRideId) return <RequestError message="This trip link is invalid. Open a trip from your list." retryLabel="Back to trips" onRetry={() => router.replace("/(guardian)/rides")} />;
 	if (isLoading) return <LoadingState />;
-  if (isError || !ride) return <RequestError error={error} onRetry={() => void refetch()} />;
+  if (!ride || (isError && !canShowCachedResource(error))) return <RequestError error={error} onRetry={() => void refetch()} />;
 
 	const details = (
 		<ScrollView
@@ -75,7 +80,8 @@ export default function GuardianRideDetailPage() {
 			contentContainerStyle={styles.content}
 			refreshControl={<ScreenRefreshControl onRefresh={refreshTrip} />}
 		>
-			<View style={styles.heroCard}>
+			{isError ? <RefreshNotice onRetry={() => void refetch()} /> : null}
+      <View style={styles.heroCard}>
 				<Text style={styles.heroTitle}>Trip details</Text>
 				<Text style={styles.heroRide}>{ride.rideNumber}</Text>
         {ride.linkedRideId ? <AppButton label={`View ${ride.journeyLeg === 'RETURN' ? 'outbound' : 'return'} journey`} variant="outlined" onPress={() => router.push(`/(guardian)/rides/${ride.linkedRideId}` as never)} /> : null}
@@ -95,15 +101,14 @@ export default function GuardianRideDetailPage() {
       /> : null}
 
 			<AppCard style={styles.personCard}>
-				<Text style={styles.personTitle}>Rider & guardian</Text>
-				<Text style={styles.personText}>Rider: {ride.riderName ?? '—'}</Text>
-				<Text style={styles.personText}>Guardian Contact: {ride.guardianName ?? 'Not provided'}</Text>
+				<Text accessibilityRole="header" style={styles.personTitle}>Rider & guardian</Text>
+				<DetailRow label="Rider" value={ride.riderName} />
+				<DetailRow label="Guardian" value={ride.guardianName} />
 			</AppCard>
 
 			<AppCard style={styles.routeCard}>
 				<Text accessibilityRole="header" style={styles.sectionTitle}>Route</Text>
-				<Text style={styles.routeText}>{ride.pickupAddress ?? 'Pickup TBD'}</Text>
-				<Text style={styles.routeText}>{ride.dropoffAddress ?? 'Drop-off TBD'}</Text>
+				<TripRoute pickup={ride.pickupAddress} dropoff={ride.dropoffAddress} />
 			</AppCard>
 
 
@@ -121,7 +126,7 @@ export default function GuardianRideDetailPage() {
 	);
   return trackingActive ? <LiveTripLayout key={ride.id} ride={ride} map={<TripTrackingCard
     mapOnly autoShowMap rideStatus={ride.status} snapshot={locationSnapshot ?? null}
-    history={locationHistory ?? []} historyError={historyError} error={locationError}
+    history={locationHistory ?? []} historyError={historyError} error={locationError || isError}
     onRefresh={refreshTrip} refreshing={locationRefreshing || historyRefreshing || isRefetching}
   />}>{details}</LiveTripLayout> : details;
 
@@ -129,19 +134,17 @@ export default function GuardianRideDetailPage() {
 
 const createStyles = (colors: BrandColors) => StyleSheet.create({
 	container: { flex: 1, backgroundColor: colors.background },
-	content: { padding: Spacing.lg, gap: Spacing.lg },
+	content: { padding: Spacing.lg, paddingBottom: Spacing.xxxl, gap: Spacing.lg },
 	heroCard: screenPresentation(colors).summary,
 	heroTitle: { fontFamily: 'Inter_700Bold', fontSize: Typography.sizeSm, color: colors.textPrimary },
 	heroRide: { fontFamily: 'Manrope_700Bold', fontSize: Typography.sizeXl, color: colors.textPrimary },
 	heroMetaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, justifyContent: 'space-between', alignItems: 'center' },
 	heroTime: { fontFamily: 'Inter_600SemiBold', fontSize: Typography.sizeSm, color: colors.textPrimary },
-	back: { fontFamily: 'Inter_700Bold', fontSize: Typography.sizeSm, color: colors.primary },
-	personCard: { gap: Spacing.xs },
-	personTitle: { fontFamily: 'Inter_700Bold', fontSize: Typography.sizeSm, color: colors.textSecondary, textTransform: 'uppercase' },
+	personCard: { gap: Spacing.sm },
+	personTitle: { fontFamily: 'Inter_700Bold', fontSize: Typography.sizeLg, color: colors.textPrimary },
 	personText: { fontFamily: 'Inter_400Regular', fontSize: Typography.sizeSm, color: colors.textPrimary },
-	routeCard: { gap: Spacing.xs },
+	routeCard: { gap: Spacing.md },
 	sectionTitle: screenPresentation(colors).sectionTitle,
-	routeText: { fontFamily: 'Inter_400Regular', fontSize: Typography.sizeSm, color: colors.textPrimary },
-	actionRow: { flexDirection: 'row', gap: Spacing.sm },
-	actionSlot: { flex: 1 },
+	actionRow: { flexWrap: 'wrap', flexDirection: 'row', gap: Spacing.sm },
+	actionSlot: { flex: 1, minWidth: 120 },
 });
