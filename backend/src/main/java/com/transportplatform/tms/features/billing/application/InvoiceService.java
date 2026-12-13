@@ -329,6 +329,14 @@ public class InvoiceService {
         if (billingAccessService.invoiceHasActivePayments(invoice)) {
             throw validationFailure("Invoices with active payments cannot be voided until those payments are voided.");
         }
+        if (adjustmentDb.queryForObject("""
+                SELECT COUNT(*) FROM driver_earnings_ledger e
+                JOIN driver_payout_allocations a ON a.tenant_id=e.tenant_id AND a.ledger_id=e.id
+                JOIN driver_payouts p ON p.tenant_id=a.tenant_id AND p.id=a.payout_id
+                WHERE e.tenant_id=? AND e.source_invoice_id=? AND p.reversed_at IS NULL
+                """, Long.class, invoice.getTenantId(), invoice.getId()) > 0) {
+            throw validationFailure("Reverse driver payouts based on this invoice before voiding it.");
+        }
         Object oldSnapshot = snapshot(invoice);
         invoice.setStatus(InvoiceStatus.VOID);
         invoice.setVoidReason(request.reason().trim());

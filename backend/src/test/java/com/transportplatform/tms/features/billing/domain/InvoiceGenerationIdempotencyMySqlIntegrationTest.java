@@ -13,6 +13,21 @@ import com.transportplatform.tms.features.auth.domain.UserStatus;
 import com.transportplatform.tms.features.tenant.domain.Tenant;
 import com.transportplatform.tms.features.tenant.domain.TenantRepository;
 import com.transportplatform.tms.features.tenant.domain.TenantStatus;
+import com.transportplatform.tms.features.driver.domain.Driver;
+import com.transportplatform.tms.features.driver.domain.DriverRepository;
+import com.transportplatform.tms.features.driver.domain.DriverType;
+import com.transportplatform.tms.features.driver.domain.DriverStatus;
+import com.transportplatform.tms.features.driver.domain.DriverQualificationStatus;
+import com.transportplatform.tms.features.driver.domain.DriverTrainingStatus;
+import com.transportplatform.tms.features.rider.domain.Rider;
+import com.transportplatform.tms.features.rider.domain.RiderRepository;
+import com.transportplatform.tms.features.rider.domain.RiderType;
+import com.transportplatform.tms.features.rider.domain.RiderStatus;
+import com.transportplatform.tms.features.ride.domain.Ride;
+import com.transportplatform.tms.features.ride.domain.RideRepository;
+import com.transportplatform.tms.features.ride.domain.RideStatus;
+import com.transportplatform.tms.features.ride.domain.RideTripType;
+import com.transportplatform.tms.features.organization.domain.ServiceType;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -71,6 +86,9 @@ class InvoiceGenerationIdempotencyMySqlIntegrationTest {
     @Autowired private org.springframework.jdbc.core.JdbcTemplate db;
     @Autowired private TenantRepository tenantRepository;
     @Autowired private AppUserRepository appUserRepository;
+    @Autowired private DriverRepository driverRepository;
+    @Autowired private RiderRepository riderRepository;
+    @Autowired private RideRepository rideRepository;
     @Autowired private InvoiceGenerationIdempotencyRepository repository;
     @Autowired private PlatformTransactionManager transactionManager;
 
@@ -225,6 +243,64 @@ class InvoiceGenerationIdempotencyMySqlIntegrationTest {
         service.generateManualInvoice(generation(802L), "rollback-key");
         assertThat(db.queryForObject("SELECT COUNT(*) FROM invoices WHERE tenant_id=?", Long.class, tenant)).isEqualTo(3);
         assertThat(db.queryForObject("SELECT COUNT(*) FROM invoice_generation_idempotency WHERE tenant_id=?", Long.class, tenant)).isEqualTo(3);
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void invoiceCannotBeVoidedWhileItsApprovedEarningsHaveAnUnreversedPayout() {
+        String tenant = UUID.randomUUID().toString();
+        var user = saveUser(tenant, "payout-protection@example.com");
+        when(access.requireCompanyTenantId()).thenReturn(tenant);
+        when(time.today(tenant)).thenReturn(java.time.LocalDate.of(2026, 11, 20));
+        when(currentUser.requireCurrentUser()).thenReturn(new com.transportplatform.tms.common.security.AuthenticatedUser(
+            user.getId(), tenant, user.getEmail(), "Test", "User", "unused", true, true, false, java.util.List.of()));
+        when(numbers.generate(tenant)).thenReturn("INV-PAYOUT-PROTECTION");
+        when(references.resolveBillTo(tenant, BillToType.RIDER, 1L)).thenReturn(
+            new BillingReferenceValidationService.ResolvedBillTo(BillToType.RIDER, 1L, "Test", null, null, null, null));
+        when(access.findInvoiceForCompanyScope(anyLong())).thenAnswer(invocation -> invoices.findById(invocation.getArgument(0)).orElseThrow());
+
+        var rider = new Rider();
+        rider.setTenantId(tenant); rider.setRiderCode("PAYOUT-RIDER"); rider.setFirstName("Test");
+        rider.setLastName("Rider"); rider.setPrimaryPhone("5551234567");
+        rider.setRiderType(RiderType.STUDENT); rider.setStatus(RiderStatus.ACTIVE);
+        riderRepository.saveAndFlush(rider);
+        var driver = new Driver();
+        driver.setTenantId(tenant);
+        driver.setDriverCode("PAYOUT-DRIVER");
+        driver.setFirstName("Test");
+        driver.setLastName("Driver");
+        driver.setPhone("5551234567");
+        driver.setDriverType(DriverType.EMPLOYEE);
+        driver.setStatus(DriverStatus.ACTIVE);
+        driver.setBackgroundCheckStatus(DriverQualificationStatus.CLEAR);
+        driver.setDrugTestStatus(DriverQualificationStatus.CLEAR);
+        driver.setTrainingStatus(DriverTrainingStatus.COMPLETED);
+        driverRepository.saveAndFlush(driver);
+        var ride = new Ride();
+        ride.setTenantId(tenant); ride.setRideNumber("PAYOUT-RIDE"); ride.setRider(rider);
+        ride.setServiceType(ServiceType.GENERAL_TRANSPORT); ride.setTripType(RideTripType.ONE_WAY);
+        ride.setStatus(RideStatus.COMPLETED); ride.setDriverId(driver.getId());
+        ride.setPickupAddressLine1("1 Main St"); ride.setPickupCity("Boston"); ride.setPickupState("MA");
+        ride.setPickupZipCode("02110"); ride.setPickupCountry("US"); ride.setDropoffAddressLine1("2 Main St");
+        ride.setDropoffCity("Boston"); ride.setDropoffState("MA"); ride.setDropoffZipCode("02110");
+        ride.setDropoffCountry("US"); ride.setScheduledPickupAt(java.time.LocalDateTime.of(2026, 11, 20, 9, 0));
+        rideRepository.saveAndFlush(ride);
+        when(references.resolveRide(tenant, ride.getId())).thenReturn(ride);
+        var invoice = service.generateManualInvoice(generation(ride.getId()), "payout-protection");
+        db.update("UPDATE invoices SET status='ISSUED' WHERE tenant_id=? AND id=?", tenant, invoice.id());
+
+        db.update("INSERT INTO driver_earnings_ledger(tenant_id,driver_id,ride_id,entry_type,status,amount,currency,invoice_total,earnings_rate,source_invoice_id,created_by,created_at,updated_by,updated_at) VALUES(?,?,?,'EARNED','APPROVED',1,'USD',10,10,?,'test',UTC_TIMESTAMP(6),'test',UTC_TIMESTAMP(6))",
+            tenant, driver.getId(), ride.getId(), invoice.id());
+        Long earningId = db.queryForObject("SELECT id FROM driver_earnings_ledger WHERE tenant_id=? AND source_invoice_id=?", Long.class, tenant, invoice.id());
+        db.update("INSERT INTO driver_payouts(tenant_id,driver_id,amount,paid_on,reference,created_by) VALUES(?,?,1,CURRENT_DATE,?,?)",
+            tenant, driver.getId(), "PAYOUT-" + UUID.randomUUID(), user.getId());
+        Long payoutId = db.queryForObject("SELECT id FROM driver_payouts WHERE tenant_id=? AND driver_id=? ORDER BY id DESC LIMIT 1", Long.class, tenant, driver.getId());
+        db.update("INSERT INTO driver_payout_allocations(tenant_id,payout_id,ledger_id,amount) VALUES(?,?,?,1)", tenant, payoutId, earningId);
+
+        assertThatThrownBy(() -> service.voidCompanyInvoice(invoice.id(), new VoidInvoiceRequest("Correct and rebill")))
+            .isInstanceOf(com.transportplatform.tms.common.exception.ApiException.class)
+            .hasMessageContaining("Reverse driver payouts");
+        assertThat(invoices.findById(invoice.id()).orElseThrow().getStatus()).isEqualTo(InvoiceStatus.ISSUED);
     }
 
     private ManualInvoiceGenerationRequest generation(long ride) {
