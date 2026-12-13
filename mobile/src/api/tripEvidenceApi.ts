@@ -1,3 +1,4 @@
+import { evidence } from './responseValidation';
 import { apiClient, unwrapResponse } from "./client";
 export interface DeliverySignature { strokes: { x: number; y: number }[][] }
 export interface TripEvidenceSummary {
@@ -28,9 +29,9 @@ export interface TripEvidenceSummary {
 const path = (rideId: number, driver: boolean) =>
   `/portal/${driver ? "driver" : "rider"}/rides/${rideId}/delivery-evidence`;
 export const tripEvidenceApi = {
-  async get(rideId: number, driver: boolean) {
+  async get(rideId: number, driver: boolean, signal?: AbortSignal) {
     return unwrapResponse<TripEvidenceSummary>(
-      (await apiClient.get(path(rideId, driver))).data,
+      (await apiClient.get(path(rideId, driver), { signal })).data, evidence,
     );
   },
   async capture(
@@ -46,7 +47,7 @@ export const tripEvidenceApi = {
           odometerMiles,
           mockedLocation,
         })
-      ).data,
+      ).data, evidence,
     );
   },
   async confirm(rideId: number, dropoffEvidenceId: number, signature?: DeliverySignature) {
@@ -57,7 +58,7 @@ export const tripEvidenceApi = {
           delivered: true,
           ...(signature ? { signature } : {}),
         })
-      ).data,
+      ).data, evidence,
     );
   },
 };

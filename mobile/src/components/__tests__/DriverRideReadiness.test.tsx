@@ -42,14 +42,14 @@ async function openTrip() {
   await screen.findByText('TRIP-10');
 }
 async function confirmAction() {
-  fireEvent.press(screen.getByRole('button', { name: 'Mark En Route' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Head to pickup' }));
   await waitFor(() => expect(Alert.alert).toHaveBeenCalled());
   const buttons = jest.mocked(Alert.alert).mock.calls[0][2]!;
   await act(async () => { buttons.find(button => button.text === 'Confirm')!.onPress!(); });
 }
 it('requires confirmation before enqueueing an offline action', async () => {
   mockConnected = false; await openTrip();
-  fireEvent.press(screen.getByRole('button', { name: 'Mark En Route' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Head to pickup' }));
   await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Confirm offline action', expect.any(String), expect.any(Array), expect.any(Object)));
   expect(mockEnqueue).not.toHaveBeenCalled();
   const buttons = jest.mocked(Alert.alert).mock.calls[0][2]!;
@@ -62,16 +62,18 @@ it('sends the displayed status with an online transition to reject stale assignm
   await waitFor(() => expect(driverPortalApi.postRideAction).toHaveBeenCalledWith(10, 'driver-en-route', expect.any(String), 'ASSIGNED'));
 });
 it('saves a trip note and clears the draft only after success', async () => {
-  await openTrip(); fireEvent.changeText(screen.getByLabelText('Trip note'), '  Boarding completed safely.  ');
+  await openTrip(); fireEvent.press(screen.getByRole('button', { name: 'Trip notes' }));
+  fireEvent.changeText(screen.getByLabelText('Trip note'), '  Boarding completed safely.  ');
   fireEvent.press(screen.getByRole('button', { name: 'Save note' }));
   await waitFor(() => expect(driverPortalApi.addRideNote).toHaveBeenCalledWith(10, 'Boarding completed safely.'));
   await waitFor(() => expect(screen.getByLabelText('Trip note')).toHaveProp('value', ''));
 });
 it('retains the draft if the note cannot be saved', async () => {
   jest.mocked(driverPortalApi.addRideNote).mockRejectedValueOnce(new Error('Connection lost'));
-  await openTrip(); fireEvent.changeText(screen.getByLabelText('Trip note'), 'Please call dispatch.');
+  await openTrip(); fireEvent.press(screen.getByRole('button', { name: 'Trip notes' }));
+  fireEvent.changeText(screen.getByLabelText('Trip note'), 'Please call dispatch.');
   fireEvent.press(screen.getByRole('button', { name: 'Save note' }));
-  await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Note could not be saved', 'Connection lost'));
+  await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Note could not be saved', 'Your note is still here. Check your connection and try again.'));
   expect(screen.getByLabelText('Trip note')).toHaveProp('value', 'Please call dispatch.');
 });
 it('stops only this trip after drop-off', async () => {
@@ -82,7 +84,7 @@ it('stops only this trip after drop-off', async () => {
 it('blocks an offline drop-off without queuing an unverified milestone', async () => {
   mockConnected = false; mockRide = { ...mockRide, status: 'PICKED_UP' };
   await openTrip();
-  fireEvent.press(screen.getByRole('button', { name: 'Confirm Drop Off' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Confirm drop-off' }));
   await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Online verification required', expect.any(String)));
   expect(mockEnqueue).not.toHaveBeenCalled();
   expect(driverPortalApi.postRideAction).not.toHaveBeenCalled();
@@ -95,16 +97,18 @@ it.each(['COMPLETED', 'DROPPED_OFF', 'CANCELLED', 'FAILED', 'RIDER_NO_SHOW', 'MI
   expect(screen.queryByRole('button', { name: 'Refresh Tracking' })).toBeNull();
   expect(driverPortalApi.getRideLocationSnapshot).not.toHaveBeenCalled();
 });
-it('keeps refresh tracking available during an active trip', async () => {
+it('keeps active driver trips free of maps and map location requests', async () => {
   mockRide = { ...mockRide, status: 'PICKED_UP' };
   await openTrip();
-  expect(screen.getByRole('button', { name: 'Refresh Tracking' })).toBeTruthy();
-  await waitFor(() => expect(driverPortalApi.getRideLocationSnapshot).toHaveBeenCalledWith(10));
+  expect(screen.queryByTestId('ride-location-map')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Refresh Tracking' })).toBeNull();
+  expect(driverPortalApi.getRideLocationSnapshot).not.toHaveBeenCalled();
+  expect(screen.getByText('Tracking is off for this trip')).toBeTruthy();
 });
 
 it('captures fresh location and milestone evidence before an online arrival action', async () => {
  mockRide={...mockRide,status:'DRIVER_EN_ROUTE'};await openTrip();
- fireEvent.press(screen.getByRole('button',{name:'Mark Arrived'}));
+ fireEvent.press(screen.getByRole('button',{name:'Mark arrived'}));
  await waitFor(()=>expect(Alert.alert).toHaveBeenCalled());
  expect(Location.getCurrentPositionAsync).not.toHaveBeenCalled();
  const buttons=jest.mocked(Alert.alert).mock.calls[jest.mocked(Alert.alert).mock.calls.length-1][2]!;

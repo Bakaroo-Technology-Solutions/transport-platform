@@ -1,3 +1,4 @@
+import { tokens as validTokens } from './responseValidation';
 import { apiClient, unwrapResponse } from './client';
 import type { AuthSession } from '@auth/types';
 
@@ -40,7 +41,7 @@ export const authApi = {
   },
   async signIn(payload: LoginPayload): Promise<AuthSession> {
     const response = await apiClient.post('/v1/auth/login', payload);
-    const tokens = unwrapResponse<AuthTokensResponse>(response.data);
+    const tokens = unwrapResponse<AuthTokensResponse>(response.data, validTokens);
     return {
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
@@ -52,7 +53,7 @@ export const authApi = {
 
   async refreshToken(token: string): Promise<AuthSession> {
     const response = await apiClient.post('/v1/auth/refresh', { refreshToken: token });
-    const tokens = unwrapResponse<AuthTokensResponse>(response.data);
+    const tokens = unwrapResponse<AuthTokensResponse>(response.data, validTokens);
     return {
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,

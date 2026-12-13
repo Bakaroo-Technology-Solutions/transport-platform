@@ -1,40 +1,13 @@
 import { RoleShell } from '@components/RoleShell';
-import { useBrandingColors } from '@theme/BrandingContext';
+import { useRoleTabOptions } from '@hooks/useRoleTabOptions';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 export default function DriverLayout() {
-  const colors = useBrandingColors();
+  const screenOptions = useRoleTabOptions();
   return (
-    <RoleShell role="driver"><Tabs
-      screenOptions={{
-        headerShown: false,
-        animation: 'none',
-        sceneStyle: { backgroundColor: colors.background },
-        tabBarHideOnKeyboard: true,
-        tabBarActiveTintColor: colors.accentForeground,
-        tabBarInactiveTintColor: colors.textSecondary,
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
-          borderTopWidth: 0.5,
-          height: 70,
-          elevation: 0,
-          shadowOpacity: 0,
-          borderTopLeftRadius: 0,
-          borderTopRightRadius: 0,
-          paddingTop: 7,
-          paddingBottom: 7,
-        },
-        tabBarLabelStyle: {
-          fontFamily: 'Inter_600SemiBold',
-          fontSize: 11,
-          marginTop: 1,
-        },
-        tabBarIconStyle: {
-          marginBottom: 0,
-        },
-      }}
+    <RoleShell role="driver"><Tabs backBehavior="history"
+      screenOptions={screenOptions}
     >
       <Tabs.Screen
         name="index"
@@ -47,7 +20,7 @@ export default function DriverLayout() {
         name="rides"
         options={{
           title: 'Trips',
-          tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'list' : 'list-outline'} size={size} color={color} />,
+          tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'car' : 'car-outline'} size={size} color={color} />,
         }}
       />
       <Tabs.Screen
@@ -82,3 +55,5 @@ export default function DriverLayout() {
     </Tabs></RoleShell>
   );
 }
+
+export { ScreenErrorBoundary as ErrorBoundary } from '@components/ScreenErrorBoundary';

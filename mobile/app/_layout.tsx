@@ -1,5 +1,4 @@
-import { View, Text, Button } from 'react-native';
-import { crashDetails } from '../src/utils/crashDetails';
+import { View } from 'react-native';
 import { logClientEvent } from '../src/utils/clientTelemetry';
 import { useQueryConnectivity } from '@hooks/useQueryConnectivity';
 import { runtimeApi } from '@api/runtimeApi';
@@ -221,17 +220,13 @@ function ThemedAppRoot() {
 function AppViewport({ children }: { children: React.ReactNode }) {
   const colors = useBrandingColors();
   const { resolvedScheme } = useAppearancePreference();
-  return <SafeAreaView style={{ flex: 1, width: '100%', maxWidth: 1000, alignSelf: 'center', backgroundColor: colors.surface }} edges={['top', 'left', 'right', 'bottom']}>
-    <StatusBar style={resolvedScheme !== 'dark' ? 'dark' : 'light'} />
-    {children}
+  const segments = useSegments() as readonly string[];
+  const roleScreen = ['(driver)', '(rider)', '(guardian)'].includes(segments[0]);
+  return <SafeAreaView style={{ flex: 1, width: '100%', maxWidth: 1000, alignSelf: 'center', backgroundColor: roleScreen ? colors.secondaryDark : colors.surface }} edges={['top', 'left', 'right']}>
+    <StatusBar style={roleScreen || resolvedScheme === 'dark' ? 'light' : 'dark'} />
+    <View style={{ flex: 1, backgroundColor: colors.background }}>{children}</View>
+    <SafeAreaView edges={['bottom']} style={{ backgroundColor: colors.surface }} />
   </SafeAreaView>;
 }
 
-export function ErrorBoundary({ retry, error }: { retry: () => void; error: Error }) {
-  useEffect(() => { logClientEvent('error', 'ui.render.failed', crashDetails(error)); }, [error]);
-  return <View style={{ flex: 1, padding: 24, justifyContent: 'center', gap: 16, backgroundColor: '#fff' }}>
-    <Text style={{ fontSize: 24, color: '#142831' }}>This screen could not open</Text>
-    <Text style={{ color: '#142831' }}>If you were updating a trip, refresh it to confirm the result before submitting again.</Text>
-    <Button title="Try again" onPress={retry} />
-  </View>;
-}
+export { ScreenErrorBoundary as ErrorBoundary } from '@components/ScreenErrorBoundary';

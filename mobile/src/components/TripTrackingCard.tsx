@@ -1,5 +1,9 @@
+import { DetailSheet } from './DetailSheet';
+import { useReducedMotion } from '@hooks/useReducedMotion';
+import { DetailRow as Row } from './DetailRow';
+import { locationAge, validCoordinates, LOCATION_STALE_MS } from '@utils/locationQuality';
 import { travelledPathSegments, travelledPathRegion, type TravelledPoint } from '@utils/travelledPath';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { usePullToRefresh } from '@hooks/usePullToRefresh';
 import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
@@ -26,26 +30,19 @@ interface TripTrackingCardProps {
   refreshing?: boolean;
   error?: boolean;
   autoShowMap?: boolean;
+  mapOnly?: boolean;
 }
 
-function isValidLocation(snapshot: NonNullable<TripTrackingCardProps['snapshot']>) {
-  return Number.isFinite(snapshot.latitude)
-    && Number.isFinite(snapshot.longitude)
-    && snapshot.latitude >= -90
-    && snapshot.latitude <= 90
-    && snapshot.longitude >= -180
-    && snapshot.longitude <= 180;
-}
 
 function formatSpeed(speedMps?: number | null) {
-  if (speedMps == null) return '-';
+  if (typeof speedMps !== 'number' || !Number.isFinite(speedMps) || speedMps < 0) return '-';
   return `${(speedMps * 3.6).toFixed(1)} km/h`;
 }
 
 const EMPTY_HISTORY: TravelledPoint[] = [];
 
 export function TripTrackingCard({
-  title = 'Route Tracking',
+  title = 'Trip tracking',
   history = EMPTY_HISTORY,
   historyError = false,
   snapshot,
@@ -56,8 +53,13 @@ export function TripTrackingCard({
   refreshing = false,
   error = false,
   autoShowMap = false,
+  mapOnly = false,
 }: TripTrackingCardProps) {
+  const reducedMotion = useReducedMotion();
   const styles = useThemedStyles(createStyles);
+  const mapRef = useRef<MapView>(null);
+  const [mapReady, setMapReady] = useState(false);
+  const cameraPositioned = useRef(false);
   const [showMap, setShowMap] = useState(false);
   const [details, setDetails] = useState(false);
   const [now, setNow] = useState(Date.now);
@@ -65,9 +67,12 @@ export function TripTrackingCard({
     const timer = setInterval(() => setNow(Date.now()), 15000);
     return () => clearInterval(timer);
   }, []);
-  const ageMinutes = snapshot ? Math.max(0, Math.floor((now - Date.parse(snapshot.capturedAt)) / 60000)) : null;
-  const validLocation = snapshot != null && isValidLocation(snapshot);
-  const mapVisible = autoShowMap || showMap;
+  const age = snapshot ? locationAge(snapshot.capturedAt, now) : null;
+  const ageMinutes = age == null ? null : Math.floor(age / 60000);
+  const freshness = age == null ? 'Update time unavailable. Refresh to retry.'
+    : age >= LOCATION_STALE_MS ? `Last update: ${ageMinutes} min ago.` : 'Latest reported location';
+  const validLocation = snapshot != null && validCoordinates(snapshot.latitude, snapshot.longitude);
+  const mapVisible = mapOnly || autoShowMap || showMap;
   const riderPickedUp = rideStatus === 'PICKED_UP';
   const segments = useMemo(() => travelledPathSegments(history), [history]);
   const latitude = validLocation ? snapshot?.latitude : undefined;
@@ -76,6 +81,13 @@ export function TripTrackingCard({
     ...segments.flat(),
     ...(latitude != null && longitude != null ? [{ latitude, longitude }] : []),
   ]), [segments, latitude, longitude]);
+  const hasMapLocation = validLocation || segments.length > 0;
+  useEffect(() => {
+    // Position once when data arrives; polling must not interrupt pan or zoom.
+    if (!mapReady || !hasMapLocation || cameraPositioned.current) return;
+    mapRef.current?.animateToRegion(mapRegion, 0);
+    cameraPositioned.current = true;
+  }, [mapReady, hasMapLocation, mapRegion]);
   const manualRefresh = usePullToRefresh(() => Promise.resolve(onRefresh?.()));
 
   const refreshControl = onRefresh ? (
@@ -90,20 +102,15 @@ export function TripTrackingCard({
     />
   ) : null;
 
-  return (
-    <View style={styles.section}>
-      <View style={styles.header}>
-        <Text style={styles.sectionTitle}>{title}</Text>
-        {!mapVisible ? refreshControl : null}
-      </View>
-      <View style={styles.body}>
-        {mapVisible ? (
-          <View style={styles.mapContainer}>
+  const map = (
+    <View style={[styles.mapContainer, mapOnly && styles.fullMap]}>
           <MapView
             accessibilityLabel="Map showing the latest shared ride location"
             testID="ride-location-map"
-            style={styles.map}
-            region={mapRegion}
+            style={[styles.map, mapOnly && styles.fullMap]}
+            ref={mapRef}
+            initialRegion={mapRegion}
+            onMapReady={() => setMapReady(true)}
             mapType="standard"
             showsUserLocation={false}
             showsCompass
@@ -118,50 +125,84 @@ export function TripTrackingCard({
             />)}
             {validLocation && snapshot ? <Marker
               coordinate={{ latitude: snapshot.latitude, longitude: snapshot.longitude }}
-              title={riderPickedUp ? 'Rider and assigned driver' : 'Assigned driver'}
+              title={age == null || age >= LOCATION_STALE_MS ? 'Last known driver location' : riderPickedUp ? 'Rider and assigned driver' : 'Assigned driver'}
               description={riderPickedUp
                 ? 'The rider is traveling with the driver.'
                 : 'Latest location reported by the assigned driver.'}
             /> : null}
           </MapView>
-          {onRefresh ? <View style={styles.mapRefresh}>{refreshControl}</View> : null}
+          <View style={styles.mapRefresh}>
+            {hasMapLocation ? <AppButton label="Recenter" variant="outlined" size="sm" disabled={!mapReady}
+              onPress={() => mapRef.current?.animateToRegion(mapRegion, reducedMotion ? 0 : 250)} /> : null}
+            {refreshControl}
           </View>
-        ) : null}
+          </View>
+  );
+  if (mapOnly) return <View style={styles.fullMap}>
+    {map}
+    <View style={styles.mapNotice}>
+      <Text accessibilityRole={error ? 'alert' : 'text'} style={styles.emptyText}>{error
+        ? 'Location unavailable. Refresh to retry.'
+        : !snapshot ? 'Waiting for the driver’s first location update.'
+        : !validLocation ? 'The latest location cannot be shown on the map.'
+        : age == null || age >= LOCATION_STALE_MS ? freshness
+        : riderPickedUp ? 'Rider on board · Last reported driver location' : 'Latest reported driver location'}</Text>
+      {historyError ? <Text style={styles.emptyText}>Recorded path unavailable. Refresh to retry.</Text> : null}
+      <AppButton label="Location details" variant="ghost" size="sm" onPress={() => setDetails(true)} />
+    </View>
+    {details ? <DetailSheet visible title="Location details" onClose={() => setDetails(false)}>
+      <Row label="Updated" value={age == null || !snapshot ? 'Unavailable' : new Date(snapshot.capturedAt).toLocaleString()} />
+      <Row label="Location" value={validLocation && snapshot ? `${snapshot.latitude.toFixed(6)}, ${snapshot.longitude.toFixed(6)}` : 'Unavailable'} />
+      <Text style={styles.emptyText}>{freshness}</Text>
+      {pickupAddress ? <Row label="Pickup" value={pickupAddress} /> : null}
+      {dropoffAddress ? <Row label="Drop-off" value={dropoffAddress} /> : null}
+      {error ? <Text accessibilityRole="alert" style={styles.emptyText}>Location updates are unavailable. Refresh to retry.</Text> : null}
+    </DetailSheet> : null}
+  </View>;
+
+  return (
+    <View style={styles.section}>
+      <View style={styles.header}>
+        <Text style={styles.sectionTitle}>{title}</Text>
+        {!mapVisible ? refreshControl : null}
+      </View>
+      <View style={styles.body}>
+        {mapVisible ? map : null}
         {mapVisible ? <Text style={styles.emptyText}>
-          {historyError ? 'The recorded path could not be loaded. Press Refresh to try again.'
+          {historyError ? 'Recorded path unavailable. Refresh to retry.'
             : segments.length ? 'Recorded route. Gaps indicate missing location updates.'
-            : 'The travelled path will appear once enough reliable GPS reports are recorded.'}
+            : 'Waiting for route history.'}
         </Text> : null}
-        {error ? <Text accessibilityRole="alert" style={styles.emptyText}>Location updates could not be loaded. Check your connection and refresh tracking.</Text> : null}
+        {error ? <Text accessibilityRole="alert" style={styles.emptyText}>Location unavailable. Refresh to retry.</Text> : null}
         {snapshot ? (
           <>
             {validLocation && !mapVisible ? <AppButton label="Show map" variant="outlined" onPress={() => setShowMap(true)} /> : null}
             {mapVisible && validLocation ? (
               <Text style={styles.emptyText}>
                 {riderPickedUp
-                  ? 'The rider is on board. The pin shows the assigned driver’s latest reported location.'
-                  : 'The pin shows the assigned driver’s latest reported location.'}
+                  ? 'Rider on board · Last reported driver location'
+                  : 'Last reported driver location'}
               </Text>
             ) : null}
             {mapVisible && !validLocation ? <Text style={styles.emptyText}>The latest location cannot be shown on the map.</Text> : null}
-            <Text style={styles.emptyText}>{ageMinutes != null && ageMinutes >= 2 ? `Location may be stale (${ageMinutes} minutes ago).` : 'Latest reported location'}</Text>
+            <Text style={styles.emptyText}>{freshness}</Text>
             {pickupAddress ? <Row label="Pickup" value={pickupAddress} /> : null}
             {dropoffAddress ? <Row label="Drop-off" value={dropoffAddress} /> : null}
-            <Row label="Updated" value={new Date(snapshot.capturedAt).toLocaleString()} />
+            <Row label="Updated" value={age == null ? 'Unavailable' : new Date(snapshot.capturedAt).toLocaleString()} />
             <AppButton label={details ? "Hide location details" : "Location details"} variant="ghost" onPress={() => setDetails(!details)} />
             {details ? <>
-            <Row label="Accuracy" value={snapshot.accuracyMeters != null ? `${snapshot.accuracyMeters.toFixed(1)} m` : '-'} />
+            <Row label="Accuracy" value={typeof snapshot.accuracyMeters === 'number' && Number.isFinite(snapshot.accuracyMeters) && snapshot.accuracyMeters >= 0 ? `${snapshot.accuracyMeters.toFixed(1)} m` : '-'} />
             <Row label="Speed" value={formatSpeed(snapshot.speedMps)} />
             <Row
               label="Location"
-              value={`${snapshot.latitude.toFixed(6)}, ${snapshot.longitude.toFixed(6)}`}
+              value={validLocation ? `${snapshot.latitude.toFixed(6)}, ${snapshot.longitude.toFixed(6)}` : 'Unavailable'}
             />
             </> : null}
           </>
         ) : (
           <>
             <Text style={styles.emptyText}>
-              Waiting for the driver’s first location update. The map pin will appear when location sharing is active and the driver’s app has a connection.
+              Waiting for the driver’s first location update.
             </Text>
           </>
         )}
@@ -170,20 +211,11 @@ export function TripTrackingCard({
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
-  const styles = useThemedStyles(createStyles);
-  return (
-    <View style={styles.row}>
-      <Text style={styles.label}>{label}</Text>
-      <Text style={styles.value}>{value}</Text>
-    </View>
-  );
-}
-
 const createStyles = (colors: BrandColors) => StyleSheet.create({
   section: { borderWidth: 0, borderColor: colors.border, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.surface },
   header: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: Spacing.sm,
     padding: Spacing.md,
@@ -192,15 +224,15 @@ const createStyles = (colors: BrandColors) => StyleSheet.create({
     backgroundColor: colors.surfaceMuted,
   },
   path: { color: colors.primary },
+  fullMap: { flex: 1, width: '100%', height: '100%', borderRadius: 0 },
+  mapNotice: { position: 'absolute', left: Spacing.sm, bottom: Spacing.sm, right: Spacing.sm, borderRadius: 8, padding: Spacing.sm, backgroundColor: colors.surface },
   mapContainer: { position: 'relative' },
-  mapRefresh: { position: 'absolute', top: Spacing.sm, right: Spacing.sm },
+  mapRefresh: { position: 'absolute', top: Spacing.sm, right: Spacing.sm, gap: Spacing.xs },
   sectionTitle: {
     flex: 1,
     fontFamily: 'Inter_700Bold',
-    fontSize: Typography.sizeXs,
-    color: colors.textSecondary,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+    fontSize: Typography.sizeLg,
+    color: colors.textPrimary,
   },
   body: { padding: Spacing.md, gap: Spacing.sm },
   map: {
@@ -209,22 +241,10 @@ const createStyles = (colors: BrandColors) => StyleSheet.create({
     borderRadius: 14,
     backgroundColor: colors.canvas,
   },
-  row: { flexDirection: 'row', gap: Spacing.sm },
-  label: {
-    fontFamily: 'Inter_600SemiBold',
-    fontSize: Typography.sizeSm,
-    color: colors.textSecondary,
-    width: 72,
-  },
-  value: {
-    flex: 1,
-    fontFamily: 'Inter_400Regular',
-    fontSize: Typography.sizeSm,
-    color: colors.textPrimary,
-  },
   emptyText: {
     fontFamily: 'Inter_400Regular',
     fontSize: Typography.sizeSm,
     color: colors.textSecondary,
+    lineHeight: 21,
   },
 });

@@ -1,3 +1,4 @@
+import { useSubmissionGuard } from '@hooks/useSubmissionGuard';
 import { AppButton, AppCard } from "@components/ui";
 import { AuthFrame } from "@components/AuthFrame";
 import { useAuth } from "@auth/AuthContext";
@@ -57,6 +58,7 @@ function ConsentCheckbox({
 }
 
 export default function LegalConsentScreen() {
+  const submission = useSubmissionGuard();
   const colors = useBrandingColors();
   const styles = useThemedStyles(createStyles);
   const { legalConsentError, legalConsentStatus, refreshLegalConsent } = useAuth();
@@ -98,6 +100,7 @@ export default function LegalConsentScreen() {
 
   async function accept() {
     if (!privacy || !terms || !versionsMatch || !privacyAccepted || !termsAccepted) return;
+    if (!submission.begin()) return;
     setSaving(true);
     setError("");
     try {
@@ -113,7 +116,7 @@ export default function LegalConsentScreen() {
       await loadDocuments();
       await refreshLegalConsent();
     } finally {
-      setSaving(false);
+      setSaving(false); submission.end();
     }
   }
 
@@ -126,11 +129,11 @@ export default function LegalConsentScreen() {
   }
 
   return (
-    <AuthFrame title="Review and accept" description="You must review and separately accept both current documents before using the app.">
+    <AuthFrame title="Review and accept" description="Read and accept both documents to continue.">
       {privacy?.draft || terms?.draft ? (
         <AppCard variant="subtle">
           <Text style={[styles.notice, { color: colors.warning }]}>
-            {privacy?.draftNotice ?? terms?.draftNotice} These drafts need counsel approval before production release.
+            {privacy?.draftNotice ?? terms?.draftNotice}
           </Text>
         </AppCard>
       ) : null}
@@ -166,7 +169,7 @@ export default function LegalConsentScreen() {
         <AppButton label="Retry" variant="secondary" onPress={() => { void loadDocuments(); void refreshLegalConsent(); }} disabled={loading} />
       ) : null}
       <AppButton
-        label={saving ? "Saving acceptance…" : "Accept both and continue"}
+        label="Accept both and continue"
         onPress={() => void accept()}
         loading={saving}
         disabled={saving || loading || !versionsMatch || !privacyAccepted || !termsAccepted}
@@ -184,8 +187,8 @@ const createStyles = (colors: ReturnType<typeof useBrandingColors>) => StyleShee
   sectionTitle: { fontFamily: Typography.fontHeading, fontSize: Typography.sizeMd, color: colors.textPrimary },
   paragraph: { fontFamily: Typography.fontBody, fontSize: Typography.sizeSm, lineHeight: 21, color: colors.textSecondary },
   notice: { fontFamily: Typography.fontBody, fontSize: Typography.sizeSm, lineHeight: 21 },
-  checkboxRow: { flexDirection: "row", alignItems: "flex-start", gap: Spacing.md, paddingVertical: Spacing.sm },
+  checkboxRow: { flexDirection: "row", alignItems: "flex-start", gap: Spacing.md, paddingVertical: Spacing.md, minHeight: 48 },
   checkbox: { width: 24, height: 24, borderWidth: 2, borderRadius: 4, alignItems: "center", justifyContent: "center" },
-  checkmark: { color: "#fff", fontSize: 16, fontWeight: "700" },
+  checkmark: { color: colors.onPrimary, fontSize: 16, fontWeight: "700" },
   checkboxLabel: { flex: 1, fontFamily: Typography.fontBody, color: colors.textPrimary, fontSize: Typography.sizeMd, lineHeight: 22 },
 });

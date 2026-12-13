@@ -1,3 +1,6 @@
+import { usePortalQuery as useQuery } from '@hooks/usePortalQuery';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useBrandingColors } from '@theme/BrandingContext';
 import { RefreshNotice } from '@components/RefreshNotice';
 import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { RequestError } from '@components/RequestError';
@@ -5,7 +8,7 @@ import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
 import React from 'react';
 import { StyleSheet, FlatList, View, Text, TouchableOpacity } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+
 import { useRouter } from 'expo-router';
 import { driverPortalApi } from '@api/driverPortalApi';
 import { AppBadge } from '@components/ui';
@@ -16,10 +19,11 @@ import { formatDate } from '@utils/formatDate';
 
 export default function DriverRoutesPage() {
   const styles = useThemedStyles(createStyles);
+  const colors = useBrandingColors();
   const router = useRouter();
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['driver-routes'],
-    queryFn: () => driverPortalApi.searchRoutes({ size: 50, sortBy: 'routeDate', sortDirection: 'ASC' }),
+    queryFn: ({ signal }) => driverPortalApi.searchRoutes({ size: 50, sortBy: 'routeDate', sortDirection: 'ASC' }, signal),
   });
 
   const routes = data?.items ?? [];
@@ -29,14 +33,13 @@ export default function DriverRoutesPage() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-      </View>
       <FlatList
         ListHeaderComponent={isError ? <RefreshNotice onRetry={() => void refetch()} /> : null}
         data={routes}
         keyExtractor={(r) => String(r.id)}
         renderItem={({ item }) => (
           <TouchableOpacity
+            accessibilityRole="button" accessibilityLabel={`View route ${item.routeCode}`} accessibilityHint="Opens the route’s stops and manifest"
             style={styles.card}
             onPress={() => router.push(`/(driver)/routes/${item.id}`)}
             activeOpacity={0.85}
@@ -47,13 +50,14 @@ export default function DriverRoutesPage() {
             </View>
             <Text style={styles.name}>{item.routeName}</Text>
             <Text style={styles.meta}>
-              {formatDate(item.routeDate)} · {item.linkedRideCount} linked rides
+              {formatDate(item.routeDate)}{Number.isInteger(item.linkedRideCount) ? ` · ${item.linkedRideCount} ${item.linkedRideCount === 1 ? 'trip' : 'trips'}` : ''}
             </Text>
+            <View style={{ alignItems: 'flex-end' }}><MaterialCommunityIcons accessible={false} name="chevron-right" size={22} color={colors.primary} /></View>
           </TouchableOpacity>
         )}
         ItemSeparatorComponent={() => <View style={styles.sep} />}
         ListEmptyComponent={
-          <EmptyState title="No routes" description="No routes assigned to you." />
+          <EmptyState icon="map-outline" title="No assigned routes" />
         }
         refreshControl={<ScreenRefreshControl onRefresh={refetch} />}
         contentContainerStyle={[{ padding: Spacing.lg, gap: Spacing.sm }, routes.length === 0 && styles.emptyContent]}
@@ -64,12 +68,11 @@ export default function DriverRoutesPage() {
 
 const createStyles = (colors: BrandColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  header: { padding: Spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.border },
-  card: { padding: Spacing.lg, gap: Spacing.sm, backgroundColor: colors.surface, borderWidth: 0, borderColor: colors.border, borderRadius: 10 },
+  card: { padding: Spacing.lg, gap: Spacing.sm, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 12 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, justifyContent: 'space-between', alignItems: 'center' },
-  code: { fontFamily: 'Manrope_700Bold', fontSize: Typography.sizeMd, color: colors.primary },
+  code: { flexShrink: 1, fontFamily: 'Manrope_700Bold', fontSize: Typography.sizeMd, color: colors.primary },
   name: { fontFamily: 'Inter_600SemiBold', fontSize: Typography.sizeLg, color: colors.textPrimary },
-  meta: { fontFamily: 'Inter_400Regular', fontSize: Typography.sizeSm, color: colors.textSecondary },
+  meta: { fontFamily: 'Inter_400Regular', fontSize: Typography.sizeSm, color: colors.textSecondary, lineHeight: 21 },
   sep: { height: Spacing.xs },
-  emptyContent: { flex: 1 },
+  emptyContent: { flexGrow: 1 },
 });

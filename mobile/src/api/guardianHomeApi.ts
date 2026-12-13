@@ -4,9 +4,9 @@ import type { RiderPortalRideRecord } from './riderPortalApi';
 
 // Query each active status directly so old or delayed trips cannot be hidden
 // behind a date filter or the first page of completed trips.
-export async function guardianActiveRidesPage(page: number): Promise<PageResponse<RiderPortalRideRecord>> {
+export async function guardianActiveRidesPage(page: number, signal?: AbortSignal): Promise<PageResponse<RiderPortalRideRecord>> {
   const results = await Promise.all(['DRIVER_EN_ROUTE', 'ARRIVED', 'PICKED_UP'].map(status =>
-    riderPortalApi.searchRides({ status, page, size: 20, sortBy: 'scheduledPickupAt', sortDirection: 'ASC' }),
+    riderPortalApi.searchRides({ status, page, size: 20, sortBy: 'scheduledPickupAt', sortDirection: 'ASC' }, signal),
   ));
   return {
     items: results.flatMap(result => result.items),

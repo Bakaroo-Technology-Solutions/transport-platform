@@ -28,7 +28,10 @@ export const FormScrollView = React.forwardRef<ScrollView, ScrollViewProps>(func
   const updateOverlap = React.useCallback(() => {
     if (!mounted.current || Platform.OS !== 'android' || keyboardTop.current == null) return;
     container.current?.measureInWindow((_x, y, _width, height) => {
-      if (mounted.current && keyboardTop.current != null) setOverlap(Math.max(0, y + height - keyboardTop.current) + 12);
+      if (mounted.current && keyboardTop.current != null) {
+        const covered = y + height - keyboardTop.current;
+        setOverlap(covered > 0 ? covered + 12 : 0);
+      }
     });
   }, []);
   React.useEffect(() => {

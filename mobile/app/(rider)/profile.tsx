@@ -1,3 +1,8 @@
+import { usePortalQuery as useQuery } from '@hooks/usePortalQuery';
+import { DetailRow as Row } from '@components/DetailRow';
+import { tripStatusLabel } from '@utils/tripPresentation';
+import { requestErrorMessage } from '@utils/requestError';
+import { screenPresentation } from '@theme/screenPresentation';
 import { RefreshNotice } from '@components/RefreshNotice';
 import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { AccountActions } from '@components/AccountActions';
@@ -6,7 +11,7 @@ import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
 import React from 'react';
 import { StyleSheet, ScrollView, View, Text, useWindowDimensions } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+
 import { riderPortalApi } from '@api/riderPortalApi';
 import { LoadingState } from '@components/LoadingState';
 import { EmptyState } from '@components/EmptyState';
@@ -25,7 +30,7 @@ export default function RiderProfilePage() {
     refetch,
   } = useQuery({
     queryKey: ['rider-profile'],
-    queryFn: () => riderPortalApi.getProfile(),
+    queryFn: ({ signal }) => riderPortalApi.getProfile(signal),
   });
 
   if (isLoading) return <LoadingState />;
@@ -43,7 +48,7 @@ export default function RiderProfilePage() {
       refreshControl={<ScreenRefreshControl onRefresh={refetch} />}
     >
       <View style={styles.hero}>
-        <Text style={styles.heroName}>{profile ? `${profile.firstName} ${profile.lastName}` : 'Your account'}</Text>
+        <Text accessibilityRole="header" style={styles.heroName}>{profile ? [profile.firstName, profile.lastName].filter(Boolean).join(' ') || 'Your account' : 'Your account'}</Text>
       </View>
 
       {isError && profile ? <RefreshNotice onRetry={() => void refetch()} /> : null}
@@ -52,34 +57,34 @@ export default function RiderProfilePage() {
           <EmptyState
             actionLabel="Try again" onAction={() => void refetch()}
             title="Unable to load profile"
-            description={error instanceof Error ? error.message : 'Pull to refresh and try again.'}
+            description={requestErrorMessage(error)}
           />
         </AppCard>
       ) : !profile ? (
         <AppCard>
           <EmptyState
             title="Profile unavailable"
-            description="No rider profile data was returned yet. Pull down to refresh."
+            description="Pull down to refresh or contact your transport provider."
           />
         </AppCard>
       ) : (
         <>
 
           <AppCard style={styles.section}>
-            <Text style={styles.sectionTitle}>Contact</Text>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Contact</Text>
             <Row label="Email" value={profile.email ?? '—'} />
             <Row label="Phone" value={profile.phone} />
-            <Row label="Status" value={profile.status} />
+            <Row label="Status" value={tripStatusLabel(profile.status)} />
           </AppCard>
 
           <AppCard style={styles.section}>
-            <Text style={styles.sectionTitle}>Addresses</Text>
-            <Row label="Default Pickup" value={profile.defaultPickupAddress ?? '—'} />
-            <Row label="Default Drop-off" value={profile.defaultDropoffAddress ?? '—'} />
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Addresses</Text>
+            <Row label="Default pickup" value={profile.defaultPickupAddress ?? '—'} />
+            <Row label="Default drop-off" value={profile.defaultDropoffAddress ?? '—'} />
           </AppCard>
 
           <AppCard style={styles.section}>
-            <Text style={styles.sectionTitle}>Emergency Contact</Text>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Emergency contact</Text>
             <Row label="Name" value={profile.emergencyContactName ?? '—'} />
             <Row label="Phone" value={profile.emergencyContactPhone ?? '—'} />
           </AppCard>
@@ -91,26 +96,10 @@ export default function RiderProfilePage() {
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
-  const rowStyles = useThemedStyles(createRowStyles);
-  return (
-    <View style={rowStyles.row}>
-      <Text style={rowStyles.label}>{label}</Text>
-      <Text style={rowStyles.value}>{value}</Text>
-    </View>
-  );
-}
-
 const createStyles = (colors: BrandColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  content: { padding: Spacing.lg, gap: Spacing.lg },
-  hero: {
-    backgroundColor: colors.surface,
-    borderWidth: 0, borderColor: colors.border,
-    borderRadius: 16,
-    padding: Spacing.lg,
-    gap: Spacing.xs,
-  },
+  content: { padding: Spacing.lg, paddingBottom: Spacing.xxxl, gap: Spacing.lg },
+  hero: screenPresentation(colors).summary,
 
   heroName: {
     fontFamily: 'Manrope_700Bold',
@@ -118,11 +107,5 @@ const createStyles = (colors: BrandColors) => StyleSheet.create({
     color: colors.textPrimary,
   },
   section: { gap: Spacing.sm },
-  sectionTitle: { fontFamily: 'Inter_700Bold', fontSize: Typography.sizeSm, color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.6 },
-});
-
-const createRowStyles = (colors: BrandColors) => StyleSheet.create({
-  row: { flexDirection: 'row', gap: Spacing.sm, paddingVertical: Spacing.xs },
-  label: { fontFamily: 'Inter_600SemiBold', fontSize: Typography.sizeSm, color: colors.textSecondary, width: 110 },
-  value: { fontFamily: 'Inter_400Regular', fontSize: Typography.sizeSm, color: colors.textPrimary, flex: 1 },
+  sectionTitle: screenPresentation(colors).sectionTitle,
 });

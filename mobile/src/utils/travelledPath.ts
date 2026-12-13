@@ -43,9 +43,13 @@ export function travelledPathSegments(history: TravelledPoint[]): TravelledPoint
 export function travelledPathRegion(points: { latitude: number; longitude: number }[]) {
   const valid = points.filter(isValidMapPoint);
   if (!valid.length) return { latitude: 0, longitude: 0, latitudeDelta: 120, longitudeDelta: 180 };
-  const latitudes = valid.map(point => point.latitude);
   const longitudes = valid.map(point => point.longitude);
-  const minLat = Math.min(...latitudes), maxLat = Math.max(...latitudes);
+  // Avoid passing an entire trip history as function arguments on mobile engines.
+  let minLat = Infinity, maxLat = -Infinity;
+  for (const point of valid) {
+    minLat = Math.min(minLat, point.latitude);
+    maxLat = Math.max(maxLat, point.latitude);
+  }
   // Use the shortest longitude span, including paths crossing the date line.
   const sorted = longitudes.map(value => (value + 360) % 360).sort((a, b) => a - b);
   let largestGap = -1, start = sorted[0];

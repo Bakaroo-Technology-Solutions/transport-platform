@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
-import { Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@auth/AuthContext';
 import { mobileRoleGroup } from '@auth/access';
@@ -12,15 +12,17 @@ import { getSessionValue, setSessionValue, deleteSessionValue } from '@auth/sess
 import { logClientEvent } from '@utils/clientTelemetry';
 
 const PUSH_TOKEN_KEY = 'device_push_token';
+let foregroundOwner: { tenantId: string | null | undefined; id: number } | null = null;
+export function mayPresentNotification(data: Record<string, unknown> | undefined, owner: typeof foregroundOwner) {
+  return !!owner && !!data && typeof data.tenantId === 'string' && data.tenantId === owner.tenantId
+    && Number.isSafeInteger(Number(data.recipientUserId)) && Number(data.recipientUserId) === owner.id;
+}
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-    shouldShowBanner: true,
-    shouldShowList: true,
-  }),
+  handleNotification: async notification => {
+    const allowed = mayPresentNotification(notification.request.content.data, foregroundOwner);
+    return { shouldShowAlert: allowed, shouldPlaySound: allowed, shouldSetBadge: allowed, shouldShowBanner: allowed, shouldShowList: allowed };
+  },
 });
 
 function resolveProjectId(): string | undefined {
@@ -82,24 +84,32 @@ export async function registerForPushNotifications(): Promise<string | null> {
   return token.data;
 }
 
-function toSafeDeepLink(value: unknown): string | null {
-  if (typeof value !== 'string') {
+/** Accept only known destinations; screen APIs still enforce current resource access. */
+export function notificationDestination(data: Record<string, unknown>, group: string, now = Date.now()): string | null {
+  if (!['(driver)', '(rider)', '(guardian)'].includes(group)) return null;
+  if (data.expiresAt != null && (typeof data.expiresAt !== 'string'
+    || !Number.isFinite(Date.parse(data.expiresAt)) || Date.parse(data.expiresAt) <= now)) return null;
+  const prefix = `/${group}/`;
+  const link = data.deepLink;
+  if (typeof link === 'string') {
+    // Reject encoded separators, query parameters, fragments and traversal outright.
+    const staticRoutes = group === '(driver)'
+      ? ['notifications', 'compliance', 'vehicle', 'routes', 'rides', 'payments', 'profile']
+      : ['notifications', 'rides', 'billing', 'profile', ...(group === '(guardian)' ? ['riders'] : [])];
+    if (staticRoutes.some(route => link === prefix + route)) return link;
+    const match = link.match(/^\/\((driver|rider|guardian)\)\/(rides|routes)\/([1-9]\d*)$/);
+    if (match && `(${match[1]})` === group && (match[2] === 'rides' || group === '(driver)')
+      && Number.isSafeInteger(Number(match[3]))) return link;
     return null;
   }
-  const candidate = value.trim();
-  if (!candidate.startsWith('/')) {
-    return null;
-  }
-  if (candidate.startsWith('//') || candidate.includes('://') || candidate.includes('..')) {
-    return null;
-  }
-  return candidate;
+  const rideId = typeof data.rideId === 'number' || typeof data.rideId === 'string' ? Number(data.rideId) : NaN;
+  return Number.isSafeInteger(rideId) && rideId > 0 ? `${prefix}rides/${rideId}` : null;
 }
 
 export function usePushNotifications({ enabled = true }: { enabled?: boolean } = {}) {
   const client = useQueryClient();
   const router = useRouter();
-  const handled = useRef<string | null>(null);
+  const handled = useRef(new Set<string>());
   const { session } = useAuth();
   const notificationListener = useRef<Notifications.EventSubscription | null>(null);
   const responseListener = useRef<Notifications.EventSubscription | null>(null);
@@ -107,8 +117,10 @@ export function usePushNotifications({ enabled = true }: { enabled?: boolean } =
   useEffect(() => {
     let active = true;
     const group = mobileRoleGroup(session);
-    const portalUser = enabled && !!group && !session?.identity.mustChangePassword;
-    if (!portalUser) return;
+    const portalUser = enabled && !!group && !session?.identity.mustChangePassword && !session?.identity.mfaEnrollmentRequired;
+    if (!portalUser) { foregroundOwner = null; return; }
+    const owner = session!.identity;
+    foregroundOwner = owner;
 
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     if (portalUser) {
@@ -136,30 +148,34 @@ export function usePushNotifications({ enabled = true }: { enabled?: boolean } =
       void register(0);
     }
 
-    notificationListener.current = Notifications.addNotificationReceivedListener(() => {
-      void client.invalidateQueries();
+    notificationListener.current = Notifications.addNotificationReceivedListener(notification => {
+      if (mayPresentNotification(notification.request.content.data, owner)) void client.invalidateQueries();
     });
 
     const handleResponse = (response: Notifications.NotificationResponse) => {
-      if (!active || !session || handled.current === response.notification.request.identifier) return;
+      if (!active || !session) return;
       const data = response.notification.request.content.data as Record<string, unknown>;
       if (data?.tenantId !== session.identity.tenantId || Number(data?.recipientUserId) !== session.identity.id) return;
-      const scope = group!.slice(1, -1);
-      const deepLink = toSafeDeepLink(data?.deepLink);
-      const rideId = Number(data?.rideId);
-      if (deepLink && deepLink.startsWith(`/(${scope})/`)) {
-        handled.current = response.notification.request.identifier;
-        router.push(deepLink as never);
-      } else if (Number.isSafeInteger(rideId) && rideId > 0) {
-        handled.current = response.notification.request.identifier;
-        router.push(`/(${scope})/rides/${rideId}` as never);
-      }
+      const notificationId = typeof data.notificationId === 'number' && Number.isSafeInteger(data.notificationId) && data.notificationId > 0
+        ? String(data.notificationId) : response.notification.request.identifier;
+      const key = `${session.identity.tenantId}:${session.identity.id}:${notificationId}`;
+      if (handled.current.has(key)) return;
+      const destination = notificationDestination(data, group!);
+      handled.current.add(key);
+      if (handled.current.size > 100) handled.current.delete(handled.current.values().next().value!);
+      if (destination) router.navigate(destination as never);
+      else Alert.alert('Alert unavailable', 'Open Alerts to check the latest updates.', [
+        { text: 'Close', style: 'cancel' },
+        { text: 'Open Alerts', onPress: () => router.navigate(`/${group}/notifications` as never) },
+      ]);
+      void Notifications.clearLastNotificationResponseAsync().catch(() => logClientEvent('warn', 'push.response.clear.failed'));
     };
     responseListener.current = Notifications.addNotificationResponseReceivedListener(handleResponse);
     void Notifications.getLastNotificationResponseAsync().then(response => { if (response) handleResponse(response); }).catch(() => { if (active) logClientEvent('warn', 'push.response.load.failed'); });
 
     return () => {
       active = false;
+      if (foregroundOwner === owner) foregroundOwner = null;
       if (retryTimer) clearTimeout(retryTimer);
       notificationListener.current?.remove();
       responseListener.current?.remove();

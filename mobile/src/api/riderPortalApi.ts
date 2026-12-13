@@ -1,3 +1,4 @@
+import { invoice, invoiceDetail, linkedRider, list, location, optional, page, payment, paymentReceipt, profile, trip } from './responseValidation';
 import type { RiderGuardianPortalRideCreateRequest } from './generated/contracts';
 import { apiClient, unwrapResponse } from './client';
 import type { PageResponse } from './types';
@@ -133,55 +134,55 @@ export interface PortalInvoiceDetail extends RiderPortalInvoiceRecord {
 }
 export interface PortalPaymentReceipt { paymentNumber: string; invoiceNumber: string; paymentDate: string; amount: number; currency: string; status: string; paymentMethod: string }
 export const riderPortalApi = {
-  async invoiceDetail(id: number) { return unwrapResponse<PortalInvoiceDetail>((await apiClient.get(`${base}/invoices/${id}`)).data); },
-  async paymentReceipt(id: number) { return unwrapResponse<PortalPaymentReceipt>((await apiClient.get(`${base}/payments/${id}/receipt`)).data); },
-  async savedLocations(riderId?: number) { return unwrapResponse<SavedLocation[]>((await apiClient.get(`${base}/saved-locations`, { params: { riderId } })).data); },
-  async getDashboard() {
-    const r = await apiClient.get(`${base}/dashboard`);
+  async invoiceDetail(id: number, signal?: AbortSignal) { return unwrapResponse<PortalInvoiceDetail>((await apiClient.get(`${base}/invoices/${id}`, { signal })).data, invoiceDetail); },
+  async paymentReceipt(id: number, signal?: AbortSignal) { return unwrapResponse<PortalPaymentReceipt>((await apiClient.get(`${base}/payments/${id}/receipt`, { signal })).data, paymentReceipt); },
+  async savedLocations(riderId?: number, signal?: AbortSignal) { return unwrapResponse<SavedLocation[]>((await apiClient.get(`${base}/saved-locations`, { params: { riderId } , signal})).data); },
+  async getDashboard(signal?: AbortSignal) {
+    const r = await apiClient.get(`${base}/dashboard`, { signal });
     return unwrapResponse<RiderPortalDashboardRecord>(r.data);
   },
-  async getProfile() {
-    const r = await apiClient.get(`${base}/profile`);
-    return unwrapResponse<RiderPortalProfileRecord>(r.data);
+  async getProfile(signal?: AbortSignal) {
+    const r = await apiClient.get(`${base}/profile`, { signal });
+    return unwrapResponse<RiderPortalProfileRecord>(r.data, profile);
   },
   async updateProfile(payload: RiderPortalProfilePayload) {
     const r = await apiClient.put(`${base}/profile`, payload);
-    return unwrapResponse<RiderPortalProfileRecord>(r.data);
+    return unwrapResponse<RiderPortalProfileRecord>(r.data, profile);
   },
-  async getLinkedRiders() {
-    const r = await apiClient.get(`${base}/linked-riders`);
-    return unwrapResponse<LinkedRiderRecord[]>(r.data);
+  async getLinkedRiders(signal?: AbortSignal) {
+    const r = await apiClient.get(`${base}/linked-riders`, { signal });
+    return unwrapResponse<LinkedRiderRecord[]>(r.data, list(linkedRider));
   },
-  async searchRides(params?: Record<string, unknown>) {
-    const r = await apiClient.get(`${base}/rides`, { params });
-    return unwrapResponse<PageResponse<RiderPortalRideRecord>>(r.data);
+  async searchRides(params?: Record<string, unknown>, signal?: AbortSignal) {
+    const r = await apiClient.get(`${base}/rides`, { params , signal});
+    return unwrapResponse<PageResponse<RiderPortalRideRecord>>(r.data, page(trip));
   },
-  async getRide(rideId: number) {
-    const r = await apiClient.get(`${base}/rides/${rideId}`);
-    return unwrapResponse<RiderPortalRideDetailRecord>(r.data);
+  async getRide(rideId: number, signal?: AbortSignal) {
+    const r = await apiClient.get(`${base}/rides/${rideId}`, { signal });
+    return unwrapResponse<RiderPortalRideDetailRecord>(r.data, trip);
   },
   async createRide(payload: RiderPortalRideCreatePayload, idempotencyKey?: string) {
     const r = await apiClient.post(`${base}/rides`, payload, { headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined });
-    return unwrapResponse<RiderPortalRideDetailRecord>(r.data);
+    return unwrapResponse<RiderPortalRideDetailRecord>(r.data, trip);
   },
-  async getRideLocationHistory(rideId: number) {
-    const r = await apiClient.get(`${base}/rides/${rideId}/location-history`);
-    return unwrapResponse<RiderRideLocationSnapshotRecord[]>(r.data);
+  async getRideLocationHistory(rideId: number, signal?: AbortSignal) {
+    const r = await apiClient.get(`${base}/rides/${rideId}/location-history`, { signal });
+    return unwrapResponse<RiderRideLocationSnapshotRecord[]>(r.data, list(location));
   },
-  async getRideLocationSnapshot(rideId: number) {
-    const r = await apiClient.get(`${base}/rides/${rideId}/location-snapshot`);
-    return unwrapResponse<RiderRideLocationSnapshotRecord | null>(r.data);
+  async getRideLocationSnapshot(rideId: number, signal?: AbortSignal) {
+    const r = await apiClient.get(`${base}/rides/${rideId}/location-snapshot`, { signal });
+    return unwrapResponse<RiderRideLocationSnapshotRecord | null>(r.data, optional(location));
   },
   async cancelRide(rideId: number, reason?: string) {
     const r = await apiClient.post(`${base}/rides/${rideId}/cancel`, { reason });
-    return unwrapResponse<RiderPortalRideDetailRecord>(r.data);
+    return unwrapResponse<RiderPortalRideDetailRecord>(r.data, trip);
   },
-  async searchInvoices(params?: Record<string, unknown>) {
-    const r = await apiClient.get(`${base}/invoices`, { params });
-    return unwrapResponse<PageResponse<RiderPortalInvoiceRecord>>(r.data);
+  async searchInvoices(params?: Record<string, unknown>, signal?: AbortSignal) {
+    const r = await apiClient.get(`${base}/invoices`, { params , signal});
+    return unwrapResponse<PageResponse<RiderPortalInvoiceRecord>>(r.data, page(invoice));
   },
-  async searchPayments(params?: Record<string, unknown>) {
-    const r = await apiClient.get(`${base}/payments`, { params });
-    return unwrapResponse<PageResponse<RiderPortalPaymentRecord>>(r.data);
+  async searchPayments(params?: Record<string, unknown>, signal?: AbortSignal) {
+    const r = await apiClient.get(`${base}/payments`, { params , signal});
+    return unwrapResponse<PageResponse<RiderPortalPaymentRecord>>(r.data, page(payment));
   },
 };

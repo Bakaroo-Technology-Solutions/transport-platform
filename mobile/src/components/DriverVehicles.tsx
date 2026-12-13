@@ -1,8 +1,10 @@
+import { usePortalQuery as useQuery } from '@hooks/usePortalQuery';
+import { DetailRow } from './DetailRow';
 import { RefreshNotice } from './RefreshNotice';
 import { usePullToRefresh } from '@hooks/usePullToRefresh';
 import React from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+import { StyleSheet, Text, View } from 'react-native';
+
 import { driverPortalApi } from '@api/driverPortalApi';
 import { AppBadge, AppButton, AppCard } from './ui';
 import { EmptyState } from './EmptyState';
@@ -13,8 +15,6 @@ import { formatDate } from '@utils/formatDate';
 import { requestErrorMessage } from '@utils/requestError';
 
 export function DriverVehicles({ showHeading = true }: { showHeading?: boolean }) {
-  const { width, fontScale } = useWindowDimensions();
-  const stacked = width < 360 || fontScale > 1.3;
   const styles = useThemedStyles(React.useCallback(colors => StyleSheet.create({
     section: { gap: Spacing.md },
     card: { gap: Spacing.lg },
@@ -23,24 +23,14 @@ export function DriverVehicles({ showHeading = true }: { showHeading?: boolean }
     body: { fontFamily: Typography.fontBody, fontSize: Typography.sizeMd, color: colors.textPrimary, lineHeight: 23 },
     caption: { fontFamily: Typography.fontBody, fontSize: Typography.sizeSm, color: colors.textSecondary, lineHeight: 21 },
     details: { gap: Spacing.md },
-    row: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md },
-    stackedRow: { flexDirection: 'column', gap: Spacing.xs },
-    label: { flex: 1, minWidth: 0, fontFamily: Typography.fontBody, fontSize: Typography.sizeSm, color: colors.textSecondary, lineHeight: 22 },
-    value: { flex: 1, minWidth: 0, fontFamily: Typography.fontBodyBold, fontSize: Typography.sizeMd, color: colors.textPrimary, textAlign: 'right', lineHeight: 23 },
-    stackedText: { flex: undefined, textAlign: 'left', width: '100%' },
     documentSection: { gap: Spacing.md, paddingTop: Spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
     sectionTitle: { fontFamily: Typography.fontBodyBold, fontSize: Typography.sizeMd, color: colors.textPrimary },
   }), []));
-  const query = useQuery({ queryKey: ['driver-vehicles'], queryFn: driverPortalApi.getVehicles });
+  const query = useQuery({ queryKey: ['driver-vehicles'], queryFn: ({ signal }) => driverPortalApi.getVehicles(signal) });
 
   const refresh = usePullToRefresh(() => query.refetch());
 
-  function detail(label: string, value: string) {
-    return <View style={[styles.row, stacked && styles.stackedRow]}>
-      <Text style={[styles.label, stacked && styles.stackedText]}>{label}</Text>
-      <Text selectable style={[styles.value, stacked && styles.stackedText]}>{value}</Text>
-    </View>;
-  }
+  function detail(label: string, value: string) { return <DetailRow label={label} value={value} />; }
   const vehicles = [...(query.data ?? [])].sort((a, b) => Number(b.assignedToCurrentDriver) - Number(a.assignedToCurrentDriver));
 
   return <View style={styles.section}>
@@ -57,8 +47,8 @@ export function DriverVehicles({ showHeading = true }: { showHeading?: boolean }
               <Text style={styles.caption}>{vehicle.vehicleCode}</Text>
               <Text accessibilityRole="header" style={styles.title}>{[vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(' ')}</Text>
               <AppBadge status={vehicle.status} />
-              <Text style={styles.caption}>{vehicle.assignedToCurrentDriver ? 'Currently assigned to you'
-                : vehicle.ownedByCurrentDriver ? 'Owned by you; not currently assigned to you' : 'Not currently assigned to you'}</Text>
+              <Text style={styles.caption}>{vehicle.assignedToCurrentDriver ? 'Assigned to you'
+                : vehicle.ownedByCurrentDriver ? 'Owned by you · Not assigned' : 'Not assigned to you'}</Text>
             </View>
             <View style={styles.details}>
               {detail('License plate', [vehicle.plateNumber, vehicle.plateState].filter(Boolean).join(' · ') || 'Not provided')}

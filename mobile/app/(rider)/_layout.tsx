@@ -1,40 +1,13 @@
 import { RoleShell } from '@components/RoleShell';
-import { useBrandingColors } from '@theme/BrandingContext';
+import { useRoleTabOptions } from '@hooks/useRoleTabOptions';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 export default function RiderLayout() {
-  const colors = useBrandingColors();
+  const screenOptions = useRoleTabOptions();
   return (
-    <RoleShell role="rider"><Tabs
-      screenOptions={{
-        headerShown: false,
-        animation: 'none',
-        sceneStyle: { backgroundColor: colors.background },
-        tabBarHideOnKeyboard: true,
-        tabBarActiveTintColor: colors.accentForeground,
-        tabBarInactiveTintColor: colors.textSecondary,
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
-          borderTopWidth: 0.5,
-          height: 70,
-          elevation: 0,
-          shadowOpacity: 0,
-          borderTopLeftRadius: 0,
-          borderTopRightRadius: 0,
-          paddingTop: 7,
-          paddingBottom: 7,
-        },
-        tabBarLabelStyle: {
-          fontFamily: 'Inter_600SemiBold',
-          fontSize: 11,
-          marginTop: 1,
-        },
-        tabBarIconStyle: {
-          marginBottom: 0,
-        },
-      }}
+    <RoleShell role="rider"><Tabs backBehavior="history"
+      screenOptions={screenOptions}
     >
       <Tabs.Screen
         name="index"
@@ -61,7 +34,7 @@ export default function RiderLayout() {
         name="notifications"
         options={{
           title: 'Alerts',
-          tabBarIcon: ({ color, size }) => <Ionicons name="chatbubble-ellipses-outline" size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="notifications-outline" size={size} color={color} />,
         }}
       />
       <Tabs.Screen
@@ -71,13 +44,8 @@ export default function RiderLayout() {
           tabBarIcon: ({ color, size }) => <Ionicons name="person-outline" size={size} color={color} />,
         }}
       />
-      <Tabs.Screen
-        name="schedule"
-        options={{
-          title: 'Book',
-          tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'calendar' : 'calendar-outline'} size={size} color={color} />,
-        }}
-      />
     </Tabs></RoleShell>
   );
 }
+
+export { ScreenErrorBoundary as ErrorBoundary } from '@components/ScreenErrorBoundary';

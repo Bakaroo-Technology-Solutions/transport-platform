@@ -1,3 +1,4 @@
+import { list, notification, page } from './responseValidation';
 import { apiClient, unwrapResponse } from './client';
 import type { PageResponse } from './types';
 import type { NotificationSummaryResponse } from './generated/contracts';
@@ -12,17 +13,17 @@ export interface NotificationRecord extends Required<Pick<NotificationSummaryRes
 }
 
 export const notificationsApi = {
-  async getLatest(limit = 20) {
-    const r = await apiClient.get('/notifications/latest', { params: { limit } });
-    return unwrapResponse<NotificationRecord[]>(r.data);
+  async getLatest(limit = 20, signal?: AbortSignal) {
+    const r = await apiClient.get('/notifications/latest', { params: { limit } , signal});
+    return unwrapResponse<NotificationRecord[]>(r.data, list(notification));
   },
-  async getUnreadCount() {
-    const r = await apiClient.get('/notifications/unread-count');
+  async getUnreadCount(signal?: AbortSignal) {
+    const r = await apiClient.get('/notifications/unread-count', { signal });
     return unwrapResponse<number>(r.data);
   },
-  async search(params?: Record<string, unknown>) {
-    const r = await apiClient.get('/notifications', { params });
-    return unwrapResponse<PageResponse<NotificationRecord>>(r.data);
+  async search(params?: Record<string, unknown>, signal?: AbortSignal) {
+    const r = await apiClient.get('/notifications', { params , signal});
+    return unwrapResponse<PageResponse<NotificationRecord>>(r.data, page(notification));
   },
   async markRead(id: number) {
     const r = await apiClient.post(`/notifications/${id}/read`);

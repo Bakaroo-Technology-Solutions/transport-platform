@@ -41,7 +41,7 @@ it('puts every active linked rider before upcoming trips with a direct live-map 
   expect(rendered.indexOf('Active rides')).toBeLessThan(rendered.indexOf('Next trip'));
   expect(rendered.indexOf('Mariam')).toBeLessThan(rendered.indexOf('Next trip'));
   expect(riderPortalApi.getDashboard).not.toHaveBeenCalled();
-  for (const item of active) expect(riderPortalApi.searchRides).toHaveBeenCalledWith({ status: item.status, page: 0, size: 20, sortBy: 'scheduledPickupAt', sortDirection: 'ASC' });
+  for (const item of active) expect(riderPortalApi.searchRides).toHaveBeenCalledWith({ status: item.status, page: 0, size: 20, sortBy: 'scheduledPickupAt', sortDirection: 'ASC' }, expect.any(AbortSignal));
 });
 it('loads additional active pages and deduplicates trips that move between statuses', async () => {
   jest.mocked(riderPortalApi.searchRides).mockImplementation(async params => ({
@@ -52,7 +52,7 @@ it('loads additional active pages and deduplicates trips that move between statu
   fireEvent.press(await screen.findByRole('button', { name: 'Load more active rides' }));
   await screen.findByRole('button', { name: 'Track Additional rider trip TRIP-4' });
   expect(screen.getAllByRole('button', { name: 'Track Mariam trip TRIP-1' })).toHaveLength(1);
-  expect(riderPortalApi.searchRides).toHaveBeenCalledWith(expect.objectContaining({ status: 'PICKED_UP', page: 1 }));
+  expect(riderPortalApi.searchRides).toHaveBeenCalledWith(expect.objectContaining({ status: 'PICKED_UP', page: 1 }), expect.any(AbortSignal));
 });
 it('keeps tracking available when the separate upcoming-trip request fails', async () => {
   const original = jest.mocked(riderPortalApi.searchRides).getMockImplementation()!;
@@ -86,8 +86,8 @@ it('gives riders direct tracking and arrival review without guardian-only action
   const original = jest.mocked(riderPortalApi.searchRides).getMockImplementation()!;
   jest.mocked(riderPortalApi.searchRides).mockImplementation(params => params?.status !== 'DROPPED_OFF' ? original(params) : Promise.resolve({ items: [ride(5, 'Taylor', 'DROPPED_OFF')], page: 0, totalPages: 1, totalElements: 1, size: 20 }));
   open('rider');
-  fireEvent.press(await screen.findByRole('button', { name: 'Track Mariam trip TRIP-1' }));
-  expect(mockPush).toHaveBeenLastCalledWith('/(rider)/rides/1?track=1');
+  fireEvent.press(await screen.findByRole('button', { name: 'View trip details TRIP-1' }));
+  expect(mockPush).toHaveBeenLastCalledWith('/(rider)/rides/1');
   fireEvent.press(await screen.findByRole('button', { name: 'Review delivery' }));
   expect(mockPush).toHaveBeenLastCalledWith('/(rider)/rides/5');
   expect(screen.queryByText('Linked riders')).toBeNull();
@@ -108,7 +108,16 @@ it('keeps tracking visible after a failed background update without activating p
   await act(async () => { await client.cancelQueries({ queryKey: ['guardian-active-rides'] }); await refresh; });
   jest.mocked(riderPortalApi.searchRides).mockRejectedValue(new Error('Offline'));
   await act(async () => { await client.refetchQueries({ queryKey: ['guardian-active-rides'] }); });
-  expect(await screen.findByText(/Live updates are unavailable/)).toBeTruthy();
+  expect(await screen.findByText(/Live updates unavailable/)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Track Mariam trip TRIP-1' })).toBeTruthy();
   expect(view.UNSAFE_getByType(RefreshControl).props.refreshing).toBe(false);
+});
+
+it('opens map-free rider details with an accurate action and hint', async () => {
+  open('rider');
+  const button = await screen.findByRole('button', { name: 'View trip details TRIP-1' });
+  expect(button.props.accessibilityHint).toBe('Opens the trip’s status, schedule, route, and driver details');
+  expect(screen.queryByRole('button', { name: 'Track Mariam trip TRIP-1' })).toBeNull();
+  fireEvent.press(button);
+  expect(mockPush).toHaveBeenLastCalledWith('/(rider)/rides/1');
 });

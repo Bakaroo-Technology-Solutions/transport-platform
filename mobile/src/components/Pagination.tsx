@@ -8,8 +8,8 @@ export function Pagination({ page, pages, onChange, label }: { page: number; pag
   if (pages <= 1) return null;
   return <View style={styles.section}>
     <Text style={styles.caption}>{label} · Page {page+1} of {pages}</Text><View style={styles.row}>
-      <AppButton label="Previous" leftIcon="chevron-left" variant="outlined" style={styles.button} disabled={page===0} onPress={() => onChange(page-1)} />
-      <AppButton label="Next" rightIcon="chevron-right" variant="outlined" style={styles.button} disabled={page+1>=pages} onPress={() => onChange(page+1)} />
+      <AppButton label="Previous" accessibilityHint={`Shows the previous page of ${label.toLowerCase()}`} leftIcon="chevron-left" variant="outlined" style={styles.button} disabled={page===0} onPress={() => onChange(page-1)} />
+      <AppButton label="Next" accessibilityHint={`Shows the next page of ${label.toLowerCase()}`} rightIcon="chevron-right" variant="outlined" style={styles.button} disabled={page+1>=pages} onPress={() => onChange(page+1)} />
     </View>
   </View>;
 }

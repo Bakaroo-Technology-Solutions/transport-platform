@@ -1,13 +1,13 @@
 import { Text, View, StyleSheet } from 'react-native';
 import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
-import { useAuth } from '@auth/AuthContext';
+import { useSafeSignOut } from '@hooks/useSafeSignOut';
 import { AppButton } from '@components/ui';
 import { Spacing, Typography } from '@theme/tokens';
 
 export default function UnsupportedMobileRolePage() {
   const styles = useThemedStyles(createStyles);
-  const { signOut } = useAuth();
+  const signOut = useSafeSignOut();
 
   return (
     <View style={styles.container}>

@@ -48,6 +48,9 @@ it('reserves measured Android keyboard overlap and restores the form on dismissa
   // The form ends at 600; the keyboard begins at 350. Include a small clear gap.
   act(() => listeners.keyboardDidShow({ endCoordinates: { screenY: 350, screenX: 0, width: 320, height: 290 }, duration: 250, easing: 'keyboard' }));
   expect(frame.props.style).toMatchObject({ paddingBottom: 262 });
+  jest.spyOn(frame.instance as View, 'measureInWindow').mockImplementation(callback => callback(0, 100, 320, 250));
+  act(() => listeners.keyboardDidShow({ endCoordinates: { screenY: 350, screenX: 0, width: 320, height: 290 }, duration: 250, easing: 'keyboard' }));
+  expect(frame.props.style).toMatchObject({ paddingBottom: 0 });
   act(() => listeners.keyboardDidHide({ endCoordinates: { screenY: 640, screenX: 0, width: 320, height: 0 }, duration: 250, easing: 'keyboard' }));
   expect(frame.props.style).toMatchObject({ paddingBottom: 0 });
   view.unmount();

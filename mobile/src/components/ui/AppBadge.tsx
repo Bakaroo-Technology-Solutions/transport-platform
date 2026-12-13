@@ -13,6 +13,23 @@ type StatusVariant =
 
 function getColor(status: string, colors: ReturnType<typeof useBrandingColors>): { bg: ColorValue; text: ColorValue } {
   const colorMap: Record<string, { bg: ColorValue; text: ColorValue }> = {
+    APPROVED: { bg: colors.successSoft, text: colors.success },
+    PAID: { bg: colors.successSoft, text: colors.success },
+    READ: { bg: colors.canvas, text: colors.textSecondary },
+    UNREAD: { bg: colors.primarySoft, text: colors.primary },
+    PENDING_REVIEW: { bg: colors.warningSoft, text: colors.warning },
+    PENDING_CALCULATION: { bg: colors.warningSoft, text: colors.warning },
+    PARTIALLY_PAID: { bg: colors.warningSoft, text: colors.warning },
+    OVERDUE: { bg: colors.errorSoft, text: colors.error },
+    REJECTED: { bg: colors.errorSoft, text: colors.error },
+    EXPIRED: { bg: colors.errorSoft, text: colors.error },
+    CRITICAL: { bg: colors.errorSoft, text: colors.error },
+    HIGH: { bg: colors.errorSoft, text: colors.error },
+    MEDIUM: { bg: colors.warningSoft, text: colors.warning },
+    LOW: { bg: colors.primarySoft, text: colors.primary },
+    OPEN: { bg: colors.warningSoft, text: colors.warning },
+    RESOLVED: { bg: colors.successSoft, text: colors.success },
+    RIDER_NO_SHOW: { bg: colors.errorSoft, text: colors.error },
     VERIFIED: { bg: colors.successSoft, text: colors.statusActive },
     ACTIVE: { bg: colors.successSoft, text: colors.statusActive },
     READY: { bg: colors.successSoft, text: colors.statusActive },
@@ -69,6 +86,6 @@ const styles = StyleSheet.create({
   text: {
     fontFamily: 'Inter_700Bold',
     fontSize: Typography.sizeXs,
-    textTransform: 'capitalize',
+    lineHeight: 18,
   },
 });

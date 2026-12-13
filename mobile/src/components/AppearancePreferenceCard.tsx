@@ -31,7 +31,7 @@ export function AppearancePreferenceCard() {
 
   return (
     <AppCard style={{ gap: Spacing.sm }}>
-      <Text variant="titleMedium">Appearance</Text>
+      <Text accessibilityRole="header" variant="titleMedium">Appearance</Text>
       {stacked ? <RadioButton.Group value={preference} onValueChange={value => void handlePreferenceChange(value)}>
         {options.map(option => <RadioButton.Item key={option.value} label={option.label} value={option.value} disabled={isLoading} style={{ minHeight: 48 }} />)}
       </RadioButton.Group> : <SegmentedButtons

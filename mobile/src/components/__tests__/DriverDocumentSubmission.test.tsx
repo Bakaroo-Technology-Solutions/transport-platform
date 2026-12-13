@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import DriverCompliancePage from '../../../app/(driver)/compliance';
 import { driverPortalApi } from '@api/driverPortalApi';
 const mockRefetch = jest.fn().mockResolvedValue({});
-jest.mock('@tanstack/react-query', () => ({ useQuery: () => ({ isLoading: false, isError: false, data: { documents: [], issues: [] }, refetch: mockRefetch }) }));
+jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ removeQueries: jest.fn() }), useQuery: () => ({ isLoading: false, isError: false, data: { documents: [], issues: [] }, refetch: mockRefetch }) }));
 jest.mock('@api/driverPortalApi', () => ({ driverPortalApi: { getComplianceSummary: jest.fn(), uploadDocument: jest.fn().mockResolvedValue({}) } }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn().mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///license.pdf', name: 'license.pdf', mimeType: 'application/pdf', size: 100 }] }) }));
 jest.mock('@react-native-community/datetimepicker', () => 'DatePicker');

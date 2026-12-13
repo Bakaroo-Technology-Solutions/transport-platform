@@ -154,6 +154,8 @@ For non-Docker AWS deployment, keep `VITE_API_BASE_URL=/api` when the frontend a
 
 ## Production Deployment
 
+For the complete backend, admin and public frontend, Android, and iOS release procedure, see the [Transport release runbook](docs/transport-release-runbook.md). It includes current commands, release checklists, recovery steps, and the automation plan. The [release parameter catalog](docs/transport-release-parameters.md) covers required and optional secrets, variables, defaults, and signing inputs.
+
 See [deployment/README.md](deployment/README.md) for the unified Lightsail/EC2 SSH
 release workflow, selective backend/frontend deployments, verified SSH hosts,
 MySQL TLS, HTTPS setup, configuration, and rollback procedures. The pipeline is

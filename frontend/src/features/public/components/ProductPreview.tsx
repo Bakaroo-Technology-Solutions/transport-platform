@@ -19,8 +19,8 @@ export function ProductPreview() {
             <g stroke="#fff" strokeWidth="13" fill="none"><path d="M-10 70 L500 70 M-10 173 L500 173 M105 -10 L105 300 M260 -10 L260 300 M-20 275 L460 -5" /></g>
             <g fill="#e0e6dc"><rect x="28" y="90" width="55" height="58" rx="9"/><rect x="131" y="90" width="88" height="58" rx="9"/><rect x="279" y="91" width="40" height="56" rx="9"/><rect x="130" y="195" width="97" height="48" rx="9"/><rect x="30" y="12" width="53" height="35" rx="9"/><rect x="282" y="13" width="47" height="34" rx="9"/></g>
             <path d="M105 220 L105 173 L260 173 L260 70 L378 70" fill="none" stroke="#fff" strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M105 220 L105 173 L260 173 L260 70 L378 70" fill="none" stroke="#FF8A00" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-            <g fill="#fff" stroke="#FF8A00" strokeWidth="4"><circle cx="105" cy="220" r="8"/><circle cx="260" cy="173" r="8"/><circle cx="378" cy="70" r="8"/></g>
+            <path d="M105 220 L105 173 L260 173 L260 70 L378 70" fill="none" stroke="#9a4e00" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+            <g fill="#fff" stroke="#9a4e00" strokeWidth="4"><circle cx="105" cy="220" r="8"/><circle cx="260" cy="173" r="8"/><circle cx="378" cy="70" r="8"/></g>
             <g fontFamily="Inter, sans-serif" fontSize="10" fontWeight="600" fill="#53665d"><text x="24" y="260">PICKUP</text><text x="284" y="196">COMMUNITY STOP</text><text x="351" y="47">DESTINATION</text></g>
             <g transform="translate(184 173)"><circle r="18" fill="#172e48" stroke="#fff" strokeWidth="4"/><path d="M-6 3 L0 -7 L6 3 L0 0Z" fill="#fff"/></g>
           </svg>

@@ -163,8 +163,8 @@ it('serializes appearance saves and rolls back to the last saved value after con
 it('shows the current page title on signed-in subpages', async () => {
   mockPage = 'rides'; render(<App />);
   await waitForAppearanceLoad();
-  expect(screen.getByRole('header', { name: 'My Trips' })).toBeTruthy();
-  expect(screen.getByText('My Trips')).toBeTruthy();
+  expect(screen.getByRole('header', { name: 'My trips' })).toBeTruthy();
+  expect(screen.getByText('My trips')).toBeTruthy();
 });
 it('keeps the Bakaroo logo on the login frame', async () => {
   render(<ThemeProvider><AuthFrame loginLayout title="Welcome back" description="Sign in"><Text>Login fields</Text></AuthFrame><AppearanceLoadedProbe /></ThemeProvider>);

@@ -7,6 +7,8 @@ Transport uses its own schema, hostnames and runtime paths on the authorized sha
 
 ## Release flow
 
+For the end-to-end procedure including mobile distribution, release evidence, recovery, and the automation roadmap, see the [Transport release runbook](../docs/transport-release-runbook.md) and its [parameter catalog](../docs/transport-release-parameters.md).
+
 `.github/workflows/deploy.yml` deploys after an in-repository PR is merged into
 `main`. It checks out the merged release and reads the complete PR file list,
 including deleted files and both names of renamed files. This covers merge,
