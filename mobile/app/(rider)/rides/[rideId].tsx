@@ -74,6 +74,7 @@ export default function RiderRideDetailPage() {
   const { mutate: cancel, isPending } = useMutation({
     mutationFn: () => riderPortalApi.cancelRide(Number(rideId), reason.trim()),
     onSuccess: () => {
+      setReason('');
       void qc.invalidateQueries();
     },
     onError: (err: Error) => Alert.alert('Couldn’t cancel trip', requestErrorMessage(err)),

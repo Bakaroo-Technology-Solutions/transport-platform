@@ -48,7 +48,7 @@ export function DriverVehicles({ showHeading = true }: { showHeading?: boolean }
               <Text accessibilityRole="header" style={styles.title}>{[vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(' ')}</Text>
               <AppBadge status={vehicle.status} />
               <Text style={styles.caption}>{vehicle.assignedToCurrentDriver ? 'Assigned to you'
-                : vehicle.ownedByCurrentDriver ? 'Owned by you · Unassigned' : 'Not assigned to you'}</Text>
+                : vehicle.ownedByCurrentDriver ? 'Owned by you · Not assigned' : 'Not assigned to you'}</Text>
             </View>
             <View style={styles.details}>
               {detail('License plate', [vehicle.plateNumber, vehicle.plateState].filter(Boolean).join(' · ') || 'Not provided')}

@@ -14,7 +14,7 @@ export const page = (item: DataGuard): DataGuard => fields({ items: list(item), 
 const identified = { id, status: text };
 export const trip = fields({ ...identified, rideNumber: text, scheduledPickupAt: text,
   riderName: optional(text), pickupAddress: optional(text), dropoffAddress: optional(text),
-  driverName: optional(text), driverPhone: optional(text), guardianName: optional(text), guardianPhone: optional(text) });
+  driverName: optional(text), driverPhone: optional(text), riderPhone: optional(text), guardianName: optional(text), guardianPhone: optional(text) });
 export const location = fields({ latitude: number, longitude: number, capturedAt: text,
   accuracyMeters: optional(number), speedMps: optional(number) });
 export const profile = fields({ ...identified, firstName: optional(text), lastName: optional(text), email: optional(text), phone: optional(text) });

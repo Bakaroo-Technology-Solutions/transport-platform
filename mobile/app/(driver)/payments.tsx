@@ -63,7 +63,7 @@ export default function DriverPaymentsPage() {
       </AppCard>
       <AppCard style={{ ...styles.summaryCard, ...(stacked ? { flexBasis: '100%' } : {}) }}>
         <Text style={styles.label}>Awaiting calculation</Text>
-        <Text style={styles.amount}>{formatMoney(pendingTotal, currency)}</Text>
+        <Text style={styles.amount}>{pendingTotal}</Text>
       </AppCard>
     </View>
     {payouts.isError ? payouts.data
