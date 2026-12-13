@@ -4,7 +4,7 @@ it('requests nonterminal statuses directly and keeps old pending confirmation ah
   const result = await nextTripsPage(search, [...passengerNextStatuses, passengerNextStatuses[0]]);
   expect(result.items.map(trip => trip.id)).toEqual([1, 2]);
   expect(search).toHaveBeenCalledTimes(passengerNextStatuses.length);
-  expect(search).toHaveBeenCalledWith(expect.objectContaining({ status: 'DROPPED_OFF' }));
+  expect(search).toHaveBeenCalledWith(expect.objectContaining({ status: 'DROPPED_OFF' }), undefined);
   for (const [filters] of search.mock.calls) expect(filters.status).not.toBe('COMPLETED');
 });
 
