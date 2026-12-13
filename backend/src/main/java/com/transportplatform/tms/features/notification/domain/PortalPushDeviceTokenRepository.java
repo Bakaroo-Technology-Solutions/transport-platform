@@ -6,7 +6,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface PortalPushDeviceTokenRepository extends JpaRepository<PortalPushDeviceToken, Long> {
 
-    Optional<PortalPushDeviceToken> findByPushToken(String pushToken);
+    Optional<PortalPushDeviceToken> findByTenantIdAndPushToken(String tenantId, String pushToken);
+
+    boolean existsByPushToken(String pushToken);
 
     List<PortalPushDeviceToken> findAllByTenantIdAndAppUserIdAndStatus(
             String tenantId,
@@ -17,4 +19,6 @@ public interface PortalPushDeviceTokenRepository extends JpaRepository<PortalPus
             String tenantId,
             Long appUserId,
             String pushToken);
+
+    Optional<PortalPushDeviceToken> findByIdAndTenantIdAndAppUserId(Long id, String tenantId, Long appUserId);
 }

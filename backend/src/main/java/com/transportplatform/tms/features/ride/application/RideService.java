@@ -178,8 +178,8 @@ public class RideService {
 
     @Transactional
     public RideResponse updateCompanyRide(Long rideId, RideUpsertRequest request, Long expectedVersion) {
-        dispatchTenants.lockForDispatch(rideAccessService.requireCompanyTenantId()).orElseThrow();
-        dispatchTenants.lockForDispatch(rideAccessService.requireCompanyTenantId()).orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND,HttpStatus.NOT_FOUND,"Company not found."));
+        dispatchTenants.lockForDispatch(rideAccessService.requireCompanyTenantId()).orElseThrow(
+                () -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, HttpStatus.NOT_FOUND, "Company not found."));
         Ride ride = rideAccessService.findRideForCompanyScope(rideId);
         if (expectedVersion != null && ride.getVersion() != expectedVersion) {
             throw new ApiException(ErrorCode.RESOURCE_CONFLICT, HttpStatus.CONFLICT,
@@ -218,8 +218,8 @@ public class RideService {
 
     @Transactional
     public RideResponse splitCompanyRoundTrip(Long rideId) {
-        dispatchTenants.lockForDispatch(rideAccessService.requireCompanyTenantId()).orElseThrow();
-        dispatchTenants.lockForDispatch(rideAccessService.requireCompanyTenantId()).orElseThrow();
+        dispatchTenants.lockForDispatch(rideAccessService.requireCompanyTenantId()).orElseThrow(
+                () -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, HttpStatus.NOT_FOUND, "Company not found."));
         Ride ride = rideAccessService.findRideForCompanyScope(rideId);
         RideStatusWorkflow.ensureCanEdit(ride.getStatus());
         journeys.split(ride);

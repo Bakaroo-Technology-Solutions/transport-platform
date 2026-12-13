@@ -244,6 +244,14 @@ const companySections: AppShellNavSection[] = [
     ],
   },
   {
+    title: "Partners",
+    items: [
+      { label: "Organizations", description: "Partner records and service relationships.", to: "/company/organizations", icon: <ApartmentRoundedIcon fontSize="small" />, audiences: ["company-admin", "dispatcher"] },
+      { label: "Contracts", description: "Partner agreements and billing terms.", to: "/company/contracts", icon: <AssignmentTurnedInRoundedIcon fontSize="small" />, audiences: ["company-admin", "dispatcher"] },
+      { label: "Service Areas", description: "Communities and service coverage.", to: "/company/service-areas", icon: <RouteRoundedIcon fontSize="small" />, audiences: ["company-admin", "dispatcher"] },
+    ],
+  },
+  {
     title: "Finance",
     items: [
       {

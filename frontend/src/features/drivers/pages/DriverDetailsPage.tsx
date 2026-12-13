@@ -24,7 +24,7 @@ import ArchiveRoundedIcon from "@mui/icons-material/ArchiveRounded";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import CancelRoundedIcon from "@mui/icons-material/CancelRounded";
 import PersonOffRoundedIcon from "@mui/icons-material/PersonOffRounded";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link as RouterLink, useParams } from "react-router-dom";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { EmptyState } from "../../../shared/components/EmptyState";
@@ -96,26 +96,24 @@ export function DriverDetailsPage() {
     document: DriverDocumentRecord;
   } | null>(null);
   const [documentActionLoading, setDocumentActionLoading] = useState(false);
-
-  async function loadDriver() {
-    const response = await driversApi.getById(resolvedDriverId);
-    setDriver(response);
-  }
-
-  async function loadDocuments() {
-    const response = await driversApi.listAllDocuments(resolvedDriverId);
-    setDocuments(response);
-  }
+  const loadRequestId = useRef(0);
 
   async function loadPage() {
+    const requestId = ++loadRequestId.current;
     setLoading(true);
     setError(null);
+    setDriver(null);
+    setDocuments([]);
+    setDocumentLoadError(null);
     try {
       const [profile, documentResult] = await Promise.allSettled([
-        loadDriver(),
-        loadDocuments(),
+        driversApi.getById(resolvedDriverId),
+        driversApi.listAllDocuments(resolvedDriverId),
       ]);
+      if (requestId !== loadRequestId.current) return;
       if (profile.status === "rejected") throw profile.reason;
+      setDriver(profile.value);
+      if (documentResult.status === "fulfilled") setDocuments(documentResult.value);
       setDocumentLoadError(
         documentResult.status === "rejected"
           ? getApiErrorMessage(
@@ -125,21 +123,25 @@ export function DriverDetailsPage() {
           : null,
       );
     } catch (_caughtError) {
-      setError(
-        getApiErrorMessage(_caughtError, "Driver details could not be loaded."),
-      );
+      if (requestId === loadRequestId.current) {
+        setError(
+          getApiErrorMessage(_caughtError, "Driver details could not be loaded."),
+        );
+      }
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestId.current) setLoading(false);
     }
   }
 
   useEffect(() => {
-    if (!resolvedDriverId) {
+    if (!Number.isSafeInteger(resolvedDriverId) || resolvedDriverId <= 0) {
+      setDriver(null);
       setError("Driver was not found.");
       setLoading(false);
       return;
     }
     void loadPage();
+    return () => { loadRequestId.current += 1; };
   }, [resolvedDriverId]);
 
   async function handleDriverSubmit(payload: DriverPayload) {

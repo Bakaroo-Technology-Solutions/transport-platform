@@ -19,6 +19,10 @@ import com.transportplatform.tms.features.driver.api.DriverManagementController;
 import com.transportplatform.tms.features.incident.api.IncidentManagementController;
 import com.transportplatform.tms.features.ride.api.RideManagementController;
 import com.transportplatform.tms.features.vehicle.api.VehicleManagementController;
+import com.transportplatform.tms.features.organization.api.OrganizationManagementController;
+import com.transportplatform.tms.features.organization.api.OrganizationContactController;
+import com.transportplatform.tms.features.organization.api.ContractManagementController;
+import com.transportplatform.tms.features.organization.api.ServiceAreaManagementController;
 
 class CompanyRoleAuthorizationContractTest {
 
@@ -71,6 +75,18 @@ class CompanyRoleAuthorizationContractTest {
     void incidentManagementEndpointsAuthorizeComplianceRoles() {
         assertEveryMethodAuthorizes(IncidentManagementController.class, "TENANT_ADMIN");
         assertEveryMethodAuthorizes(IncidentManagementController.class, "COMPLIANCE_ADMIN");
+    }
+
+    @Test
+    void organizationAdministrationEndpointsMatchTenantAdminAndDispatcherServicePolicy() {
+        for (Class<?> controller : Set.of(OrganizationManagementController.class, OrganizationContactController.class,
+                ContractManagementController.class, ServiceAreaManagementController.class)) {
+            assertEveryMethodAuthorizes(controller, "TENANT_ADMIN");
+            assertEveryMethodAuthorizes(controller, "DISPATCHER");
+            assertEveryMethodAuthorizesOnlyRoles(controller, Set.of("TENANT_ADMIN", "DISPATCHER"));
+            assertNoMethodAuthorizesAny(controller, "BILLING_ADMIN", "COMPLIANCE_ADMIN", "VIEWER", "PLATFORM_ADMIN",
+                    "DRIVER", "RIDER", "GUARDIAN", "ORGANIZATION_USER");
+        }
     }
 
     @Test

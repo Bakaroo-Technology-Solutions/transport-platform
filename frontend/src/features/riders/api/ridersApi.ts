@@ -233,8 +233,8 @@ export const ridersApi = {
     });
     return unwrapResponse<PageResponse<RiderRecord>>(response.data);
   },
-  async getById(riderId: number) {
-    const response = await apiClient.get(`/company/riders/${riderId}`);
+  async getById(riderId: number, signal?: AbortSignal) {
+    const response = await apiClient.get(`/company/riders/${riderId}`, { signal });
     return unwrapResponse<RiderRecord>(response.data);
   },
   async create(payload: RiderPayload) {

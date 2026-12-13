@@ -22,6 +22,12 @@ public final class OrganizationContactStatusWorkflow {
         }
     }
 
+    public static void ensureCanBePrimary(OrganizationContactStatus currentStatus) {
+        if (currentStatus != OrganizationContactStatus.ACTIVE) {
+            throw invalidTransition("Only active contacts can be selected as primary.");
+        }
+    }
+
     private static ApiException invalidTransition(String message) {
         return new ApiException(ErrorCode.INVALID_STATUS_TRANSITION, HttpStatus.BAD_REQUEST, message);
     }
