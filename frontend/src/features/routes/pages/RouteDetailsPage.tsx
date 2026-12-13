@@ -24,7 +24,7 @@ import EditRoundedIcon from "@mui/icons-material/EditRounded";
 import PlaylistAddRoundedIcon from "@mui/icons-material/PlaylistAddRounded";
 import PlayCircleRoundedIcon from "@mui/icons-material/PlayCircleRounded";
 import TaskAltRoundedIcon from "@mui/icons-material/TaskAltRounded";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link as RouterLink, useParams } from "react-router-dom";
 import { EmptyState } from "../../../shared/components/EmptyState";
 import { LoadingState } from "../../../shared/components/LoadingState";
@@ -73,9 +73,11 @@ export function RouteDetailsPage() {
     notes: "",
   });
   const [saving, setSaving] = useState(false);
+  const loadRequestId = useRef(0);
   const routeIsEditable = route?.status === "DRAFT" || route?.status === "PLANNED" || route?.status === "READY";
 
   async function loadRoute() {
+    const requestId = ++loadRequestId.current;
     if (!resolvedRouteId) {
       setError("Route was not found.");
       setLoading(false);
@@ -105,6 +107,7 @@ export function RouteDetailsPage() {
           dispatchApi.listDriverOptions(),
           dispatchApi.listVehicleOptions(),
         ]);
+      if (requestId !== loadRequestId.current) return;
       setRoute(routeResponse);
       setCandidateRides(
         ridesResponse.items.filter(
@@ -116,15 +119,18 @@ export function RouteDetailsPage() {
       setSelectedDriverId(routeResponse.assignedDriverId ?? "");
       setSelectedVehicleId(routeResponse.assignedVehicleId ?? "");
     } catch (_caughtError) {
-      setError(getApiErrorMessage(_caughtError, "Route details could not be loaded."));
-      setRoute(null);
+      if (requestId === loadRequestId.current) {
+        setError(getApiErrorMessage(_caughtError, "Route details could not be loaded."));
+        setRoute(null);
+      }
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestId.current) setLoading(false);
     }
   }
 
   useEffect(() => {
     void loadRoute();
+    return () => { loadRequestId.current += 1; };
   }, [resolvedRouteId]);
 
   async function handleAddStop() {

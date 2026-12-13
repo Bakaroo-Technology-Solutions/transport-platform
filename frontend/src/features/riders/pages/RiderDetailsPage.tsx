@@ -95,25 +95,28 @@ export function RiderDetailsPage() {
     setRider(response);
   }
 
-  async function loadPage() {
-    setLoading(true);
-    setError(null);
-    try {
-      await loadRider();
-    } catch (error) {
-      setError(getApiErrorMessage(error, "Rider details could not be loaded."));
-    } finally {
-      setLoading(false);
-    }
-  }
-
   useEffect(() => {
-    if (!resolvedRiderId) {
+    let active = true;
+    const controller = new AbortController();
+    if (!Number.isSafeInteger(resolvedRiderId) || resolvedRiderId <= 0) {
+      setRider(null);
       setError("Rider was not found.");
       setLoading(false);
-      return;
+      return () => { active = false; controller.abort(); };
     }
-    void loadPage();
+
+    setRider(null);
+    setLoading(true);
+    setError(null);
+    void ridersApi.getById(resolvedRiderId, controller.signal)
+      .then(response => { if (active) setRider(response); })
+      .catch(error => {
+        if (active && !controller.signal.aborted) {
+          setError(getApiErrorMessage(error, "Rider details could not be loaded."));
+        }
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; controller.abort(); };
   }, [resolvedRiderId]);
 
   async function handleRiderSubmit(payload: RiderPayload) {

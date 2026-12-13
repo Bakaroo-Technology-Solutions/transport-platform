@@ -496,8 +496,28 @@ export function CompanyReportsPage() {
   useEffect(() => { try { if (exportJob) sessionStorage.setItem(exportKey, JSON.stringify(exportJob)); else sessionStorage.removeItem(exportKey); } catch { /* job still works in this session */ } }, [exportJob, exportKey]);
   useEffect(() => {
     if (!exportJob || !['PENDING', 'RUNNING'].includes(exportJob.status)) return;
-    const timer = window.setInterval(() => { void reportsApi.exportStatus(exportJob.id).then(job => { setExportJob(job); setExportError(null); }).catch((_caughtError) => setExportError(getApiErrorMessage(_caughtError, 'Export status unavailable. Checking again when connected.'))); }, 3000);
-    return () => window.clearInterval(timer);
+    let active = true;
+    let timer: number | undefined;
+    const poll = async () => {
+      try {
+        const job = await reportsApi.exportStatus(exportJob.id);
+        if (active) {
+          setExportJob(job);
+          setExportError(null);
+        }
+      } catch (_caughtError) {
+        if (active) {
+          setExportError(getApiErrorMessage(_caughtError, 'Export status unavailable. Checking again when connected.'));
+        }
+      } finally {
+        if (active) timer = window.setTimeout(() => { void poll(); }, 3000);
+      }
+    };
+    timer = window.setTimeout(() => { void poll(); }, 3000);
+    return () => {
+      active = false;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
   }, [exportJob?.id, exportJob?.status]);
 
   const selectedDefinition = useMemo(

@@ -48,6 +48,7 @@ import {
 } from "../../features/notifications/api/notificationApi";
 import { useRuntimeCapabilities } from "../../features/runtime/context/RuntimeCapabilitiesContext";
 import { BrandMark } from "../../shared/components/BrandMark";
+import { AppErrorBoundary } from "../../shared/components/AppErrorBoundary";
 import { LoadingState } from "../../shared/components/LoadingState";
 import { layoutTokens, shadowTokens, spacingTokens } from "../../shared/theme/tokens";
 
@@ -122,6 +123,8 @@ export function AppShell() {
       : organizationPortal
         ? "/portal/organization/notifications"
         : "/company/notifications";
+  const notificationUserId = session?.identity.id ?? null;
+  const notificationTenantId = session?.identity.tenantId ?? null;
 
   useEffect(() => {
     if (platformAdmin) {
@@ -144,19 +147,21 @@ export function AppShell() {
         setUnreadCount(unread.unreadCount);
         setLatestNotifications(latest);
       } catch {
-        if (!cancelled) {
-          setUnreadCount(0);
-          setLatestNotifications([]);
-        }
+        // Keep the last known values; a failed refresh must not look like an
+        // empty inbox or silently clear the unread badge.
       }
     }
 
     void loadNotifications();
+    const refreshTimer = window.setInterval(() => {
+      void loadNotifications();
+    }, 60_000);
 
     return () => {
       cancelled = true;
+      window.clearInterval(refreshTimer);
     };
-  }, [location.pathname, platformAdmin]);
+  }, [notificationTenantId, notificationUserId, platformAdmin]);
 
   useEffect(() => { setMobileOpen(false); }, [location.pathname]);
 
@@ -194,6 +199,7 @@ export function AppShell() {
                       component={RouterLink}
                       to={item.to}
                       selected={selected}
+                      aria-current={selected ? "page" : undefined}
                       sx={{
                         mb: 0.4,
                         minHeight: 42,
@@ -559,7 +565,9 @@ export function AppShell() {
                 />
               }
             >
-              <Outlet />
+              <AppErrorBoundary key={location.pathname}>
+                <Outlet />
+              </AppErrorBoundary>
             </Suspense>
           </Box>
 

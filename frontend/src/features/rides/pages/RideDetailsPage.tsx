@@ -24,7 +24,7 @@ import EditRoundedIcon from "@mui/icons-material/EditRounded";
 import LinkRoundedIcon from "@mui/icons-material/LinkRounded";
 import NoteAddRoundedIcon from "@mui/icons-material/NoteAddRounded";
 import RateReviewRoundedIcon from "@mui/icons-material/RateReviewRounded";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { LoadingState } from "../../../shared/components/LoadingState";
@@ -127,6 +127,7 @@ export function RideDetailsPage() {
   const [events, setEvents] = useState<RideEventRecord[]>([]);
   const [locationSnapshot, setLocationSnapshot] =
     useState<RideLocationSnapshotRecord | null>(null);
+  const loadRequestId = useRef(0);
   const [note, setNote] = useState("");
   const [noteLoading, setNoteLoading] = useState(false);
   const mapEmbedUrl = locationSnapshot
@@ -134,6 +135,7 @@ export function RideDetailsPage() {
     : null;
 
   async function loadRide() {
+    const requestId = ++loadRequestId.current;
     setLoading(true);
     setError(null);
     try {
@@ -153,34 +155,6 @@ export function RideDetailsPage() {
       ] = results;
       if (profile.status === "rejected") throw profile.reason;
       const response = profile.value;
-      setRide(response);
-      setEvents(eventResult.status === "fulfilled" ? eventResult.value : []);
-      setLocationSnapshot(
-        snapshotResult.status === "fulfilled" ? snapshotResult.value : null,
-      );
-      setDriverOptions(
-        driverResult.status === "fulfilled" ? driverResult.value : [],
-      );
-      setVehicleOptions(
-        vehicleResult.status === "fulfilled" ? vehicleResult.value : [],
-      );
-      const labels = [
-        "trip details",
-        "ride events",
-        "location",
-        "driver options",
-        "vehicle options",
-      ];
-      const failed = results.flatMap((result, index) =>
-        result.status === "rejected" ? [labels[index]] : [],
-      );
-      setSupportingDataError(
-        failed.length
-          ? `Some supporting information could not be loaded: ${failed.join(", ")}.`
-          : null,
-      );
-      setSelectedDriverId(response.driverId ?? "");
-      setSelectedVehicleId(response.vehicleId ?? "");
       const [assignedDriver, assignedVehicle] = await Promise.allSettled([
         response.driverId
           ? driversApi.getById(response.driverId)
@@ -189,6 +163,21 @@ export function RideDetailsPage() {
           ? vehiclesApi.getById(response.vehicleId)
           : Promise.resolve(null),
       ]);
+      if (requestId !== loadRequestId.current) return;
+      setRide(response);
+      setEvents(eventResult.status === "fulfilled" ? eventResult.value : []);
+      setLocationSnapshot(
+        snapshotResult.status === "fulfilled" ? snapshotResult.value : null,
+      );
+      setDriverOptions(driverResult.status === "fulfilled" ? driverResult.value : []);
+      setVehicleOptions(vehicleResult.status === "fulfilled" ? vehicleResult.value : []);
+      const labels = ["trip details", "ride events", "location", "driver options", "vehicle options"];
+      const failed = results.flatMap((result, index) => result.status === "rejected" ? [labels[index]] : []);
+      setSupportingDataError(
+        failed.length ? `Some supporting information could not be loaded: ${failed.join(", ")}.` : null,
+      );
+      setSelectedDriverId(response.driverId ?? "");
+      setSelectedVehicleId(response.vehicleId ?? "");
       setAssignedDriverName(
         assignedDriver.status === "fulfilled" && assignedDriver.value
           ? `${[assignedDriver.value.firstName, assignedDriver.value.middleName, assignedDriver.value.lastName].filter(Boolean).join(" ")} (${assignedDriver.value.driverCode})`
@@ -204,36 +193,40 @@ export function RideDetailsPage() {
             : null,
       );
     } catch (_caughtError) {
-      setError(
-        getApiErrorMessage(_caughtError, "Ride details could not be loaded."),
-      );
-      setRide(null);
-      setLocationSnapshot(null);
+      if (requestId === loadRequestId.current) {
+        setError(getApiErrorMessage(_caughtError, "Ride details could not be loaded."));
+        setRide(null);
+        setLocationSnapshot(null);
+      }
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestId.current) setLoading(false);
     }
   }
 
   useEffect(() => {
-    if (!resolvedRideId) {
+    if (!Number.isSafeInteger(resolvedRideId) || resolvedRideId <= 0) {
+      setRide(null);
+      setLocationSnapshot(null);
       setError("Ride was not found.");
       setLoading(false);
       return;
     }
     void loadRide();
+    return () => { loadRequestId.current += 1; };
   }, [resolvedRideId]);
 
   useEffect(() => {
-    if (!ride || !ACTIVE_LOCATION_STATUSES.has(ride.status)) {
+    if (!ride || ride.id !== resolvedRideId || !ACTIVE_LOCATION_STATUSES.has(ride.status)) {
       return;
     }
+    let active = true;
     const timer = window.setInterval(() => {
       void ridesApi
         .getLocationSnapshot(resolvedRideId)
-        .then(setLocationSnapshot)
+        .then((snapshot) => { if (active) setLocationSnapshot(snapshot); })
         .catch(() => undefined);
     }, 30000);
-    return () => window.clearInterval(timer);
+    return () => { active = false; window.clearInterval(timer); };
   }, [ride?.status, resolvedRideId]);
 
   async function handleSubmit(payload: RidePayload) {
