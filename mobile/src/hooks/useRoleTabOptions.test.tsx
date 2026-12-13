@@ -1,4 +1,4 @@
-jest.mock('expo-router', () => ({ useSegments: jest.fn(() => ['(driver)', 'index']), Tabs: {} }));
+jest.mock('expo-router', () => ({ useSegments: jest.fn((): string[] => ['(driver)', 'index']), Tabs: {} }));
 import { useSegments } from 'expo-router';
 import { renderHook } from '@testing-library/react-native';
 import { useWindowDimensions } from 'react-native';
