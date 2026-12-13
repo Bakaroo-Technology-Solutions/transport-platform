@@ -18,7 +18,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   billToTypeOptions,
   invoiceStatusOptions,
@@ -484,16 +484,38 @@ export function CompanyReportsPage() {
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const reportRequestId = useRef(0);
   const [filters, setFilters] = useUrlFilters<ReportFilters>({
     keyword: "",
     fromDate: "",
     toDate: "",
   });
 
-  const [exportJob, setExportJob] = useState<Awaited<ReturnType<typeof reportsApi.startExport>> | null>(() => {
-    try { const saved = JSON.parse(sessionStorage.getItem(exportKey) ?? 'null'); return saved?.id && Date.parse(saved.expiresAt) > Date.now() ? saved : null; } catch { return null; }
-  });
-  useEffect(() => { try { if (exportJob) sessionStorage.setItem(exportKey, JSON.stringify(exportJob)); else sessionStorage.removeItem(exportKey); } catch { /* job still works in this session */ } }, [exportJob, exportKey]);
+  type ExportJob = Awaited<ReturnType<typeof reportsApi.startExport>>;
+  const readExportJob = (key: string): ExportJob | null => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(key) ?? "null") as ExportJob | null;
+      return saved?.id && Date.parse(saved.expiresAt) > Date.now() ? saved : null;
+    } catch {
+      return null;
+    }
+  };
+  const [exportJobState, setExportJobState] = useState<{ ownerKey: string; job: ExportJob | null }>(() => ({
+    ownerKey: exportKey,
+    job: readExportJob(exportKey),
+  }));
+  const exportJob = exportJobState.ownerKey === exportKey ? exportJobState.job : null;
+  const setExportJob = (job: ExportJob | null) => setExportJobState({ ownerKey: exportKey, job });
+  useEffect(() => {
+    if (exportJobState.ownerKey !== exportKey) {
+      setExportJobState({ ownerKey: exportKey, job: readExportJob(exportKey) });
+      return;
+    }
+    try {
+      if (exportJobState.job) sessionStorage.setItem(exportKey, JSON.stringify(exportJobState.job));
+      else sessionStorage.removeItem(exportKey);
+    } catch { /* The export remains available in this session. */ }
+  }, [exportJobState, exportKey]);
   useEffect(() => {
     if (!exportJob || !['PENDING', 'RUNNING'].includes(exportJob.status)) return;
     let active = true;
@@ -557,9 +579,15 @@ export function CompanyReportsPage() {
     void runReport(selectedReportType);
   }, [definitions, selectedReportType]);
 
+  useEffect(() => () => {
+    reportRequestId.current += 1;
+  }, []);
+
   async function runReport(reportType: ReportType) {
+    const requestId = ++reportRequestId.current;
     setRunning(true);
     setError(null);
+    setReport(null);
     try {
       const response =
         reportType === "DRIVER"
@@ -579,14 +607,16 @@ export function CompanyReportsPage() {
                       : reportType === "COMPLIANCE"
                         ? await reportsApi.getComplianceReport(filters)
                         : await reportsApi.getIncidentReport(filters);
-      setReport(
-        response as unknown as CompanyReportResponse<Record<string, unknown>>,
-      );
+      if (requestId === reportRequestId.current) {
+        setReport(response as unknown as CompanyReportResponse<Record<string, unknown>>);
+      }
     } catch (_caughtError) {
-      setError(getApiErrorMessage(_caughtError, "The selected report could not be generated."));
-      showError(_caughtError, "The selected report could not be generated.");
+      if (requestId === reportRequestId.current) {
+        setError(getApiErrorMessage(_caughtError, "The selected report could not be generated."));
+        showError(_caughtError, "The selected report could not be generated.");
+      }
     } finally {
-      setRunning(false);
+      if (requestId === reportRequestId.current) setRunning(false);
     }
   }
 

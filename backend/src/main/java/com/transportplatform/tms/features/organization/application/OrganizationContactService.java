@@ -2,6 +2,7 @@ package com.transportplatform.tms.features.organization.application;
 
 import com.transportplatform.tms.features.audit.application.AuditLogCommand;
 import com.transportplatform.tms.features.audit.application.AuditLogService;
+import com.transportplatform.tms.common.concurrency.WorkflowLockService;
 import com.transportplatform.tms.features.organization.api.request.OrganizationContactUpsertRequest;
 import com.transportplatform.tms.features.organization.api.response.OrganizationContactResponse;
 import com.transportplatform.tms.features.organization.domain.Organization;
@@ -21,15 +22,18 @@ public class OrganizationContactService {
     private final OrganizationAccessService organizationAccessService;
     private final OrganizationContactMapper organizationContactMapper;
     private final AuditLogService auditLogService;
+    private final WorkflowLockService workflowLocks;
 
     public OrganizationContactService(OrganizationContactRepository organizationContactRepository,
             OrganizationAccessService organizationAccessService,
             OrganizationContactMapper organizationContactMapper,
-            AuditLogService auditLogService) {
+            AuditLogService auditLogService,
+            WorkflowLockService workflowLocks) {
         this.organizationContactRepository = organizationContactRepository;
         this.organizationAccessService = organizationAccessService;
         this.organizationContactMapper = organizationContactMapper;
         this.auditLogService = auditLogService;
+        this.workflowLocks = workflowLocks;
     }
 
     @Transactional(readOnly = true)
@@ -52,6 +56,7 @@ public class OrganizationContactService {
     @Transactional
     public OrganizationContactResponse createOrganizationContact(Long organizationId,
             OrganizationContactUpsertRequest request) {
+        lockPrimarySelection();
         Organization organization = organizationAccessService.findOrganizationForCompanyScope(organizationId);
         OrganizationContact contact = new OrganizationContact();
         contact.setTenantId(organization.getTenantId());
@@ -68,21 +73,34 @@ public class OrganizationContactService {
     @Transactional
     public OrganizationContactResponse updateOrganizationContact(Long contactId,
             OrganizationContactUpsertRequest request) {
+        lockPrimarySelection();
         OrganizationContact contact = organizationAccessService.findOrganizationContactForCompanyScope(contactId);
         Object oldSnapshot = snapshot(contact);
+        boolean wasPrimary = contact.isPrimary();
+        if (request.primary()) {
+            OrganizationContactStatusWorkflow.ensureCanBePrimary(contact.getStatus());
+        }
         organizationContactMapper.apply(contact, request);
-        contact.setPrimary(resolvePrimarySelection(
-                contact.getTenantId(),
-                contact.getOrganization().getId(),
-                contact.getId(),
-                request.primary()));
+        if (contact.getStatus() == OrganizationContactStatus.INACTIVE) {
+            contact.setPrimary(false);
+        } else {
+            contact.setPrimary(resolvePrimarySelection(
+                    contact.getTenantId(),
+                    contact.getOrganization().getId(),
+                    contact.getId(),
+                    request.primary()));
+        }
         OrganizationContact saved = organizationContactRepository.save(contact);
         recordAudit(saved, "UPDATED", "Organization contact was updated.", oldSnapshot, snapshot(saved));
+        if (wasPrimary && !saved.isPrimary()) {
+            promoteFallbackPrimary(saved.getTenantId(), saved.getOrganization().getId(), saved.getId());
+        }
         return organizationContactMapper.toResponse(saved);
     }
 
     @Transactional
     public OrganizationContactResponse activateOrganizationContact(Long contactId) {
+        lockPrimarySelection();
         OrganizationContact contact = organizationAccessService.findOrganizationContactForCompanyScope(contactId);
         OrganizationContactStatusWorkflow.ensureCanActivate(contact.getStatus());
         Object oldSnapshot = snapshot(contact);
@@ -96,6 +114,7 @@ public class OrganizationContactService {
 
     @Transactional
     public OrganizationContactResponse deactivateOrganizationContact(Long contactId) {
+        lockPrimarySelection();
         OrganizationContact contact = organizationAccessService.findOrganizationContactForCompanyScope(contactId);
         OrganizationContactStatusWorkflow.ensureCanDeactivate(contact.getStatus());
         Object oldSnapshot = snapshot(contact);
@@ -112,7 +131,9 @@ public class OrganizationContactService {
 
     @Transactional
     public OrganizationContactResponse setPrimaryOrganizationContact(Long contactId) {
+        lockPrimarySelection();
         OrganizationContact contact = organizationAccessService.findOrganizationContactForCompanyScope(contactId);
+        OrganizationContactStatusWorkflow.ensureCanBePrimary(contact.getStatus());
         Object oldSnapshot = snapshot(contact);
         contact.setPrimary(resolvePrimarySelection(contact.getTenantId(), contact.getOrganization().getId(),
                 contact.getId(), true));
@@ -143,6 +164,11 @@ public class OrganizationContactService {
         return selectedPrimary;
     }
 
+    private void lockPrimarySelection() {
+        String tenantId = organizationAccessService.requireCompanyTenantId();
+        workflowLocks.lock(tenantId, "ORGANIZATION_CONTACT_PRIMARY", 0L);
+    }
+
     private void promoteFallbackPrimary(String tenantId, Long organizationId, Long excludedContactId) {
         List<OrganizationContact> contacts = organizationContactRepository
                 .findAllByTenantIdAndOrganization_IdOrderByPrimaryDescUpdatedAtDesc(tenantId, organizationId);
@@ -157,8 +183,11 @@ public class OrganizationContactService {
                 .filter(contact -> excludedContactId == null || !contact.getId().equals(excludedContactId))
                 .findFirst()
                 .ifPresent(contact -> {
+                    Object oldSnapshot = snapshot(contact);
                     contact.setPrimary(true);
-                    organizationContactRepository.save(contact);
+                    OrganizationContact saved = organizationContactRepository.save(contact);
+                    recordAudit(saved, "PRIMARY_ASSIGNED", "Organization contact was selected as the primary contact.",
+                            oldSnapshot, snapshot(saved));
                 });
     }
 

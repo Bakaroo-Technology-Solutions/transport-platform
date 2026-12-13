@@ -39,13 +39,14 @@ public class OrganizationAccessService {
 
     public String requireCompanyTenantId() {
         AuthenticatedUser user = currentAuthenticatedUserService.requireCurrentUser();
-        boolean companyAdmin = user.getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals(RoleName.ROLE_TENANT_ADMIN.name()));
-        if (!companyAdmin || user.tenantId() == null || user.tenantId().isBlank()) {
+        boolean companyOperator = user.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals(RoleName.ROLE_TENANT_ADMIN.name())
+                        || authority.getAuthority().equals(RoleName.ROLE_DISPATCHER.name()));
+        if (!companyOperator || user.tenantId() == null || user.tenantId().isBlank()) {
             throw new ApiException(
                     ErrorCode.FORBIDDEN,
                     HttpStatus.FORBIDDEN,
-                    "A company administrator account is required for this operation.");
+                    "A company administrator or dispatcher account is required for this operation.");
         }
         return user.tenantId();
     }

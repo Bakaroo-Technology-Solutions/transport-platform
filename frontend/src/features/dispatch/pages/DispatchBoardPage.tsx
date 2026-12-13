@@ -149,16 +149,7 @@ export function DispatchBoardPage() {
   const tenantZone = capabilities?.operationalSettings.timezone ?? 'UTC';
   const savedKey = `dispatch-saved-view:${session?.identity.tenantId}:${session?.identity.id}`;
   const { showError, showSuccess } = useToast();
-  const [filters, setFilters] =
-    useState<DispatchSearchParams>(() => {
-      const initial = defaultFilters(tenantZone);
-      for (const key of ['keyword', 'fromDate', 'toDate'] as const) if (searchParams.has(key)) initial[key] = searchParams.get(key)!;
-      const view = searchParams.get('view');
-      if (view && ['ALL', 'UNASSIGNED', 'ASSIGNED', 'EXCEPTIONS'].includes(view)) initial.view = view as DispatchSearchParams['view'];
-      const page = Number(searchParams.get('page'));
-      if (Number.isInteger(page) && page >= 0) initial.page = page;
-      return initial;
-    });
+  const [filters, setFilters] = useState<DispatchSearchParams>(() => parseDispatchFilters(searchParams, tenantZone));
   const initialDateProvided = useRef(searchParams.has('fromDate'));
   const adjustedTenantDay = useRef(false);
   useEffect(() => {
@@ -229,25 +220,25 @@ export function DispatchBoardPage() {
 
   const requestId = useRef(0);
   const controller = useRef<AbortController | null>(null);
-  const syncingFiltersFromUrl = useRef(false);
+  const lastWrittenSearch = useRef<string | null>(null);
   const resourceCache = useRef<{ time: number; promise: Promise<[LookupOption[], LookupOption[]]> } | null>(null);
   useEffect(() => {
-    const next = parseDispatchFilters(searchParams, tenantZone);
-    const changed = (Object.keys(next) as Array<keyof DispatchSearchParams>).some(key => filters[key] !== next[key]);
-    if (changed) {
-      syncingFiltersFromUrl.current = true;
-      setFilters(next);
-    }
-  }, [filters, searchParams, tenantZone]);
-  useEffect(() => {
-    if (syncingFiltersFromUrl.current) {
-      syncingFiltersFromUrl.current = false;
+    const currentSearch = searchParams.toString();
+    if (lastWrittenSearch.current === currentSearch) {
+      lastWrittenSearch.current = null;
       return;
     }
+    lastWrittenSearch.current = currentSearch;
+    const next = parseDispatchFilters(searchParams, tenantZone);
+    setFilters(current => (Object.keys(next) as Array<keyof DispatchSearchParams>).every(key => current[key] === next[key]) ? current : next);
+  }, [searchParams, tenantZone]);
+  useEffect(() => {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(filters)) if (value !== null) params.set(key, String(value));
+    if (params.toString() === searchParams.toString()) return;
+    lastWrittenSearch.current = params.toString();
     setSearchParams(params, { replace: true });
-  }, [filters, setSearchParams]);
+  }, [filters, searchParams, setSearchParams]);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   async function loadBoard() {
     const currentRequest = ++requestId.current;

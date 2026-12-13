@@ -4,7 +4,7 @@
 
 Review scope is platform administration and company administration in `frontend/`. The mobile UX commits themselves did not change this tree. PR #87 also includes a distinct Spring Boot 4 migration. This audit evaluates the current branch, not only those mobile commits.
 
-Baseline: `npm test -- --run` passed 52 files / 171 tests. Final current-tree checks passed `npm run typecheck`, 56 test files / 180 tests, and full `npm run build`, including public/admin bundle isolation checks. These are automated checks, not browser accessibility or performance measurements.
+Baseline: `npm test -- --run` passed 52 files / 171 tests. Current-tree checks passed `npm run typecheck`, 57 test files / 185 tests, and full `npm run build`, including public/admin bundle isolation checks. These are automated checks, not browser accessibility or performance measurements. Live browser inspection was attempted but the browser automation host was unavailable.
 
 ## Route and feature inventory
 
@@ -47,6 +47,8 @@ The authenticated app previously had only an outer error boundary, so a page ren
 Previously, backend organization/contact/contract/service-area APIs had no corresponding company-admin navigation or complete management screens. Added role-filtered Partners navigation, organization directory/contact workflows, contract management and service-area management. The screens use the existing generated DTOs and tenant-scoped endpoints. Lifecycle actions follow the backend status workflows; forms validate organization/contact email and URL, contact method, contract date relationships and required coverage details. Focused tests cover each screen's empty-list and create entry state, while mutation/error integration coverage remains open.
 
 Ride detail loading now also ignores stale profile/support data after a route change or unmount. Location polling only applies results while the matching ride view remains active. Report export status polling is sequential and schedules the next poll only after the previous request settles.
+
+The report page now ignores stale report responses after a report switch or unmount, clears mismatched prior results while loading, and associates persisted export-job state with the authenticated tenant/user key. A deferred-response test verifies an older report cannot replace the most recently selected report. Report-session switching should still be exercised in a browser with real authentication state.
 
 ## Findings and scores
 

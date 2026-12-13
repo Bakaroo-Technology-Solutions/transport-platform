@@ -33,6 +33,7 @@ export function OrganizationContactsDialog({ organization, open, onClose }: {
   async function load() {
     if (!organization?.id) return;
     const current = ++requestId.current;
+    setContacts([]);
     setLoading(true);
     setLoadError(null);
     try {
@@ -50,6 +51,8 @@ export function OrganizationContactsDialog({ organization, open, onClose }: {
     setEditing(null);
     setForm({ ...emptyForm });
     setPendingDeactivate(null);
+    setSaving(false);
+    setActionLoading(false);
     if (open) void load();
     else requestId.current += 1;
     return () => { requestId.current += 1; };
@@ -80,6 +83,8 @@ export function OrganizationContactsDialog({ organization, open, onClose }: {
 
   async function save() {
     if (!organization?.id || !form.firstName.trim() || !form.lastName.trim()) return;
+    const organizationId = organization.id;
+    const operation = ++requestId.current;
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
       showError(new Error("Enter a valid email address."), "Enter a valid email address.");
       return;
@@ -92,51 +97,58 @@ export function OrganizationContactsDialog({ organization, open, onClose }: {
     try {
       const payload = { ...form, firstName: form.firstName.trim(), lastName: form.lastName.trim() };
       if (editing?.id) await organizationContactsApi.update(editing.id, payload);
-      else await organizationContactsApi.create(organization.id, payload);
+      else await organizationContactsApi.create(organizationId, payload);
+      if (operation !== requestId.current) return;
       showSuccess(editing ? "Contact updated." : "Contact added.");
       setEditorOpen(false);
       await load();
     } catch (error) {
-      showError(error, "Contact could not be saved.");
+      if (operation === requestId.current) showError(error, "Contact could not be saved.");
     } finally {
-      setSaving(false);
+      if (operation === requestId.current) setSaving(false);
     }
   }
 
   async function makePrimary(contact: OrganizationContactResponse) {
     if (!contact.id) return;
+    const operation = ++requestId.current;
     try {
       await organizationContactsApi.makePrimary(contact.id);
+      if (operation !== requestId.current) return;
       showSuccess("Primary contact updated.");
       await load();
     } catch (error) {
-      showError(error, "Primary contact could not be changed.");
+      if (operation === requestId.current) showError(error, "Primary contact could not be changed.");
     }
   }
 
   async function deactivate() {
     if (!pendingDeactivate?.id) return;
+    const operation = ++requestId.current;
     setActionLoading(true);
     try {
       await organizationContactsApi.deactivate(pendingDeactivate.id);
+      if (operation !== requestId.current) return;
       showSuccess("Contact deactivated.");
       setPendingDeactivate(null);
       await load();
     } catch (error) {
-      showError(error, "Contact could not be deactivated.");
+      if (operation === requestId.current) showError(error, "Contact could not be deactivated.");
     } finally {
-      setActionLoading(false);
+      if (operation === requestId.current) setActionLoading(false);
     }
   }
 
   async function activate(contact: OrganizationContactResponse) {
     if (!contact.id) return;
+    const operation = ++requestId.current;
     try {
       await organizationContactsApi.activate(contact.id);
+      if (operation !== requestId.current) return;
       showSuccess("Contact activated.");
       await load();
     } catch (error) {
-      showError(error, "Contact could not be activated.");
+      if (operation === requestId.current) showError(error, "Contact could not be activated.");
     }
   }
 
@@ -169,7 +181,7 @@ export function OrganizationContactsDialog({ organization, open, onClose }: {
             <TableCell>{contact.email || contact.phone || "—"}</TableCell>
             <TableCell>{contact.primary ? "Primary" : "—"}</TableCell>
             <TableCell><StatusChip value={contact.status ?? "INACTIVE"} /></TableCell>
-            <TableCell align="right"><Stack direction="row" justifyContent="flex-end" spacing={.5}><Button size="small" onClick={() => startEdit(contact)}>Edit</Button>{contact.primary ? null : <Button size="small" onClick={() => void makePrimary(contact)}>Make primary</Button>}{contact.status === "ACTIVE" ? <Button size="small" color="error" onClick={() => setPendingDeactivate(contact)}>Deactivate</Button> : <Button size="small" onClick={() => void activate(contact)}>Activate</Button>}</Stack></TableCell>
+            <TableCell align="right"><Stack direction="row" justifyContent="flex-end" spacing={.5}><Button size="small" onClick={() => startEdit(contact)}>Edit</Button>{contact.status === "ACTIVE" && !contact.primary ? <Button size="small" onClick={() => void makePrimary(contact)}>Make primary</Button> : null}{contact.status === "ACTIVE" ? <Button size="small" color="error" onClick={() => setPendingDeactivate(contact)}>Deactivate</Button> : <Button size="small" onClick={() => void activate(contact)}>Activate</Button>}</Stack></TableCell>
           </TableRow>)}</TableBody>
         </Table> : <EmptyState title="No contacts yet" description="Add a contact for this organization." />}
       </DialogContent>

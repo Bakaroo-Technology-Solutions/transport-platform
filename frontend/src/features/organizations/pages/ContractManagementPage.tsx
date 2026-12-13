@@ -80,10 +80,8 @@ export function ContractManagementPage() {
 
   async function save() {
     if (!form.organizationId || !form.contractName.trim()) return;
-    if ((form.startDate && form.endDate && form.endDate < form.startDate)
-      || (form.renewalDate && form.startDate && form.renewalDate < form.startDate)
-      || (form.renewalDate && form.endDate && form.renewalDate > form.endDate)) {
-      showError(new Error("Check the contract dates."), "Renewal date must fall within the contract term, and end date must not precede start date.");
+    if (form.startDate && form.endDate && form.endDate < form.startDate) {
+      showError(new Error("Check the contract dates."), "End date must not precede start date.");
       return;
     }
     setSaving(true);
@@ -91,8 +89,9 @@ export function ContractManagementPage() {
       const payload = { ...form, contractName: form.contractName.trim() };
       const saved = editing?.id ? await contractsApi.update(editing.id, payload) : await contractsApi.create(payload);
       showSuccess(editing ? "Contract updated." : "Contract created.");
-      setEditorOpen(false); void load();
+      setEditorOpen(false);
       setItems(current => editing ? current.map(item => item.id === saved.id ? saved : item) : current);
+      refreshFromFirstPage();
     } catch (caught) { showError(caught, "Contract could not be saved."); }
     finally { setSaving(false); }
   }
@@ -104,9 +103,15 @@ export function ContractManagementPage() {
       const updated = await contractsApi[pendingAction.action](pendingAction.item.id);
       setItems(current => current.map(item => item.id === updated.id ? updated : item));
       showSuccess(`Contract ${pendingAction.action === "terminate" ? "terminated" : pendingAction.action === "deactivate" ? "deactivated" : pendingAction.action === "suspend" ? "suspended" : "activated"}.`);
-      setPendingAction(null); void load();
+      setPendingAction(null);
+      refreshFromFirstPage();
     } catch (caught) { showError(caught, "Contract status could not be changed."); }
     finally { setActionLoading(false); }
+  }
+
+  function refreshFromFirstPage() {
+    if (page === 0) void load();
+    else setPage(0);
   }
 
   const textField = (key: "contractName" | "description" | "rateNotes" | "serviceWindowNotes" | "termsAndConditionsSummary" | "notes", label: string) => <TextField label={label} value={form[key] ?? ""} onChange={event => setForm(current => ({ ...current, [key]: event.target.value }))} />;
@@ -128,7 +133,7 @@ export function ContractManagementPage() {
       </Table><TablePagination component="div" count={total} page={page} rowsPerPage={10} rowsPerPageOptions={[10]} onPageChange={(_, next) => setPage(next)} />
     </DataTableShell>
     <Dialog open={editorOpen} onClose={saving ? undefined : () => setEditorOpen(false)} fullWidth maxWidth="md"><DialogTitle>{editing ? "Edit contract" : "Add contract"}</DialogTitle><DialogContent><Stack spacing={2} sx={{ pt: 1 }}>
-      <Autocomplete options={orgOptions} value={selectedOrganization} getOptionLabel={item => item.name ?? ""} isOptionEqualToValue={(left, right) => left.id === right.id} inputValue={orgSearch} onInputChange={(_, value) => setOrgSearch(value)} onChange={(_, value) => setForm(current => ({ ...current, organizationId: value?.id ?? 0 }))} renderInput={params => <TextField {...params} label="Organization" required /> } />
+      <Autocomplete options={orgOptions} filterOptions={options => options} value={selectedOrganization} getOptionLabel={item => item.name ?? ""} isOptionEqualToValue={(left, right) => left.id === right.id} inputValue={orgSearch} onInputChange={(_, value) => setOrgSearch(value)} onChange={(_, value) => setForm(current => ({ ...current, organizationId: value?.id ?? 0 }))} renderInput={params => <TextField {...params} label="Organization" required /> } />
       <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "1fr", sm: "repeat(2,minmax(0,1fr))" } }}>
         {textField("contractName", "Contract name")}
         <TextField select label="Contract type" value={form.contractType} onChange={event => setForm(current => ({ ...current, contractType: event.target.value as ContractUpsertRequest["contractType"] }))}>{contractTypes.map(value => <MenuItem key={value} value={value}>{label(value)}</MenuItem>)}</TextField>

@@ -41,7 +41,15 @@ class IncidentAccessServiceTest {
     }
 
     @Test
-    void requireCompanyAdminRejectsNonAdminRole() {
+    void requireCompanyAdminAcceptsComplianceAdminRole() {
+        IncidentAccessService service = new IncidentAccessService(currentAuthenticatedUserService, incidentRepository);
+        when(currentAuthenticatedUserService.requireCurrentUser()).thenReturn(complianceAdmin("tenant-a"));
+
+        assertEquals("tenant-a", service.requireCompanyAdmin().tenantId());
+    }
+
+    @Test
+    void requireCompanyAdminRejectsUnsupportedRole() {
         IncidentAccessService service = new IncidentAccessService(currentAuthenticatedUserService, incidentRepository);
         when(currentAuthenticatedUserService.requireCurrentUser()).thenReturn(dispatcher("tenant-a"));
 
@@ -76,5 +84,10 @@ class IncidentAccessServiceTest {
                 true,
                 false,
                 List.of(new SimpleGrantedAuthority(RoleName.ROLE_DISPATCHER.name())));
+    }
+
+    private AuthenticatedUser complianceAdmin(String tenantId) {
+        return new AuthenticatedUser(3L, tenantId, "compliance@example.com", "Compliance", "User", "secret", true,
+                true, false, List.of(new SimpleGrantedAuthority(RoleName.ROLE_COMPLIANCE_ADMIN.name())));
     }
 }

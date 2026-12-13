@@ -31,10 +31,15 @@ public class ComplianceSyncWorker {
                 cursor = id;
                 try {
                     synchronize(id, "drivers");
+                } catch (RuntimeException e) {
+                    org.slf4j.LoggerFactory.getLogger(getClass())
+                            .warn("Driver compliance synchronization failed; tenant={}", id);
+                }
+                try {
                     synchronize(id, "vehicles");
                 } catch (RuntimeException e) {
                     org.slf4j.LoggerFactory.getLogger(getClass())
-                            .warn("Compliance synchronization failed; record contents omitted.");
+                            .warn("Vehicle compliance synchronization failed; tenant={}", id);
                 }
             }
         }
