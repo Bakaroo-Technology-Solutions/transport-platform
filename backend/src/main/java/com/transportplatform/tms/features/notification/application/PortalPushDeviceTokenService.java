@@ -39,17 +39,27 @@ public class PortalPushDeviceTokenService {
         }
 
         Instant now = Instant.now(clock);
-        PortalPushDeviceToken entity = portalPushDeviceTokenRepository.findByPushToken(token.trim())
-                .orElseGet(PortalPushDeviceToken::new);
+        String normalizedToken = token.trim();
+        var existing = portalPushDeviceTokenRepository.findByTenantIdAndPushToken(user.tenantId(), normalizedToken);
+        if (existing.isEmpty() && portalPushDeviceTokenRepository.existsByPushToken(normalizedToken)) {
+            throw new ApiException(ErrorCode.RESOURCE_CONFLICT, HttpStatus.CONFLICT,
+                    "This device token is already registered to another account.");
+        }
+        PortalPushDeviceToken entity = existing.orElseGet(PortalPushDeviceToken::new);
         entity.setTenantId(user.tenantId());
         entity.setAppUserId(user.id());
-        entity.setPushToken(token.trim());
+        entity.setPushToken(normalizedToken);
         entity.setPlatform(resolvePlatform(platform));
         entity.setStatus(PortalPushDeviceTokenStatus.ACTIVE);
         entity.setLastRegisteredAt(now);
         entity.setLastDeliveryError(null);
         entity.setLastDeliveryStatus(null);
-        portalPushDeviceTokenRepository.save(entity);
+        try {
+            portalPushDeviceTokenRepository.saveAndFlush(entity);
+        } catch (org.springframework.dao.DataIntegrityViolationException exception) {
+            throw new ApiException(ErrorCode.RESOURCE_CONFLICT, HttpStatus.CONFLICT,
+                    "This device token is already registered to another account.");
+        }
     }
 
     @Transactional
@@ -77,16 +87,18 @@ public class PortalPushDeviceTokenService {
     }
 
     @Transactional
-    public void markDeliveryResult(Long tokenId, boolean sent, String errorMessage) {
-        portalPushDeviceTokenRepository.findById(tokenId).ifPresent(entity -> {
-            entity.setLastDeliveredAt(Instant.now(clock));
-            entity.setLastDeliveryStatus(sent ? "SENT" : "FAILED");
-            entity.setLastDeliveryError(errorMessage == null || errorMessage.isBlank() ? null : errorMessage.trim());
-            if (!sent && errorMessage != null && errorMessage.toLowerCase().contains("devicenotregistered")) {
-                entity.setStatus(PortalPushDeviceTokenStatus.INACTIVE);
-            }
-            portalPushDeviceTokenRepository.save(entity);
-        });
+    public void markDeliveryResult(String tenantId, Long appUserId, Long tokenId, boolean sent, String errorMessage) {
+        if (tenantId == null || tenantId.isBlank() || appUserId == null || tokenId == null) return;
+        portalPushDeviceTokenRepository.findByIdAndTenantIdAndAppUserId(tokenId, tenantId, appUserId)
+                .ifPresent(entity -> {
+                    entity.setLastDeliveredAt(Instant.now(clock));
+                    entity.setLastDeliveryStatus(sent ? "SENT" : "FAILED");
+                    entity.setLastDeliveryError(errorMessage == null || errorMessage.isBlank() ? null : errorMessage.trim());
+                    if (!sent && errorMessage != null && errorMessage.toLowerCase().contains("devicenotregistered")) {
+                        entity.setStatus(PortalPushDeviceTokenStatus.INACTIVE);
+                    }
+                    portalPushDeviceTokenRepository.save(entity);
+                });
     }
 
     private PortalPushDeviceTokenPlatform resolvePlatform(String platform) {

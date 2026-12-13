@@ -30,7 +30,7 @@ class NotificationEventServiceTest {
         var scope = new PortalUserScope(); scope.setAppUserId(7L); scope.setPortalSubjectId(12L);
         when(scopes.findAllByTenantIdAndPortalSubjectType("tenant-a", PortalSubjectType.RIDER))
                 .thenReturn(List.of(scope));
-        when(users.findById(7L)).thenReturn(Optional.of(user));
+        when(users.findByIdAndTenantId(7L, "tenant-a")).thenReturn(Optional.of(user));
         var rider = mock(Rider.class); when(rider.getId()).thenReturn(12L);
         var ride = new Ride(); org.springframework.test.util.ReflectionTestUtils.setField(ride, "id", 22L); ride.setTenantId("tenant-a");
         ride.setRideNumber("QA-R22"); ride.setStatus(RideStatus.DRIVER_EN_ROUTE); ride.setRider(rider);
@@ -53,5 +53,7 @@ class NotificationEventServiceTest {
         assertDoesNotThrow(() -> service.publishRideStatusChanged(ride, RideStatus.ASSIGNED, RideStatus.DRIVER_EN_ROUTE));
         verify(dispatch).notifyInApp(eq("tenant-a"), eq(7L), eq(NotificationType.RIDE_DRIVER_EN_ROUTE),
                 eq("RIDE"), eq("22"), anyString(), anyString(), anyMap());
+        verify(users).findByIdAndTenantId(7L, "tenant-a");
+        verify(users, never()).findById(7L);
     }
 }

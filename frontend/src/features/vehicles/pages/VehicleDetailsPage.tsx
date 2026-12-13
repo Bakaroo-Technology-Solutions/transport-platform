@@ -27,7 +27,7 @@ import ArchiveRoundedIcon from "@mui/icons-material/ArchiveRounded";
 import CancelRoundedIcon from "@mui/icons-material/CancelRounded";
 import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
 import PersonOffRoundedIcon from "@mui/icons-material/PersonOffRounded";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link as RouterLink, useParams } from "react-router-dom";
 import { AdminFilterBar } from "../../../shared/components/AdminFilterBar";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
@@ -137,43 +137,46 @@ export function VehicleDetailsPage() {
     document: VehicleDocumentRecord;
   } | null>(null);
   const [documentActionLoading, setDocumentActionLoading] = useState(false);
-
-  async function loadVehicle() {
-    const response = await vehiclesApi.getById(resolvedVehicleId);
-    setVehicle(response);
-  }
-
-  async function loadDocuments() {
-    const response = await vehiclesApi.listDocuments(resolvedVehicleId, {
-      documentType,
-      verificationStatus,
-      status: documentStatus,
-      page,
-      size,
-    });
-    setDocuments(response.items);
-    setTotal(response.totalElements);
-  }
+  const loadRequestId = useRef(0);
 
   async function loadPage() {
+    const requestId = ++loadRequestId.current;
     setLoading(true);
     setError(null);
+    setVehicle(null);
     try {
-      await Promise.all([loadVehicle(), loadDocuments()]);
+      const [vehicleResponse, documentResponse] = await Promise.all([
+        vehiclesApi.getById(resolvedVehicleId),
+        vehiclesApi.listDocuments(resolvedVehicleId, {
+          documentType,
+          verificationStatus,
+          status: documentStatus,
+          page,
+          size,
+        }),
+      ]);
+      if (requestId !== loadRequestId.current) return;
+      setVehicle(vehicleResponse);
+      setDocuments(documentResponse.items);
+      setTotal(documentResponse.totalElements);
     } catch (_caughtError) {
-      setError(getApiErrorMessage(_caughtError, "Vehicle details could not be loaded."));
+      if (requestId === loadRequestId.current) {
+        setError(getApiErrorMessage(_caughtError, "Vehicle details could not be loaded."));
+      }
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestId.current) setLoading(false);
     }
   }
 
   useEffect(() => {
-    if (!resolvedVehicleId) {
+    if (!Number.isSafeInteger(resolvedVehicleId) || resolvedVehicleId <= 0) {
+      setVehicle(null);
       setError("Vehicle was not found.");
       setLoading(false);
       return;
     }
     void loadPage();
+    return () => { loadRequestId.current += 1; };
   }, [
     documentStatus,
     documentType,

@@ -94,10 +94,17 @@ public class ReportExportService {
         return rows.getFirst();
     }
     public Job status(String id) { var r=owned(id);return new Job(id,(String)r.get("status"),((Number)r.get("progress")).intValue(),(String)r.get("error_message"),((Timestamp)r.get("expires_at")).toInstant()); }
-    public void cancel(String id) { owned(id);jdbc.update("UPDATE report_export_jobs SET status='CANCELLED',result_csv=NULL WHERE id=? AND status IN ('PENDING','RUNNING')",id); }
+    public void cancel(String id) {
+        owned(id);
+        var owner = current.requireCurrentUser();
+        jdbc.update("UPDATE report_export_jobs SET status='CANCELLED',result_csv=NULL WHERE id=? AND tenant_id=? AND user_id=? AND status IN ('PENDING','RUNNING')",
+                id, owner.tenantId(), owner.id());
+    }
     public String download(String id) {
         var r=owned(id); if(!"COMPLETED".equals(r.get("status"))) throw invalid("The export is not ready.");
-        return privacy.decrypt(jdbc.queryForObject("SELECT result_csv FROM report_export_jobs WHERE id=?",String.class,id),"text");
+        var owner = current.requireCurrentUser();
+        return privacy.decrypt(jdbc.queryForObject("SELECT result_csv FROM report_export_jobs WHERE id=? AND tenant_id=? AND user_id=?",
+                String.class, id, owner.tenantId(), owner.id()),"text");
     }
     @Scheduled(fixedDelayString="${app.report-export.fixed-delay:PT15S}")
     public void runDue() {

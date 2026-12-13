@@ -79,6 +79,14 @@ function formatMapSpeed(speedMps: number | null) {
   return `${(speedMps * 3.6).toFixed(1)} km/h`;
 }
 
+const LOCATION_STALE_AFTER_MS = 120_000;
+const MAX_MAP_PREVIEW_LOCATIONS = 26;
+
+export function isFreshLocation(capturedAt: string, now = Date.now()) {
+  const capturedTime = Date.parse(capturedAt);
+  return Number.isFinite(capturedTime) && capturedTime <= now && now - capturedTime <= LOCATION_STALE_AFTER_MS;
+}
+
 function buildDispatchStaticMapUrl(items: DispatchRideMapRecord[]) {
   if (items.length === 0 || !env.googleMapsApiKey) return null;
   const markerParams = items
@@ -108,6 +116,31 @@ function defaultFilters(zone?: string): DispatchSearchParams {
   };
 }
 
+export function parseDispatchFilters(
+  searchParams: URLSearchParams,
+  zone?: string,
+): DispatchSearchParams {
+  const next = defaultFilters(zone);
+  for (const key of Object.keys(next) as Array<keyof DispatchSearchParams>) {
+    const raw = searchParams.get(key);
+    if (raw === null) continue;
+    if (key === "driverId" || key === "vehicleId" || key === "organizationId") {
+      const parsed = Number(raw);
+      next[key] = Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+    } else if (key === "page" || key === "size") {
+      const parsed = Number(raw);
+      if (Number.isInteger(parsed) && parsed >= (key === "page" ? 0 : 1)) next[key] = parsed;
+    } else if (key === "view") {
+      if (["ALL", "UNASSIGNED", "ASSIGNED", "EXCEPTIONS"].includes(raw)) next.view = raw as DispatchSearchParams["view"];
+    } else if (key === "sortDirection") {
+      if (raw === "ASC" || raw === "DESC") next.sortDirection = raw;
+    } else {
+      next[key] = raw as never;
+    }
+  }
+  return next;
+}
+
 export function DispatchBoardPage() {
   const { session } = useAuth();
   const navigate = useNavigate();
@@ -116,16 +149,7 @@ export function DispatchBoardPage() {
   const tenantZone = capabilities?.operationalSettings.timezone ?? 'UTC';
   const savedKey = `dispatch-saved-view:${session?.identity.tenantId}:${session?.identity.id}`;
   const { showError, showSuccess } = useToast();
-  const [filters, setFilters] =
-    useState<DispatchSearchParams>(() => {
-      const initial = defaultFilters(tenantZone);
-      for (const key of ['keyword', 'fromDate', 'toDate'] as const) if (searchParams.has(key)) initial[key] = searchParams.get(key)!;
-      const view = searchParams.get('view');
-      if (view && ['ALL', 'UNASSIGNED', 'ASSIGNED', 'EXCEPTIONS'].includes(view)) initial.view = view as DispatchSearchParams['view'];
-      const page = Number(searchParams.get('page'));
-      if (Number.isInteger(page) && page >= 0) initial.page = page;
-      return initial;
-    });
+  const [filters, setFilters] = useState<DispatchSearchParams>(() => parseDispatchFilters(searchParams, tenantZone));
   const initialDateProvided = useRef(searchParams.has('fromDate'));
   const adjustedTenantDay = useRef(false);
   useEffect(() => {
@@ -156,6 +180,16 @@ export function DispatchBoardPage() {
   const [vehicleOptions, setVehicleOptions] = useState<LookupOption[]>([]);
   const [mapUnavailable, setMapUnavailable] = useState(false);
   const [mapItems, setMapItems] = useState<DispatchRideMapRecord[]>([]);
+  const allFreshMapItems = mapItems.filter(item => isFreshLocation(item.capturedAt));
+  const allStaleMapItemCount = mapItems.length - allFreshMapItems.length;
+  const freshMapItems = allFreshMapItems.slice(0, MAX_MAP_PREVIEW_LOCATIONS);
+  const displayedMapItems = [
+    ...freshMapItems,
+    ...mapItems.filter(item => !isFreshLocation(item.capturedAt)).slice(
+      0,
+      Math.max(0, MAX_MAP_PREVIEW_LOCATIONS - freshMapItems.length),
+    ),
+  ];
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [dialogRide, setDialogRide] = useState<DispatchRideRecord | null>(null);
@@ -163,6 +197,8 @@ export function DispatchBoardPage() {
   const [selectedVehicleId, setSelectedVehicleId] = useState<number | "">("");
   const [saving, setSaving] = useState(false);
   const [transitioningRideId, setTransitioningRideId] = useState<number | null>(null);
+  const [unassigning, setUnassigning] = useState<Set<string>>(() => new Set());
+  const unassigningRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!dialogRide && !bulk) return;
@@ -184,12 +220,25 @@ export function DispatchBoardPage() {
 
   const requestId = useRef(0);
   const controller = useRef<AbortController | null>(null);
+  const lastWrittenSearch = useRef<string | null>(null);
   const resourceCache = useRef<{ time: number; promise: Promise<[LookupOption[], LookupOption[]]> } | null>(null);
   useEffect(() => {
+    const currentSearch = searchParams.toString();
+    if (lastWrittenSearch.current === currentSearch) {
+      lastWrittenSearch.current = null;
+      return;
+    }
+    lastWrittenSearch.current = currentSearch;
+    const next = parseDispatchFilters(searchParams, tenantZone);
+    setFilters(current => (Object.keys(next) as Array<keyof DispatchSearchParams>).every(key => current[key] === next[key]) ? current : next);
+  }, [searchParams, tenantZone]);
+  useEffect(() => {
     const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(filters)) if (value !== null && value !== '') params.set(key, String(value));
+    for (const [key, value] of Object.entries(filters)) if (value !== null) params.set(key, String(value));
+    if (params.toString() === searchParams.toString()) return;
+    lastWrittenSearch.current = params.toString();
     setSearchParams(params, { replace: true });
-  }, [filters]);
+  }, [filters, searchParams, setSearchParams]);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   async function loadBoard() {
     const currentRequest = ++requestId.current;
@@ -325,6 +374,10 @@ export function DispatchBoardPage() {
   }
 
   async function handleUnassign(type: "driver" | "vehicle", rideId: number) {
+    const actionKey = `${type}:${rideId}`;
+    if (unassigningRef.current.has(actionKey)) return;
+    unassigningRef.current.add(actionKey);
+    setUnassigning(current => new Set(current).add(actionKey));
     try {
       if (type === "driver") {
         await dispatchApi.unassignDriver(rideId);
@@ -335,6 +388,9 @@ export function DispatchBoardPage() {
       await loadBoard();
     } catch (_caughtError) {
       showError(_caughtError, "Dispatch assignment could not be updated.");
+    } finally {
+      unassigningRef.current.delete(actionKey);
+      setUnassigning(current => { const next = new Set(current); next.delete(actionKey); return next; });
     }
   }
 
@@ -342,7 +398,7 @@ export function DispatchBoardPage() {
     return <LoadingState />;
   }
 
-  const staticMapUrl = buildDispatchStaticMapUrl(mapItems);
+  const staticMapUrl = buildDispatchStaticMapUrl(freshMapItems);
 
   return (
     <Stack spacing={2}>
@@ -437,10 +493,12 @@ export function DispatchBoardPage() {
               </Typography>
             </Box>
             <Typography variant="body2" color="text.secondary">
-              {mapItems.length} active ride{mapItems.length === 1 ? "" : "s"} on map
+              {freshMapItems.length} of {allFreshMapItems.length} current location{allFreshMapItems.length === 1 ? "" : "s"}
             </Typography>
           </Stack>
           {mapUnavailable ? <Alert severity="warning">The map could not refresh. Any displayed locations are from the last successful update.</Alert> : null}
+          {allStaleMapItemCount > 0 ? <Alert severity="warning">{allStaleMapItemCount} location update{allStaleMapItemCount === 1 ? " is" : "s are"} older than two minutes. Stale positions are hidden from the map.</Alert> : null}
+          {mapItems.length > MAX_MAP_PREVIEW_LOCATIONS ? <Alert severity="info">Showing at most {MAX_MAP_PREVIEW_LOCATIONS} location records to keep the map readable. Narrow the date range or filters to focus the view; use the paginated dispatch list for all rides.</Alert> : null}
           {staticMapUrl && showMap ? (
             <Box
               component="img"
@@ -456,9 +514,13 @@ export function DispatchBoardPage() {
             />
           ) : (
             <Alert severity="info">
-              {mapItems.length > 0 && !env.googleMapsApiKey
+              {freshMapItems.length > 0 && !showMap
+                ? "Map preview is hidden until you choose to share vehicle locations with the map provider."
+                : freshMapItems.length > 0 && !env.googleMapsApiKey
                 ? "The operations map is unavailable. Trip details remain available below."
-                : "No active rides with captured driver locations are available for this window yet."}
+                : freshMapItems.length === 0 && allStaleMapItemCount > 0
+                  ? "No current driver locations are available. Open a ride to review its latest status."
+                  : "No active rides with captured driver locations are available for this window yet."}
             </Alert>
           )}
           {mapItems.length > 0 ? (
@@ -473,7 +535,9 @@ export function DispatchBoardPage() {
                 },
               }}
             >
-              {mapItems.map((item, index) => (
+              {displayedMapItems.map((item, index) => {
+                const fresh = isFreshLocation(item.capturedAt);
+                return (
                 <Paper
                   key={item.rideId}
                   variant="outlined"
@@ -490,15 +554,13 @@ export function DispatchBoardPage() {
                     <Typography variant="caption" color="text.secondary">
                       Driver: {item.driverName ?? "Unassigned"}
                     </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      Speed: {formatMapSpeed(item.speedMps)}
+                    <Typography variant="caption" color={fresh ? "text.secondary" : "warning.main"}>
+                      {fresh ? "Updated" : "Stale location · captured"}: {formatDateTime(item.capturedAt)}
                     </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      Accuracy: {item.accuracyMeters != null ? `${item.accuracyMeters.toFixed(1)} m` : "-"}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      Captured: {formatDateTime(item.capturedAt)}
-                    </Typography>
+                    {fresh ? <>
+                      <Typography variant="caption" color="text.secondary">Speed: {formatMapSpeed(item.speedMps)}</Typography>
+                      <Typography variant="caption" color="text.secondary">Accuracy: {item.accuracyMeters != null ? `${item.accuracyMeters.toFixed(1)} m` : "-"}</Typography>
+                    </> : null}
                     <Typography variant="caption" color="text.secondary">
                       Pickup: {item.pickupAddress}
                     </Typography>
@@ -517,13 +579,16 @@ export function DispatchBoardPage() {
                         href={`https://maps.google.com/?q=${item.latitude},${item.longitude}`}
                         target="_blank"
                         rel="noreferrer"
+                        disabled={!fresh}
+                        aria-label={fresh ? `Open current location for ride ${item.rideNumber} in Maps` : `Location for ride ${item.rideNumber} is stale`}
                       >
-                        Open in Maps
+                        {fresh ? "Open in Maps" : "Location stale"}
                       </Button>
                     </Stack>
                   </Stack>
                 </Paper>
-              ))}
+                );
+              })}
             </Stack>
           ) : null}
         </Stack>
@@ -735,21 +800,19 @@ export function DispatchBoardPage() {
                     {item.driverId ? (
                       <Button
                         size="small"
-                        onClick={() =>
-                          void handleUnassign("driver", item.rideId)
-                        }
+                        disabled={unassigning.has(`driver:${item.rideId}`)}
+                        onClick={() => void handleUnassign("driver", item.rideId)}
                       >
-                        Remove Driver
+                        {unassigning.has(`driver:${item.rideId}`) ? "Removing…" : "Remove Driver"}
                       </Button>
                     ) : null}
                     {item.vehicleId ? (
                       <Button
                         size="small"
-                        onClick={() =>
-                          void handleUnassign("vehicle", item.rideId)
-                        }
+                        disabled={unassigning.has(`vehicle:${item.rideId}`)}
+                        onClick={() => void handleUnassign("vehicle", item.rideId)}
                       >
-                        Remove Vehicle
+                        {unassigning.has(`vehicle:${item.rideId}`) ? "Removing…" : "Remove Vehicle"}
                       </Button>
                     ) : null}
                   </Stack>

@@ -143,6 +143,18 @@ const RiderManagementPage = lazyPage(
   () => import("../../features/riders/pages/RiderManagementPage"),
   "RiderManagementPage",
 );
+const OrganizationManagementPage = lazyPage(
+  () => import("../../features/organizations/pages/OrganizationManagementPage"),
+  "OrganizationManagementPage",
+);
+const ContractManagementPage = lazyPage(
+  () => import("../../features/organizations/pages/ContractManagementPage"),
+  "ContractManagementPage",
+);
+const ServiceAreaManagementPage = lazyPage(
+  () => import("../../features/organizations/pages/ServiceAreaManagementPage"),
+  "ServiceAreaManagementPage",
+);
 const VehicleDetailsPage = lazyPage(
   () => import("../../features/vehicles/pages/VehicleDetailsPage"),
   "VehicleDetailsPage",
@@ -525,6 +537,18 @@ const router = createBrowserRouter([
         element: <SubscriptionBillingPage />,
       },
       { path: "privacy-retention", element: <PrivacyRetentionPage /> },
+      {
+        path: "organizations",
+        element: <OrganizationManagementPage />,
+      },
+      {
+        path: "contracts",
+        element: <ContractManagementPage />,
+      },
+      {
+        path: "service-areas",
+        element: <ServiceAreaManagementPage />,
+      },
       {
         path: "riders",
         element: <RiderManagementPage />,

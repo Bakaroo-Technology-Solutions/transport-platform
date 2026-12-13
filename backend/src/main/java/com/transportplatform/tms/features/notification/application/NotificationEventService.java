@@ -514,7 +514,7 @@ public class NotificationEventService {
         List<AppUser> recipients = portalUserScopeRepository.findAllByTenantIdAndPortalSubjectType(tenantId, portalSubjectType)
                 .stream()
                 .filter(scope -> subjectIds.contains(scope.getPortalSubjectId()))
-                .map(scope -> appUserRepository.findById(scope.getAppUserId()).orElse(null))
+                .map(scope -> appUserRepository.findByIdAndTenantId(scope.getAppUserId(), tenantId).orElse(null))
                 .filter(user -> user != null && user.getStatus() == UserStatus.ACTIVE && user.isActiveForLogin())
                 .toList();
         for (AppUser recipient : recipients) {

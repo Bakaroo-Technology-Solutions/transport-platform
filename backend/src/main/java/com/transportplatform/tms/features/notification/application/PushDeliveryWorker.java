@@ -77,7 +77,7 @@ public class PushDeliveryWorker {
                 continue;
             }
             int attempts=((Number)job.get("attempts")).intValue()+1;
-            tokenService.markDeliveryResult(token.get().getId(),sent,error);
+            tokenService.markDeliveryResult(token.get().getTenantId(), token.get().getAppUserId(), token.get().getId(), sent, error);
             jdbc.update("UPDATE push_delivery_jobs SET status=?, error_message=?, next_attempt_at=?, receipt_id=?, accepted_at=? WHERE id=?",
                     sent ? receiptId==null ? "SENT" : "ACCEPTED" : "FAILED",error==null ? null : error.substring(0,Math.min(error.length(),500)),
                     receiptId!=null ? Timestamp.from(clock.instant().plusSeconds(900)) : sent || attempts>=5 ? null : Timestamp.from(clock.instant().plusSeconds(Math.min(900,60L*attempts*attempts))),receiptId, sent ? Timestamp.from(clock.instant()) : null,id);
@@ -94,7 +94,11 @@ public class PushDeliveryWorker {
             String status=pending ? expired ? "RECEIPT_UNKNOWN" : "ACCEPTED" : receipt.status();
             jdbc.update("UPDATE push_delivery_jobs SET status=?,error_message=?,receipt_attempts=receipt_attempts+1,next_attempt_at=? WHERE id=? AND status='ACCEPTED'",
                 status,receipt.errorMessage(),pending && !expired ? Timestamp.from(clock.instant().plusSeconds(60)) : null,id);
-            if("FAILED".equals(receipt.status())) tokenService.markDeliveryResult(((Number)job.get("device_token_id")).longValue(),false,receipt.errorMessage());
+            if("FAILED".equals(receipt.status())) {
+                tokens.findById(((Number)job.get("device_token_id")).longValue()).ifPresent(token ->
+                        tokenService.markDeliveryResult(token.getTenantId(), token.getAppUserId(), token.getId(), false,
+                                receipt.errorMessage()));
+            }
         }
     }
 
