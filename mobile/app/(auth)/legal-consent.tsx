@@ -1,3 +1,4 @@
+import { useSubmissionGuard } from '@hooks/useSubmissionGuard';
 import { AppButton, AppCard } from "@components/ui";
 import { AuthFrame } from "@components/AuthFrame";
 import { useAuth } from "@auth/AuthContext";
@@ -57,6 +58,7 @@ function ConsentCheckbox({
 }
 
 export default function LegalConsentScreen() {
+  const submission = useSubmissionGuard();
   const colors = useBrandingColors();
   const styles = useThemedStyles(createStyles);
   const { legalConsentError, legalConsentStatus, refreshLegalConsent } = useAuth();
@@ -98,6 +100,7 @@ export default function LegalConsentScreen() {
 
   async function accept() {
     if (!privacy || !terms || !versionsMatch || !privacyAccepted || !termsAccepted) return;
+    if (!submission.begin()) return;
     setSaving(true);
     setError("");
     try {
@@ -113,7 +116,7 @@ export default function LegalConsentScreen() {
       await loadDocuments();
       await refreshLegalConsent();
     } finally {
-      setSaving(false);
+      setSaving(false); submission.end();
     }
   }
 

@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 export default function DriverLayout() {
   const screenOptions = useRoleTabOptions();
   return (
-    <RoleShell role="driver"><Tabs
+    <RoleShell role="driver"><Tabs backBehavior="history"
       screenOptions={screenOptions}
     >
       <Tabs.Screen

@@ -1,3 +1,4 @@
+import type { DataGuard } from './responseValidation';
 import axios from 'axios';
 import { requestErrorMessage } from '@utils/requestError';
 import Constants from 'expo-constants';
@@ -255,7 +256,7 @@ export function onSessionExpired(cb: SessionExpiredCallback) {
   return () => sessionExpiredCallbacks.delete(cb);
 }
 
-export function unwrapResponse<T>(response: ApiResponse<T>): T {
+export function unwrapResponse<T>(response: ApiResponse<T>, validate?: DataGuard): T {
   // TypeScript contracts do not validate JSON received at runtime.
   if (!response || typeof response !== 'object' || typeof response.success !== 'boolean') {
     throw new Error('The service returned an invalid response. Refresh and try again.');
@@ -265,6 +266,9 @@ export function unwrapResponse<T>(response: ApiResponse<T>): T {
   }
   if (!Object.prototype.hasOwnProperty.call(response, 'data') || response.data === undefined) {
     throw new Error('The service returned an incomplete response. Refresh and try again.');
+  }
+  if (validate && !validate(response.data)) {
+    throw Object.assign(new Error('The service returned incomplete information. Refresh and try again.'), { code: 'INVALID_RESPONSE' });
   }
   return response.data;
 }

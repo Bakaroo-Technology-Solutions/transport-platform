@@ -1,3 +1,6 @@
+import { usePortalQuery as useQuery } from '@hooks/usePortalQuery';
+import { useUnsavedChanges } from '@hooks/useUnsavedChanges';
+import { canShowCachedResource } from '@utils/requestError';
 import { LiveTripLayout } from '@components/LiveTripLayout';
 import { TripTrackingCard } from '@components/TripTrackingCard';
 import { isTrackableTrip } from '@utils/tripPresentation';
@@ -18,7 +21,7 @@ import { RequestError } from '@components/RequestError';
 import React from 'react';
 import { StyleSheet, View, Text, Alert } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { riderPortalApi } from '@api/riderPortalApi';
 import { AppBadge, AppButton, AppInput } from '@components/ui';
 import { LoadingState } from '@components/LoadingState';
@@ -37,24 +40,25 @@ export default function RiderRideDetailPage() {
   const router = useRouter();
   const qc = useQueryClient();
   const [reason, setReason] = React.useState('');
+  useUnsavedChanges(Boolean(reason.trim()));
 
   const { data: ride, isPending: isLoading, isError, error, refetch, isRefetching } = useQuery({
     queryKey: ['rider-ride', rideId],
     ...foregroundTripRefreshOptions,
-    queryFn: () => riderPortalApi.getRide(Number(rideId)),
+    queryFn: ({ signal }) => riderPortalApi.getRide(Number(rideId), signal),
     enabled: screenVisible && validRideId,
   });
 
   const trackingActive = !!ride && isTrackableTrip(ride.status) && trackingRequested;
   const location = useQuery({
     queryKey: ['rider-ride-location', rideId],
-    queryFn: () => riderPortalApi.getRideLocationSnapshot(Number(rideId)),
+    queryFn: ({ signal }) => riderPortalApi.getRideLocationSnapshot(Number(rideId), signal),
     enabled: screenVisible && trackingActive && !isError,
     ...foregroundTripRefreshOptions,
   });
   const history = useQuery({
     queryKey: ['rider-ride-location-history', rideId],
-    queryFn: () => riderPortalApi.getRideLocationHistory(Number(rideId)),
+    queryFn: ({ signal }) => riderPortalApi.getRideLocationHistory(Number(rideId), signal),
     enabled: screenVisible && trackingActive && !isError,
     ...foregroundTripRefreshOptions,
   });
@@ -85,7 +89,7 @@ export default function RiderRideDetailPage() {
 
   if (!validRideId) return <RequestError message="This trip link is invalid. Open a trip from your list." retryLabel="Back to trips" onRetry={() => router.replace("/(rider)/rides")} />;
   if (isLoading) return <LoadingState />;
-  if (!ride) return <RequestError error={error} onRetry={() => void refetch()} />;
+  if (!ride || (isError && !canShowCachedResource(error))) return <RequestError error={error} onRetry={() => void refetch()} />;
 
   const canCancel = CANCELLABLE.has(ride.status);
 

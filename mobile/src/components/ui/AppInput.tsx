@@ -119,7 +119,7 @@ export const AppInput = React.forwardRef<TextInput, AppInputProps>(function AppI
       </View>
       {(helperText || (showCount && maxLength)) ? (
         <View style={styles.helperRow}>
-          <Text accessibilityLiveRegion={error ? 'polite' : 'none'} style={[styles.helperBase, helperStyle]}>{helperText ?? ' '}</Text>
+          <Text accessibilityRole={error ? 'alert' : undefined} accessibilityLiveRegion={error ? 'polite' : 'none'} style={[styles.helperBase, helperStyle]}>{helperText ?? ' '}</Text>
           {showCount && maxLength ? (
             <Text style={styles.counterText}>
               {value.length}/{maxLength}

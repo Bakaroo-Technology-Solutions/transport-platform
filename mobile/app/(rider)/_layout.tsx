@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 export default function RiderLayout() {
   const screenOptions = useRoleTabOptions();
   return (
-    <RoleShell role="rider"><Tabs
+    <RoleShell role="rider"><Tabs backBehavior="history"
       screenOptions={screenOptions}
     >
       <Tabs.Screen

@@ -1,3 +1,4 @@
+import { usePortalQuery as useQuery } from '@hooks/usePortalQuery';
 import { tripStatusLabel } from '@utils/tripPresentation';
 import { RefreshNotice } from '@components/RefreshNotice';
 import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
@@ -6,7 +7,7 @@ import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
 import React from 'react';
 import { StyleSheet, FlatList, View, Text, useWindowDimensions } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+
 import { riderPortalApi } from '@api/riderPortalApi';
 import { AppBadge, AppCard } from '@components/ui';
 import { LoadingState } from '@components/LoadingState';
@@ -19,7 +20,7 @@ export default function GuardianRidersPage() {
   const isCompact = width < 380;
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['guardian-linked-riders'],
-    queryFn: () => riderPortalApi.getLinkedRiders(),
+    queryFn: ({ signal }) => riderPortalApi.getLinkedRiders(signal),
   });
 
   if (isLoading) return <LoadingState />;

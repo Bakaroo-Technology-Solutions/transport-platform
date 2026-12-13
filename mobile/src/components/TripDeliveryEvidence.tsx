@@ -1,8 +1,9 @@
+import { usePortalQuery as useQuery } from '@hooks/usePortalQuery';
 import { usePullToRefresh } from '@hooks/usePullToRefresh';
 import { Typography } from '@theme/tokens';
 import React from "react";
 import { View, Text, Alert } from "react-native";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { DeliverySignaturePad } from "./DeliverySignaturePad";
 import { requestErrorMessage } from "@utils/requestError";
 import { tripEvidenceApi, type DeliverySignature } from "@api/tripEvidenceApi";
@@ -33,7 +34,7 @@ export function TripDeliveryEvidence({
     qc = useQueryClient();
   const query = useQuery({
     queryKey: ["trip-delivery-evidence", rideId, driver, status],
-    queryFn: () => tripEvidenceApi.get(rideId, driver),
+    queryFn: ({ signal }) => tripEvidenceApi.get(rideId, driver, signal),
     enabled: visible && (driver || ["DROPPED_OFF", "COMPLETED"].includes(status)) && Number.isSafeInteger(rideId) && rideId > 0,
     ...foregroundTripRefreshOptions,
   });

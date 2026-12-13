@@ -1,3 +1,4 @@
+import { usePortalQuery as useQuery } from '@hooks/usePortalQuery';
 import { DetailRow as Row } from '@components/DetailRow';
 import { tripStatusLabel } from '@utils/tripPresentation';
 import { requestErrorMessage } from '@utils/requestError';
@@ -10,7 +11,7 @@ import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
 import React from 'react';
 import { StyleSheet, ScrollView, Text, useWindowDimensions } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+
 import { riderPortalApi } from '@api/riderPortalApi';
 import { LoadingState } from '@components/LoadingState';
 import { EmptyState } from '@components/EmptyState';
@@ -29,7 +30,7 @@ export default function GuardianProfilePage() {
 		refetch,
 	} = useQuery({
 		queryKey: ['guardian-profile'],
-		queryFn: () => riderPortalApi.getProfile(),
+		queryFn: ({ signal }) => riderPortalApi.getProfile(signal),
 	});
 
 	if (isLoading) return <LoadingState />;
@@ -47,7 +48,7 @@ export default function GuardianProfilePage() {
 			refreshControl={<ScreenRefreshControl onRefresh={refetch} />}
 		>
 			<AppCard style={styles.heroCard} noBorder>
-				<Text accessibilityRole="header" style={styles.heroName}>{profile ? `${profile.firstName} ${profile.lastName}` : 'Your account'}</Text>
+				<Text accessibilityRole="header" style={styles.heroName}>{profile ? [profile.firstName, profile.lastName].filter(Boolean).join(' ') || 'Your account' : 'Your account'}</Text>
 			</AppCard>
 
 			{isError && profile ? <RefreshNotice onRetry={() => void refetch()} /> : null}

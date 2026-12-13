@@ -1,3 +1,4 @@
+import { usePortalInfiniteQuery as useInfiniteQuery } from '@hooks/usePortalQuery';
 import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@auth/AuthContext';
@@ -5,7 +6,7 @@ import { mobileRoleGroup } from '@auth/access';
 import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
 import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { notificationsApi } from '@api/notificationsApi';
 import { AppBadge, AppButton, AppCard } from '@components/ui';
 import { EmptyState } from '@components/EmptyState';
@@ -20,7 +21,7 @@ export default function NotificationsScreen() {
   const { session } = useAuth();
   const group = mobileRoleGroup(session);
   const query = useInfiniteQuery({ queryKey: ['notifications'], initialPageParam: 0,
-    queryFn: ({ pageParam }) => notificationsApi.search({ page: pageParam, size: 20 }),
+    queryFn: ({ pageParam , signal}) => notificationsApi.search({ page: pageParam, size: 20 }, signal),
     getNextPageParam: last => last.page+1 < last.totalPages ? last.page+1 : undefined });
   const mark = useMutation({ mutationFn: (id: number | null) => id == null ? notificationsApi.markAllRead() : notificationsApi.markRead(id),
     onSuccess: () => client.invalidateQueries(),

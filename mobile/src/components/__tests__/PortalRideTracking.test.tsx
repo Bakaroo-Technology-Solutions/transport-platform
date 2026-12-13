@@ -39,7 +39,7 @@ it.each([
       expect(riderPortalApi.getRideLocationSnapshot).not.toHaveBeenCalled();
     } else {
       expect(screen.getByRole('button', { name: 'Refresh Tracking' })).toBeTruthy();
-      await waitFor(() => expect(riderPortalApi.getRideLocationSnapshot).toHaveBeenCalledWith(10));
+      await waitFor(() => expect(riderPortalApi.getRideLocationSnapshot).toHaveBeenCalledWith(10, expect.any(AbortSignal)));
     }
   } else {
     expect(screen.queryByRole('button', { name: 'Refresh Tracking' })).toBeNull();
@@ -70,7 +70,7 @@ it('fetches and shows the assigned driver location map when a guardian taps Trac
   expect(riderPortalApi.getRideLocationSnapshot).toHaveBeenCalledTimes(1);
   expect(await screen.findByLabelText('Rider and assigned driver')).toBeTruthy();
   await waitFor(() => expect(screen.UNSAFE_getByType(Polyline).props.coordinates).toHaveLength(2));
-  expect(riderPortalApi.getRideLocationHistory).toHaveBeenCalledWith(10);
+  expect(riderPortalApi.getRideLocationHistory).toHaveBeenCalledWith(10, expect.any(AbortSignal));
   expect(screen.queryByRole('button', { name: 'Show map' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Open in Maps' })).toBeNull();
   expect(screen.getByText(/Rider on board/)).toBeTruthy();
@@ -183,7 +183,7 @@ it('opens the live map from a rider tracking link', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } }); clients.push(client);
   render(<QueryClientProvider client={client}><RiderRideDetailPage /></QueryClientProvider>);
   expect(await screen.findByLabelText('Rider and assigned driver')).toBeTruthy();
-  expect(riderPortalApi.getRideLocationSnapshot).toHaveBeenCalledWith(10);
+  expect(riderPortalApi.getRideLocationSnapshot).toHaveBeenCalledWith(10, expect.any(AbortSignal));
   expect(screen.getByRole('button', { name: 'View trip details' })).toBeTruthy();
 });
 

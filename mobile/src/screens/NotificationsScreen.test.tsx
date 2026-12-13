@@ -24,7 +24,7 @@ it('loads older alerts instead of limiting users to the first page', async () =>
   mount(); await screen.findByText('Pickup update');
   fireEvent.press(screen.getByRole('button', { name: 'Load more alerts' }));
   await screen.findByText('Earlier alert');
-  expect(notificationsApi.search).toHaveBeenCalledWith({ page: 1, size: 20 });
+  expect(notificationsApi.search).toHaveBeenCalledWith({ page: 1, size: 20 }, expect.any(AbortSignal));
   expect(screen.queryByRole('button', { name: 'Load more alerts' })).toBeNull();
 });
 it('marks a specific alert read and refreshes the visible unread controls', async () => {

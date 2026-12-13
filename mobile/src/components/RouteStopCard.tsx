@@ -10,9 +10,10 @@ import type { DriverPortalRouteStopRecord } from '@api/driverPortalApi';
 interface RouteStopCardProps {
   stop: DriverPortalRouteStopRecord;
   isLast?: boolean;
+  isNext?: boolean;
 }
 
-export function RouteStopCard({ stop, isLast }: RouteStopCardProps) {
+export function RouteStopCard({ stop, isLast, isNext }: RouteStopCardProps) {
   const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.container}>
@@ -22,7 +23,7 @@ export function RouteStopCard({ stop, isLast }: RouteStopCardProps) {
       </View>
       <View style={[styles.content, isLast && styles.contentLast]}>
         <View style={styles.row}>
-          <Text style={styles.seq}>Stop {stop.stopSequence}</Text>
+          <Text accessibilityRole="header" style={styles.seq}>Stop {stop.stopSequence}{isNext ? ' · Next stop' : ''}</Text>
           <AppBadge status={stop.status} />
         </View>
         <Text style={styles.rider}>{stop.riderName}</Text>

@@ -101,7 +101,7 @@ it("never offers driver confirmation and explains the required independent app c
   expect(
     screen.queryByRole("button", { name: "Confirm rider was delivered" }),
   ).toBeNull();
-  expect(tripEvidenceApi.get).toHaveBeenCalledWith(10, true);
+  expect(tripEvidenceApi.get).toHaveBeenCalledWith(10, true, expect.any(AbortSignal));
 });
 it("does not load evidence while the screen is out of view", () => {
   mockVisible = false;

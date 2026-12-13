@@ -7,3 +7,9 @@ it('requests nonterminal statuses directly and keeps old pending confirmation ah
   expect(search).toHaveBeenCalledWith(expect.objectContaining({ status: 'DROPPED_OFF' }));
   for (const [filters] of search.mock.calls) expect(filters.status).not.toBe('COMPLETED');
 });
+
+it('places live operational work ahead of earlier scheduled assignments', async () => {
+  const search = jest.fn(async ({ status }: { status: string }) => ({ items: [{ id: status === 'ASSIGNED' ? 1 : 2, status, scheduledPickupAt: status === 'ASSIGNED' ? '2026-12-01T10:00:00' : '2026-12-12T10:00:00' }], page: 0, size: 3, totalPages: 1, totalElements: 1 }));
+  const result = await nextTripsPage(search, ['ASSIGNED', 'PICKED_UP']);
+  expect(result.items.map(trip => trip.status)).toEqual(['PICKED_UP', 'ASSIGNED']);
+});

@@ -1,3 +1,4 @@
+import { usePortalQuery as useQuery } from '@hooks/usePortalQuery';
 import { ScreenTabs } from '@components/ScreenTabs';
 import { formatDate } from '@utils/formatDate';
 import { DetailRow as Row } from '@components/DetailRow';
@@ -19,7 +20,7 @@ import {
   Text,
   useWindowDimensions,
 } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+
 import { useRouter } from 'expo-router';
 import { driverPortalApi } from '@api/driverPortalApi';
 import { LoadingState } from '@components/LoadingState';
@@ -44,7 +45,7 @@ export default function DriverProfilePage() {
     refetch,
   } = useQuery({
     queryKey: ['driver-profile'],
-    queryFn: () => driverPortalApi.getProfile(),
+    queryFn: ({ signal }) => driverPortalApi.getProfile(signal),
   });
 
   if (isLoading) return <LoadingState />;
@@ -63,7 +64,7 @@ export default function DriverProfilePage() {
     >
       <View style={styles.hero}>
         <Text accessibilityRole="header" style={styles.heroName}>
-          {profile ? `${profile.firstName} ${profile.lastName}` : 'Your account'}
+          {profile ? [profile.firstName, profile.lastName].filter(Boolean).join(' ') || 'Your account' : 'Your account'}
         </Text>
       </View>
 

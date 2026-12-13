@@ -16,10 +16,10 @@ export function RoleShell({ role, children }: { role: 'driver' | 'rider' | 'guar
   const page = segments[1] ?? 'index';
   const home = page === 'index';
   const detail = segments.length > 2 && segments[2] !== 'index';
-  const titles: Record<string, string> = { rides: detail ? 'Trip Details' : role === 'guardian' ? 'Riders’ Trips' : 'My Trips', routes: detail ? 'Route Manifest' : 'My Routes', profile: 'Profile', notifications: 'Alerts', compliance: 'Documents & Compliance', vehicle: 'My Vehicles', riders: 'Linked Riders', billing: 'Billing & Payments', payments: 'Earnings' };
+  const titles: Record<string, string> = { rides: detail ? 'Trip details' : role === 'guardian' ? 'Riders’ trips' : 'My trips', routes: detail ? 'Route manifest' : 'My routes', profile: 'Profile', notifications: 'Alerts', compliance: 'Documents & compliance', vehicle: 'My vehicles', riders: 'Linked riders', billing: 'Billing & payments', payments: 'Earnings' };
   const back = () => {
     if (router.canGoBack()) router.back();
-    else router.replace(`/(${role})` as never);
+    else router.replace((detail && ['rides', 'routes'].includes(page) ? `/(${role})/${page}` : `/(${role})`) as never);
   };
   if (!session || session.identity.mustChangePassword || mobileRoleGroup(session) !== `(${role})`) return <Redirect href={mobileDefaultRoute(session) as never} />;
   return <View style={[styles.shell, { backgroundColor: colors.secondaryDark }]}>

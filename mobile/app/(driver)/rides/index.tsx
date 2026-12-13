@@ -1,3 +1,4 @@
+import { usePortalInfiniteQuery as useInfiniteQuery } from '@hooks/usePortalQuery';
 import { RefreshNotice } from '@components/RefreshNotice';
 import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { RequestError } from '@components/RequestError';
@@ -5,7 +6,7 @@ import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
 import React from 'react';
 import { StyleSheet, FlatList, View, useWindowDimensions } from 'react-native';
-import { useInfiniteQuery } from '@tanstack/react-query';
+
 import { useRouter } from 'expo-router';
 import { driverPortalApi } from '@api/driverPortalApi';
 import { LoadingState } from '@components/LoadingState';
@@ -34,8 +35,8 @@ export default function DriverRidesPage() {
   const { data, isPending: isLoading, isError, hasNextPage, isFetchingNextPage, fetchNextPage, refetch } =
     useInfiniteQuery({
       queryKey: ['driver-rides'],
-      queryFn: ({ pageParam = 0 }) =>
-        driverPortalApi.searchRides({ page: pageParam, size: PAGE_SIZE, sortBy: 'scheduledPickupAt', sortDirection: 'ASC' }),
+      queryFn: ({ pageParam = 0 , signal}) =>
+        driverPortalApi.searchRides({ page: pageParam, size: PAGE_SIZE, sortBy: 'scheduledPickupAt', sortDirection: 'ASC' }, signal),
       getNextPageParam: (last, pages) =>
         last.page + 1 < last.totalPages ? pages.length : undefined,
       initialPageParam: 0,

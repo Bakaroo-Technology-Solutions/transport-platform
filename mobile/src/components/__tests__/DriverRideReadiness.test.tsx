@@ -62,16 +62,18 @@ it('sends the displayed status with an online transition to reject stale assignm
   await waitFor(() => expect(driverPortalApi.postRideAction).toHaveBeenCalledWith(10, 'driver-en-route', expect.any(String), 'ASSIGNED'));
 });
 it('saves a trip note and clears the draft only after success', async () => {
-  await openTrip(); fireEvent.changeText(screen.getByLabelText('Trip note'), '  Boarding completed safely.  ');
+  await openTrip(); fireEvent.press(screen.getByRole('button', { name: 'Trip notes' }));
+  fireEvent.changeText(screen.getByLabelText('Trip note'), '  Boarding completed safely.  ');
   fireEvent.press(screen.getByRole('button', { name: 'Save note' }));
   await waitFor(() => expect(driverPortalApi.addRideNote).toHaveBeenCalledWith(10, 'Boarding completed safely.'));
   await waitFor(() => expect(screen.getByLabelText('Trip note')).toHaveProp('value', ''));
 });
 it('retains the draft if the note cannot be saved', async () => {
   jest.mocked(driverPortalApi.addRideNote).mockRejectedValueOnce(new Error('Connection lost'));
-  await openTrip(); fireEvent.changeText(screen.getByLabelText('Trip note'), 'Please call dispatch.');
+  await openTrip(); fireEvent.press(screen.getByRole('button', { name: 'Trip notes' }));
+  fireEvent.changeText(screen.getByLabelText('Trip note'), 'Please call dispatch.');
   fireEvent.press(screen.getByRole('button', { name: 'Save note' }));
-  await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Note could not be saved', 'Connection lost'));
+  await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Note could not be saved', 'Your note is still here. Check your connection and try again.'));
   expect(screen.getByLabelText('Trip note')).toHaveProp('value', 'Please call dispatch.');
 });
 it('stops only this trip after drop-off', async () => {

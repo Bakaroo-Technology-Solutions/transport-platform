@@ -1,3 +1,4 @@
+import { UserFacingError } from '@utils/UserFacingError';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
@@ -11,7 +12,7 @@ function resolveSimulatorFallbackFlag() {
 }
 
 function storageUnavailable(): Error {
-  return new Error('We couldn’t securely save your sign-in. Try again. If this continues, contact your transport provider.');
+  return new UserFacingError('We couldn’t securely save your sign-in. Try again. If this continues, contact your transport provider.');
 }
 
 const allowSimulatorFallback = __DEV__ && resolveSimulatorFallbackFlag();

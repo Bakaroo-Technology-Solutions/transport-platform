@@ -1,3 +1,4 @@
+import { usePortalQuery as useQuery } from '@hooks/usePortalQuery';
 import { formatMoney } from '@utils/formatMoney';
 import { DetailRow } from '@components/DetailRow';
 import { tripStatusLabel } from '@utils/tripPresentation';
@@ -6,7 +7,7 @@ import { ScreenRefreshControl } from '@components/ScreenRefreshControl';
 import { formatDate } from '../../src/utils/formatDate';
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+
 import { driverPortalApi } from '@api/driverPortalApi';
 import { AppCard } from '@components/ui';
 import { EmptyState } from '@components/EmptyState';
@@ -38,8 +39,8 @@ export default function DriverPaymentsPage() {
     itemDetail: { fontFamily: Typography.fontBody, color: colors.textSecondary, fontSize: Typography.sizeSm, lineHeight: 20 },
     divider: { height: 1, backgroundColor: colors.border },
   }), []));
-  const payouts = useQuery({ queryKey: ['driver-payouts'], queryFn: driverPortalApi.getPayouts });
-  const payments = useQuery({ queryKey: ['driver-payments'], queryFn: driverPortalApi.getPayments });
+  const payouts = useQuery({ queryKey: ['driver-payouts'], queryFn: ({ signal }) => driverPortalApi.getPayouts(signal) });
+  const payments = useQuery({ queryKey: ['driver-payments'], queryFn: ({ signal }) => driverPortalApi.getPayments(signal) });
 
   if (payments.isLoading) return <LoadingState />;
   if (!payments.data) return <RequestError error={payments.error} onRetry={() => void payments.refetch()} />;

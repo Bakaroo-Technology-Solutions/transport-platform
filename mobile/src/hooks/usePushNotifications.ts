@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
-import { Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@auth/AuthContext';
 import { mobileRoleGroup } from '@auth/access';
@@ -12,15 +12,17 @@ import { getSessionValue, setSessionValue, deleteSessionValue } from '@auth/sess
 import { logClientEvent } from '@utils/clientTelemetry';
 
 const PUSH_TOKEN_KEY = 'device_push_token';
+let foregroundOwner: { tenantId: string | null | undefined; id: number } | null = null;
+export function mayPresentNotification(data: Record<string, unknown> | undefined, owner: typeof foregroundOwner) {
+  return !!owner && !!data && typeof data.tenantId === 'string' && data.tenantId === owner.tenantId
+    && Number.isSafeInteger(Number(data.recipientUserId)) && Number(data.recipientUserId) === owner.id;
+}
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-    shouldShowBanner: true,
-    shouldShowList: true,
-  }),
+  handleNotification: async notification => {
+    const allowed = mayPresentNotification(notification.request.content.data, foregroundOwner);
+    return { shouldShowAlert: allowed, shouldPlaySound: allowed, shouldSetBadge: allowed, shouldShowBanner: allowed, shouldShowList: allowed };
+  },
 });
 
 function resolveProjectId(): string | undefined {
@@ -116,7 +118,9 @@ export function usePushNotifications({ enabled = true }: { enabled?: boolean } =
     let active = true;
     const group = mobileRoleGroup(session);
     const portalUser = enabled && !!group && !session?.identity.mustChangePassword && !session?.identity.mfaEnrollmentRequired;
-    if (!portalUser) return;
+    if (!portalUser) { foregroundOwner = null; return; }
+    const owner = session!.identity;
+    foregroundOwner = owner;
 
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     if (portalUser) {
@@ -144,8 +148,8 @@ export function usePushNotifications({ enabled = true }: { enabled?: boolean } =
       void register(0);
     }
 
-    notificationListener.current = Notifications.addNotificationReceivedListener(() => {
-      void client.invalidateQueries();
+    notificationListener.current = Notifications.addNotificationReceivedListener(notification => {
+      if (mayPresentNotification(notification.request.content.data, owner)) void client.invalidateQueries();
     });
 
     const handleResponse = (response: Notifications.NotificationResponse) => {
@@ -157,18 +161,21 @@ export function usePushNotifications({ enabled = true }: { enabled?: boolean } =
       const key = `${session.identity.tenantId}:${session.identity.id}:${notificationId}`;
       if (handled.current.has(key)) return;
       const destination = notificationDestination(data, group!);
-      if (destination) {
-        handled.current.add(key);
-        if (handled.current.size > 100) handled.current.delete(handled.current.values().next().value!);
-        router.push(destination as never);
-        void Notifications.clearLastNotificationResponseAsync().catch(() => logClientEvent('warn', 'push.response.clear.failed'));
-      }
+      handled.current.add(key);
+      if (handled.current.size > 100) handled.current.delete(handled.current.values().next().value!);
+      if (destination) router.navigate(destination as never);
+      else Alert.alert('Alert unavailable', 'Open Alerts to check the latest updates.', [
+        { text: 'Close', style: 'cancel' },
+        { text: 'Open Alerts', onPress: () => router.navigate(`/${group}/notifications` as never) },
+      ]);
+      void Notifications.clearLastNotificationResponseAsync().catch(() => logClientEvent('warn', 'push.response.clear.failed'));
     };
     responseListener.current = Notifications.addNotificationResponseReceivedListener(handleResponse);
     void Notifications.getLastNotificationResponseAsync().then(response => { if (response) handleResponse(response); }).catch(() => { if (active) logClientEvent('warn', 'push.response.load.failed'); });
 
     return () => {
       active = false;
+      if (foregroundOwner === owner) foregroundOwner = null;
       if (retryTimer) clearTimeout(retryTimer);
       notificationListener.current?.remove();
       responseListener.current?.remove();

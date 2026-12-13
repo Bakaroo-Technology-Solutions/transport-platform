@@ -1,3 +1,7 @@
+import { Disclosure } from '@components/Disclosure';
+import { useSubmissionGuard } from '@hooks/useSubmissionGuard';
+import { requestErrorMessage } from '@utils/requestError';
+import { usePortalQuery as useQuery } from '@hooks/usePortalQuery';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { EmptyState } from '@components/EmptyState';
 import { DetailRow } from '@components/DetailRow';
@@ -12,8 +16,7 @@ import { DriverDocumentUploadForm, type DocumentMetadata } from '@components/Dri
 import { RequestError } from '@components/RequestError';
 import React, { useState } from 'react';
 import { Alert, Modal, StyleSheet, ScrollView, View, Text, useWindowDimensions } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
-import axios from 'axios';
+
 import * as DocumentPicker from 'expo-document-picker';
 import { driverPortalApi, type DriverPortalDocumentType } from '@api/driverPortalApi';
 import { AppBadge, AppButton } from '@components/ui';
@@ -28,17 +31,20 @@ export default function DriverCompliancePage() {
   const isCompact = width < 380 || fontScale > 1.2;
   const [documentPickerOpen, setDocumentPickerOpen] = useState(false);
   const [submittedDocumentName, setSubmittedDocumentName] = useState<string | null>(null);
+  const upload = useSubmissionGuard();
+  const [draftDirty, setDraftDirty] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [draft, setDraft] = useState<{ documentType: DriverPortalDocumentType; file: DocumentPicker.DocumentPickerAsset } | null>(null);
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['driver-compliance'],
-    queryFn: () => driverPortalApi.getComplianceSummary(),
+    queryFn: ({ signal }) => driverPortalApi.getComplianceSummary(signal),
   });
 
   if (isLoading) return <LoadingState />;
   if (isError && !data) return <RequestError error={error} onRetry={() => void refetch()} />;
 
   async function uploadDocument(documentType: DriverPortalDocumentType) {
+    if (!upload.begin()) return;
     try {
       setUploading(true);
       const result = await DocumentPicker.getDocumentAsync({
@@ -53,19 +59,17 @@ export default function DriverCompliancePage() {
         Alert.alert('File too large', 'Choose a PDF, JPEG, or PNG that is 10 MB or smaller.');
         return;
       }
+      setDraftDirty(false);
       setDraft({ documentType, file });
     } catch (error) {
-      const message = axios.isAxiosError(error)
-        ? error.response?.data?.error?.message ?? 'The document could not be submitted. Please try again.'
-        : 'The document could not be submitted. Please try again.';
-      Alert.alert('Upload failed', message);
+      Alert.alert('Upload failed', requestErrorMessage(error, 'The document could not be submitted. Try again.'));
     } finally {
-      setUploading(false);
+      setUploading(false); upload.end();
     }
   }
 
   async function submitDocument(metadata: DocumentMetadata) {
-    if (!draft || uploading) return;
+    if (!draft || !upload.begin()) return;
     setUploading(true);
     try {
       await driverPortalApi.uploadDocument({ documentType: draft.documentType, ...metadata,
@@ -74,10 +78,17 @@ export default function DriverCompliancePage() {
       setDraft(null);
       await refetch();
     } catch (error) {
-      Alert.alert('Upload failed', axios.isAxiosError(error)
-        ? error.response?.data?.error?.message ?? 'The document could not be submitted. Please try again.'
-        : 'The document could not be submitted. Please try again.');
-    } finally { setUploading(false); }
+      Alert.alert('Upload failed', requestErrorMessage(error, 'The document could not be submitted. Try again.'));
+    } finally { setUploading(false); upload.end(); }
+  }
+
+  function cancelDraft() {
+    if (uploading) return;
+    if (!draftDirty) { setDraft(null); return; }
+    Alert.alert('Discard document details?', 'Your entered details have not been submitted.', [
+      { text: 'Keep editing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: () => { setDraft(null); setDraftDirty(false); } },
+    ]);
   }
 
   function chooseDocumentType(documentType: DriverPortalDocumentType) {
@@ -143,16 +154,18 @@ export default function DriverCompliancePage() {
       {(data?.documents ?? []).length > 0 && (
         <>
           <Text accessibilityRole="header" style={styles.groupHeading}>Documents</Text>
-          {data?.documents.map((doc) => (
+          {[...(data?.documents ?? [])].sort((a, b) => b.id - a.id).map((doc) => (
             <View key={doc.id} style={styles.docCard}>
               <View style={styles.row}>
                 <Text style={styles.docType}>{tripStatusLabel(doc.documentType)}</Text>
                 <AppBadge status={doc.verificationStatus} />
               </View>
               <Text style={styles.docName}>{doc.fileName}</Text>
+              <Disclosure title="Document details" accessibilityLabel={`Details for ${tripStatusLabel(doc.documentType)} ${doc.fileName}`}>
               <DetailRow label="Document number" value={doc.documentNumber} />
               <DetailRow label="Issuing authority" value={doc.issuingAuthority} />
               <DetailRow label="Issued" value={formatDate(doc.issueDate)} />
+              </Disclosure>
               {doc.expiryDate ? (
                 <Text style={styles.expiry}>Expires: {formatDate(doc.expiryDate)}</Text>
               ) : null}
@@ -161,9 +174,9 @@ export default function DriverCompliancePage() {
         </>
       )}
       {!data?.documents?.length ? <EmptyState icon="file-document-outline" title="No documents submitted" description="Upload a document to send it for review." /> : null}
-      <Modal visible={draft !== null} animationType="slide" onRequestClose={() => !uploading && setDraft(null)}>
+      <Modal visible={draft !== null} animationType="slide" onRequestClose={cancelDraft}>
         {draft ? <DriverDocumentUploadForm fileName={draft.file.name} documentType={draft.documentType} uploading={uploading}
-          onCancel={() => setDraft(null)} onSubmit={submitDocument} /> : null}
+          onCancel={cancelDraft} onDirtyChange={setDraftDirty} onSubmit={submitDocument} /> : null}
       </Modal>
       <Modal transparent visible={documentPickerOpen} animationType="fade" onRequestClose={() => !uploading && setDocumentPickerOpen(false)}>
         <SafeAreaView style={styles.modalOverlay}>

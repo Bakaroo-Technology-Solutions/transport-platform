@@ -1,3 +1,4 @@
+import { usePortalQuery as useQuery } from '@hooks/usePortalQuery';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useBrandingColors } from '@theme/BrandingContext';
 import { RefreshNotice } from '@components/RefreshNotice';
@@ -7,7 +8,7 @@ import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
 import React from 'react';
 import { StyleSheet, FlatList, View, Text, TouchableOpacity } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+
 import { useRouter } from 'expo-router';
 import { driverPortalApi } from '@api/driverPortalApi';
 import { AppBadge } from '@components/ui';
@@ -22,7 +23,7 @@ export default function DriverRoutesPage() {
   const router = useRouter();
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['driver-routes'],
-    queryFn: () => driverPortalApi.searchRoutes({ size: 50, sortBy: 'routeDate', sortDirection: 'ASC' }),
+    queryFn: ({ signal }) => driverPortalApi.searchRoutes({ size: 50, sortBy: 'routeDate', sortDirection: 'ASC' }, signal),
   });
 
   const routes = data?.items ?? [];
@@ -49,7 +50,7 @@ export default function DriverRoutesPage() {
             </View>
             <Text style={styles.name}>{item.routeName}</Text>
             <Text style={styles.meta}>
-              {formatDate(item.routeDate)} · {item.linkedRideCount} {item.linkedRideCount === 1 ? 'trip' : 'trips'}
+              {formatDate(item.routeDate)}{Number.isInteger(item.linkedRideCount) ? ` · ${item.linkedRideCount} ${item.linkedRideCount === 1 ? 'trip' : 'trips'}` : ''}
             </Text>
             <View style={{ alignItems: 'flex-end' }}><MaterialCommunityIcons accessible={false} name="chevron-right" size={22} color={colors.primary} /></View>
           </TouchableOpacity>

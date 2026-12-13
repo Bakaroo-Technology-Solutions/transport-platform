@@ -1,9 +1,10 @@
+import { usePortalQuery as useQuery } from '@hooks/usePortalQuery';
 import { DetailRow } from './DetailRow';
 import { RefreshNotice } from './RefreshNotice';
 import { usePullToRefresh } from '@hooks/usePullToRefresh';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+
 import { driverPortalApi } from '@api/driverPortalApi';
 import { AppBadge, AppButton, AppCard } from './ui';
 import { EmptyState } from './EmptyState';
@@ -25,7 +26,7 @@ export function DriverVehicles({ showHeading = true }: { showHeading?: boolean }
     documentSection: { gap: Spacing.md, paddingTop: Spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
     sectionTitle: { fontFamily: Typography.fontBodyBold, fontSize: Typography.sizeMd, color: colors.textPrimary },
   }), []));
-  const query = useQuery({ queryKey: ['driver-vehicles'], queryFn: driverPortalApi.getVehicles });
+  const query = useQuery({ queryKey: ['driver-vehicles'], queryFn: ({ signal }) => driverPortalApi.getVehicles(signal) });
 
   const refresh = usePullToRefresh(() => query.refetch());
 

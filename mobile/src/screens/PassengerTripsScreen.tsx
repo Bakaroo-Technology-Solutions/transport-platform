@@ -1,3 +1,4 @@
+import { usePortalInfiniteQuery as useInfiniteQuery } from '@hooks/usePortalQuery';
 import { RefreshNotice } from '@components/RefreshNotice';
 import { TripRoute } from '@components/TripRoute';
 import { ScreenTabs } from '@components/ScreenTabs';
@@ -9,7 +10,7 @@ import { RequestError } from '@components/RequestError';
 import React from 'react';
 import { usePullToRefresh } from '@hooks/usePullToRefresh';
 import { StyleSheet, FlatList, View, Text, TouchableOpacity, RefreshControl, useWindowDimensions } from 'react-native';
-import { useInfiniteQuery } from '@tanstack/react-query';
+
 import { useRouter } from 'expo-router';
 import { riderPortalApi } from '@api/riderPortalApi';
 import type { RiderPortalRideRecord } from '@api/riderPortalApi';
@@ -34,13 +35,13 @@ export function PassengerTripsScreen({ role }: { role: 'rider' | 'guardian' }) {
     ...foregroundTripRefreshOptions,
     refetchInterval: segment === 'history' ? false : foregroundTripRefreshOptions.refetchInterval,
 		initialPageParam: 0,
-		queryFn: ({ pageParam }) =>
+		queryFn: ({ pageParam , signal}) =>
 			riderPortalApi.searchRides({
 				page: pageParam,
 				size: 20,
         view: segment === 'history' ? 'HISTORY' : 'UPCOMING',
 				sortBy: 'scheduledPickupAt', sortDirection: segment === 'history' ? 'DESC' : 'ASC',
-			}),
+			}, signal),
 		getNextPageParam: (last) => (last.page + 1 < last.totalPages ? last.page + 1 : undefined),
 	});
 

@@ -1,7 +1,10 @@
+import { UserFacingError } from './UserFacingError';
 /** Safe, actionable defaults for failures without a user-facing API message. */
 export function requestErrorMessage(error: unknown, fallback = 'Please try again. If this continues, contact your transport provider.'): string {
+  if (error instanceof UserFacingError) return error.message;
   const e = error as { config?: { url?: string }; response?: { status?: number; headers?: Record<string, unknown>; data?: { error?: { message?: unknown; details?: { fieldErrors?: Record<string, unknown>; retryAfterSeconds?: unknown } } } }; code?: string; message?: string } | null;
   const status = e?.response?.status;
+  if (e?.code === 'INVALID_RESPONSE') return 'The service returned incomplete information. Refresh and try again.';
   if (e?.code === 'ERR_CANCELED') return 'This request was cancelled. Open the screen again to continue.';
   if (e?.code === 'ECONNABORTED' || e?.code === 'ETIMEDOUT') return 'The request timed out. Check your connection and try again.';
   if (e?.code === 'ERR_NETWORK' || (!e?.response && e?.message === 'Network Error')) return 'You’re offline or the service can’t be reached. Check your connection and try again.';
@@ -27,4 +30,10 @@ export function requestErrorMessage(error: unknown, fallback = 'Please try again
   if (status === 429) return 'Too many requests. Wait a moment, then try again.';
   if (status === 400 || status === 422) return 'Check the information you entered and try again.';
   return fallback;
+}
+
+/** Revoked or removed resources must not retain a readable protected view. */
+export function canShowCachedResource(error: unknown) {
+  const status = (error as { response?: { status?: number } } | null)?.response?.status;
+  return ![401, 403, 404, 410].includes(status ?? 0);
 }

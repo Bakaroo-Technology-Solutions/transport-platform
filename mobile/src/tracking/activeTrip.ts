@@ -18,6 +18,7 @@ export const useTrackingState = create<{ rideId: number | null; lastSyncedAt: st
   rideId: null, lastSyncedAt: null, message: 'Tracking is off', active: false,
 }));
 let trackingGeneration = 0;
+let sharingSuspended = false;
 let foregroundBusy = false;
 let lastUploadedTimestamp = 0;
 let uploadTransition: Promise<void> = Promise.resolve();
@@ -62,7 +63,7 @@ function send(location: Location.LocationObject, trip: ActiveTrip, epoch: number
   return pending;
 }
 async function upload(location: Location.LocationObject, trip: ActiveTrip, epoch: number) {
-  if (epoch !== trackingGeneration || !sameTrip(await owner(), trip) || epoch !== trackingGeneration) return;
+  if (sharingSuspended || epoch !== trackingGeneration || !sameTrip(await owner(), trip) || epoch !== trackingGeneration) return;
   const age = locationAge(location?.timestamp);
   if (!location?.coords || !validCoordinates(location.coords.latitude, location.coords.longitude)
     || age == null || age >= LOCATION_STALE_MS) {
@@ -93,6 +94,7 @@ async function syncFailure(error: unknown, trip: ActiveTrip | null, epoch: numbe
   } else useTrackingState.setState({ message: 'Location sync unavailable. Check connection and permissions.' });
 }
 TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TASK, async ({ data, error }) => {
+  if (sharingSuspended) return;
   if (error) {
     useTrackingState.setState({ message: 'Background location is unavailable. Open the app and check location permissions.' });
     logClientEvent('warn', 'tracking.background.failed');
@@ -105,6 +107,7 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TASK, async ({ 
     trip = await owner();
     if (epoch !== trackingGeneration) return;
     if (!trip) { await stopTripTracking(); return; }
+    if ((await Location.getForegroundPermissionsAsync()).status !== 'granted') { await stopTripTracking(trip); return; }
     const ride = await driverPortalApi.getRide(trip.rideId);
     if (epoch !== trackingGeneration) return;
     if (!isTrackableTrip(ride.status)) { await stopTripTracking(trip); return; }
@@ -116,18 +119,23 @@ export async function stopTripTracking(expectedTrip?: ActiveTrip) {
   const epoch = trackingGeneration;
   if (expectedTrip && (!sameTrip(await storedTrip(), expectedTrip) || epoch !== trackingGeneration)) return;
   const stoppedAt = ++trackingGeneration;
+  sharingSuspended = true;
   lastUploadedTimestamp = 0;
   useTrackingState.setState({ rideId: null, active: false, message: 'Tracking is off', lastSyncedAt: null });
-  await deleteSessionValue(KEY);
-  await nativeUpdate(async () => {
-    if (stoppedAt === trackingGeneration && Platform.OS !== 'web' && await Location.hasStartedLocationUpdatesAsync(TASK)) await Location.stopLocationUpdatesAsync(TASK);
-  });
+  try { await deleteSessionValue(KEY); }
+  finally {
+    // Secure-storage failure must not skip native GPS cleanup or allow a late upload.
+    await nativeUpdate(async () => {
+      if (stoppedAt === trackingGeneration && Platform.OS !== 'web' && await Location.hasStartedLocationUpdatesAsync(TASK)) await Location.stopLocationUpdatesAsync(TASK);
+    });
+  }
 }
 export async function pauseTripTracking(expectedTrip?: ActiveTrip) {
   const epoch = trackingGeneration;
   const trip = expectedTrip ?? await owner();
   if (!trip || epoch !== trackingGeneration) return;
   const pausedAt = ++trackingGeneration;
+  sharingSuspended = true;
   useTrackingState.setState({
     rideId: trip.rideId,
     active: false,
@@ -151,10 +159,11 @@ export async function startTripTracking(trip: ActiveTrip) {
   if (epoch !== trackingGeneration || !isTrackableTrip(ride.status) || !await sessionMatches(trip)) return;
   const permission = await Location.requestForegroundPermissionsAsync();
   if (epoch !== trackingGeneration) return;
-  if (permission.status !== 'granted') { useTrackingState.setState({ rideId: trip.rideId, active: false, message: 'Location permission is required for trip tracking.' }); return; }
+  if (permission.status !== 'granted') { await stopTripTracking(); useTrackingState.setState({ rideId: trip.rideId, active: false, message: 'Location permission is required for trip tracking.' }); return; }
   if (epoch !== trackingGeneration || !await sessionMatches(trip)) return;
   await setSessionValue(KEY, JSON.stringify(trip));
   if (epoch !== trackingGeneration) return;
+  sharingSuspended = false;
   useTrackingState.setState({ rideId: trip.rideId, active: true, lastSyncedAt: null, message: 'Starting active trip location sharing.' });
   await refreshTripTracking();
   if (epoch !== trackingGeneration) return;
@@ -179,7 +188,7 @@ export async function startTripTracking(trip: ActiveTrip) {
   }
 }
 export async function refreshTripTracking() {
-  if (foregroundBusy || Platform.OS === 'web') return;
+  if (sharingSuspended || foregroundBusy || Platform.OS === 'web') return;
   foregroundBusy = true;
   const epoch = trackingGeneration;
   let trip: ActiveTrip | null = null;

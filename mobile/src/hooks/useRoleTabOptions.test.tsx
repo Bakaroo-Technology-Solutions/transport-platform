@@ -1,3 +1,5 @@
+jest.mock('expo-router', () => ({ useSegments: jest.fn(() => ['(driver)', 'index']), Tabs: {} }));
+import { useSegments } from 'expo-router';
 import { renderHook } from '@testing-library/react-native';
 import { useWindowDimensions } from 'react-native';
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: jest.fn() }));
@@ -11,3 +13,13 @@ it.each([[1, 70], [2, 86]])('supports text scale %s with a tab height of %s and 
   expect(options.tabBarAllowFontScaling).toBe(true);
 });
 type NativeTabOptions = { tabBarStyle: { height: number }; tabBarItemStyle: { minHeight: number }; tabBarAllowFontScaling: boolean };
+
+it('hides tabs in a trip detail and restores them on the list', () => {
+  jest.mocked(useWindowDimensions).mockReturnValue({ width: 320, height: 640, scale: 1, fontScale: 1 });
+  jest.mocked(useSegments).mockReturnValue(['(driver)', 'rides', '[rideId]']);
+  const { result, rerender } = renderHook(useRoleTabOptions);
+  expect((result.current as { tabBarStyle: { display?: string } }).tabBarStyle.display).toBe('none');
+  jest.mocked(useSegments).mockReturnValue(['(driver)', 'rides']);
+  rerender({});
+  expect((result.current as { tabBarStyle: { display?: string } }).tabBarStyle.display).toBeUndefined();
+});

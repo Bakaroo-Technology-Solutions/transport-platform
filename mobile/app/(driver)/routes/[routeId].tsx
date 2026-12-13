@@ -1,3 +1,6 @@
+import { isFinishedTrip } from '@utils/tripPresentation';
+import { usePortalQuery as useQuery } from '@hooks/usePortalQuery';
+import { canShowCachedResource } from '@utils/requestError';
 import { RefreshNotice } from '@components/RefreshNotice';
 import { AppCard } from '@components/ui';
 import { SectionHeader } from '@components/SectionHeader';
@@ -9,7 +12,7 @@ import { RequestError } from '@components/RequestError';
 import React from 'react';
 import { StyleSheet, ScrollView, View, Text } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+
 import { driverPortalApi } from '@api/driverPortalApi';
 import { AppBadge } from '@components/ui';
 import { RouteStopCard } from '@components/RouteStopCard';
@@ -25,14 +28,16 @@ export default function DriverRouteDetailPage() {
 
   const { data: route, isPending: isLoading, isError, error, refetch } = useQuery({
     queryKey: ['driver-route', routeId],
-    queryFn: () => driverPortalApi.getRoute(Number(routeId)),
+    queryFn: ({ signal }) => driverPortalApi.getRoute(Number(routeId), signal),
     enabled: validRouteId,
   });
 
   if (!validRouteId) return <RequestError message="This route link is invalid. Open a route from your list." retryLabel="Back to routes" onRetry={() => router.replace("/(driver)/routes")} />;
   if (isLoading) return <LoadingState />;
-  if (!route) return <RequestError error={error} onRetry={() => void refetch()} />;
+  if (!route || (isError && !canShowCachedResource(error))) return <RequestError error={error} onRetry={() => void refetch()} />;
 
+  const stops = [...route.stops].sort((a, b) => a.stopSequence - b.stopSequence || a.id - b.id);
+  const nextStop = stops.find(stop => !isFinishedTrip(stop.status));
   return (
     <ScrollView
       style={styles.container}
@@ -47,7 +52,7 @@ export default function DriverRouteDetailPage() {
         <AppBadge status={route.status} />
       </View>
       <Text style={styles.name}>{route.routeName}</Text>
-      <Text style={styles.meta}>{formatDate(route.routeDate)} · {route.linkedRideCount} {route.linkedRideCount === 1 ? 'trip' : 'trips'}</Text>
+      <Text style={styles.meta}>{formatDate(route.routeDate)} · {stops.length} {stops.length === 1 ? 'stop' : 'stops'}</Text>
       </AppCard>
 
       {route.manifestNotes ? (
@@ -59,8 +64,8 @@ export default function DriverRouteDetailPage() {
 
       <SectionHeader title="Stops" />
       {route.stops.length === 0 && <EmptyState title="No stops listed" description="Contact dispatch if your manifest is incomplete." />}
-      {route.stops.map((stop, i) => (
-        <RouteStopCard key={stop.id} stop={stop} isLast={i === route.stops.length - 1} />
+      {stops.map((stop, i) => (
+        <RouteStopCard key={stop.id} stop={stop} isNext={stop.id === nextStop?.id} isLast={i === stops.length - 1} />
       ))}
     </ScrollView>
   );

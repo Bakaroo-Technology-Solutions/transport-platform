@@ -1,3 +1,5 @@
+import { usePortalQuery as useQuery } from '@hooks/usePortalQuery';
+import { canShowCachedResource } from '@utils/requestError';
 import { RefreshNotice } from '@components/RefreshNotice';
 import { TripRoute } from '@components/TripRoute';
 import { DetailRow } from '@components/DetailRow';
@@ -15,7 +17,7 @@ import { RequestError } from '@components/RequestError';
 import React from 'react';
 import { StyleSheet, ScrollView, View, Text } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+
 import { riderPortalApi } from '@api/riderPortalApi';
 import { TripTrackingCard } from '@components/TripTrackingCard';
 import { AppBadge, AppButton, AppCard } from '@components/ui';
@@ -35,7 +37,7 @@ export default function GuardianRideDetailPage() {
 	const { data: ride, isPending: isLoading, isError, error, refetch, isRefetching } = useQuery({
 		queryKey: ['guardian-ride-detail', rideId],
     ...foregroundTripRefreshOptions,
-		queryFn: () => riderPortalApi.getRide(Number(rideId)),
+		queryFn: ({ signal }) => riderPortalApi.getRide(Number(rideId), signal),
 		enabled: screenVisible && validRideId,
 	});
 
@@ -48,14 +50,14 @@ export default function GuardianRideDetailPage() {
     isError: locationError,
 	} = useQuery({
 		queryKey: ['guardian-ride-location', rideId],
-		queryFn: () => riderPortalApi.getRideLocationSnapshot(Number(rideId)),
+		queryFn: ({ signal }) => riderPortalApi.getRideLocationSnapshot(Number(rideId), signal),
 		enabled: screenVisible && trackingActive && !isError,
     ...foregroundTripRefreshOptions,
 	});
 
   const { data: locationHistory, refetch: refetchHistory, isFetching: historyRefreshing, isError: historyError } = useQuery({
     queryKey: ['guardian-ride-location-history', rideId],
-    queryFn: () => riderPortalApi.getRideLocationHistory(Number(rideId)),
+    queryFn: ({ signal }) => riderPortalApi.getRideLocationHistory(Number(rideId), signal),
     enabled: screenVisible && trackingActive && !isError,
     ...foregroundTripRefreshOptions,
   });
@@ -70,7 +72,7 @@ export default function GuardianRideDetailPage() {
 
   if (!validRideId) return <RequestError message="This trip link is invalid. Open a trip from your list." retryLabel="Back to trips" onRetry={() => router.replace("/(guardian)/rides")} />;
 	if (isLoading) return <LoadingState />;
-  if (!ride) return <RequestError error={error} onRetry={() => void refetch()} />;
+  if (!ride || (isError && !canShowCachedResource(error))) return <RequestError error={error} onRetry={() => void refetch()} />;
 
 	const details = (
 		<ScrollView

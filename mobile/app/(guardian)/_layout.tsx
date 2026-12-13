@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 export default function GuardianLayout() {
   const screenOptions = useRoleTabOptions();
   return (
-    <RoleShell role="guardian"><Tabs
+    <RoleShell role="guardian"><Tabs backBehavior="history"
       screenOptions={screenOptions}
     >
       <Tabs.Screen name="billing" options={{ href: null }} />

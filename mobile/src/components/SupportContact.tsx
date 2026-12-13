@@ -1,6 +1,7 @@
+import { usePortalQuery as useQuery } from '@hooks/usePortalQuery';
 import { Spacing, Typography } from '@theme/tokens';
 import { Alert, Linking, Text } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+
 import { useAuth } from '@auth/AuthContext';
 import { runtimeApi } from '@api/runtimeApi';
 import { AppButton, AppCard } from './ui';

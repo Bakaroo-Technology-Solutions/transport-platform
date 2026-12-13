@@ -1,3 +1,5 @@
+import { rideActions, payouts } from './responseValidation';
+import { compliance, document, earnings, fields, list, location, number, optional, page, profile, route, routeDetail, trip, vehicle } from './responseValidation';
 import { apiClient, unwrapResponse } from './client';
 import type { PageResponse } from './types';
 
@@ -234,36 +236,36 @@ export interface DriverPortalVehicleRecord {
 }
 
 export const driverPortalApi = {
-  async getVehicles() {
-    const response = await apiClient.get('/portal/driver/vehicles');
-    return unwrapResponse<DriverPortalVehicleRecord[]>(response.data);
+  async getVehicles(signal?: AbortSignal) {
+    const response = await apiClient.get('/portal/driver/vehicles', { signal });
+    return unwrapResponse<DriverPortalVehicleRecord[]>(response.data, list(vehicle));
   },
-  async getRideActions() {
-    return unwrapResponse<Record<string, { action: DriverRideAction; label: string }>>((await apiClient.get('/runtime/ride-actions')).data);
+  async getRideActions(signal?: AbortSignal) {
+    return unwrapResponse<Record<string, { action: DriverRideAction; label: string }>>((await apiClient.get('/runtime/ride-actions', { signal })).data, rideActions);
   },
-  async getDashboard() {
-    const r = await apiClient.get(`${base}/dashboard`);
-    return unwrapResponse<DriverPortalDashboardRecord>(r.data);
+  async getDashboard(signal?: AbortSignal) {
+    const r = await apiClient.get(`${base}/dashboard`, { signal });
+    return unwrapResponse<DriverPortalDashboardRecord>(r.data, fields({ ridesToday: number, assignedRides: number, activeRoutesToday: number, unresolvedComplianceIssues: number }));
   },
-  async getPayouts() {
+  async getPayouts(signal?: AbortSignal) {
     return unwrapResponse<{ approvedEarnings: number; paidAmount: number; outstanding: number; currency: string;
-      payouts: { id: number; amount: number; paidOn: string; reference: string; reversed: boolean }[] }>((await apiClient.get('/portal/driver/payouts')).data);
+      payouts: { id: number; amount: number; paidOn: string; reference: string; reversed: boolean }[] }>((await apiClient.get('/portal/driver/payouts', { signal })).data, payouts);
   },
-  async getPayments() {
-    const r = await apiClient.get(`${base}/payments`);
-    return unwrapResponse<DriverEarningsSummaryRecord>(r.data);
+  async getPayments(signal?: AbortSignal) {
+    const r = await apiClient.get(`${base}/payments`, { signal });
+    return unwrapResponse<DriverEarningsSummaryRecord>(r.data, earnings);
   },
-  async getProfile() {
-    const r = await apiClient.get(`${base}/profile`);
-    return unwrapResponse<DriverPortalProfileRecord>(r.data);
+  async getProfile(signal?: AbortSignal) {
+    const r = await apiClient.get(`${base}/profile`, { signal });
+    return unwrapResponse<DriverPortalProfileRecord>(r.data, profile);
   },
   async updateProfile(payload: DriverPortalProfilePayload) {
     const r = await apiClient.put(`${base}/profile`, payload);
-    return unwrapResponse<DriverPortalProfileRecord>(r.data);
+    return unwrapResponse<DriverPortalProfileRecord>(r.data, profile);
   },
-  async getComplianceSummary() {
-    const r = await apiClient.get(`${base}/compliance`);
-    return unwrapResponse<DriverPortalComplianceSummaryRecord>(r.data);
+  async getComplianceSummary(signal?: AbortSignal) {
+    const r = await apiClient.get(`${base}/compliance`, { signal });
+    return unwrapResponse<DriverPortalComplianceSummaryRecord>(r.data, compliance);
   },
   async uploadDocument(payload: DriverPortalDocumentUploadPayload) {
     const formData = new FormData();
@@ -280,29 +282,29 @@ export const driverPortalApi = {
     const r = await apiClient.post(`${base}/documents`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
-    return unwrapResponse<DriverPortalDocumentRecord>(r.data);
+    return unwrapResponse<DriverPortalDocumentRecord>(r.data, document);
   },
-  async searchRides(params?: Record<string, unknown>) {
-    const r = await apiClient.get(`${base}/rides`, { params });
-    return unwrapResponse<PageResponse<DriverPortalRideSummaryRecord>>(r.data);
+  async searchRides(params?: Record<string, unknown>, signal?: AbortSignal) {
+    const r = await apiClient.get(`${base}/rides`, { params , signal});
+    return unwrapResponse<PageResponse<DriverPortalRideSummaryRecord>>(r.data, page(trip));
   },
-  async getRide(rideId: number) {
-    const r = await apiClient.get(`${base}/rides/${rideId}`);
-    return unwrapResponse<DriverPortalRideDetailRecord>(r.data);
+  async getRide(rideId: number, signal?: AbortSignal) {
+    const r = await apiClient.get(`${base}/rides/${rideId}`, { signal });
+    return unwrapResponse<DriverPortalRideDetailRecord>(r.data, trip);
   },
-  async getRideLocationHistory(rideId: number) {
-    const r = await apiClient.get(`${base}/rides/${rideId}/location-history`);
-    return unwrapResponse<DriverRideLocationSnapshotRecord[]>(r.data);
+  async getRideLocationHistory(rideId: number, signal?: AbortSignal) {
+    const r = await apiClient.get(`${base}/rides/${rideId}/location-history`, { signal });
+    return unwrapResponse<DriverRideLocationSnapshotRecord[]>(r.data, list(location));
   },
-  async getRideLocationSnapshot(rideId: number) {
-    const r = await apiClient.get(`${base}/rides/${rideId}/location-snapshot`);
-    return unwrapResponse<DriverRideLocationSnapshotRecord | null>(r.data);
+  async getRideLocationSnapshot(rideId: number, signal?: AbortSignal) {
+    const r = await apiClient.get(`${base}/rides/${rideId}/location-snapshot`, { signal });
+    return unwrapResponse<DriverRideLocationSnapshotRecord | null>(r.data, optional(location));
   },
   async postRideAction(rideId: number, action: DriverRideAction, idempotencyKey: string, expectedStatus?: string, occurredAt?: string) {
     const r = await apiClient.post(`${base}/rides/${rideId}/actions/${action}`, undefined, {
       headers: { ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}), ...(expectedStatus ? { 'X-Expected-Ride-Status': expectedStatus } : {}), ...(occurredAt ? { 'X-Occurred-At': occurredAt } : {}) },
     });
-    return unwrapResponse<DriverPortalRideDetailRecord>(r.data);
+    return unwrapResponse<DriverPortalRideDetailRecord>(r.data, trip);
   },
   async captureRideLocationSnapshot(rideId: number, payload: DriverLocationSnapshotPayload) {
     const r = await apiClient.post(`${base}/rides/${rideId}/location-snapshots`, payload);
@@ -310,18 +312,18 @@ export const driverPortalApi = {
   },
   async addRideNote(rideId: number, note: string) {
     const r = await apiClient.post(`${base}/rides/${rideId}/notes`, { note });
-    return unwrapResponse<DriverPortalRideDetailRecord>(r.data);
+    return unwrapResponse<DriverPortalRideDetailRecord>(r.data, trip);
   },
-  async searchRoutes(params?: Record<string, unknown>) {
-    const r = await apiClient.get(`${base}/routes`, { params });
-    return unwrapResponse<PageResponse<DriverPortalRouteSummaryRecord>>(r.data);
+  async searchRoutes(params?: Record<string, unknown>, signal?: AbortSignal) {
+    const r = await apiClient.get(`${base}/routes`, { params , signal});
+    return unwrapResponse<PageResponse<DriverPortalRouteSummaryRecord>>(r.data, page(route));
   },
-  async getRoute(routeId: number) {
-    const r = await apiClient.get(`${base}/routes/${routeId}`);
-    return unwrapResponse<DriverPortalRouteDetailRecord>(r.data);
+  async getRoute(routeId: number, signal?: AbortSignal) {
+    const r = await apiClient.get(`${base}/routes/${routeId}`, { signal });
+    return unwrapResponse<DriverPortalRouteDetailRecord>(r.data, routeDetail);
   },
-  async getDocuments() {
-    const r = await apiClient.get(`${base}/documents`);
-    return unwrapResponse<DriverPortalDocumentRecord[]>(r.data);
+  async getDocuments(signal?: AbortSignal) {
+    const r = await apiClient.get(`${base}/documents`, { signal });
+    return unwrapResponse<DriverPortalDocumentRecord[]>(r.data, list(document));
   },
 };

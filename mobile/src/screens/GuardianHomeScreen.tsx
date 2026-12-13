@@ -1,9 +1,10 @@
+import { usePortalInfiniteQuery as useInfiniteQuery, usePortalQuery as useQuery } from '@hooks/usePortalQuery';
 import { TripRoute } from '@components/TripRoute';
 import { nextTripsPage, passengerNextStatuses } from '@api/nextTrips';
 import React from 'react';
 import { usePullToRefresh } from '@hooks/usePullToRefresh';
 import { RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+
 import { useRouter } from 'expo-router';
 import { guardianActiveRidesPage } from '@api/guardianHomeApi';
 import { riderPortalApi } from '@api/riderPortalApi';
@@ -31,7 +32,7 @@ export function PassengerTripHomeScreen({ role }: { role: 'rider' | 'guardian' }
   const stacked = width < (role === 'rider' ? 480 : 380) || fontScale > 1.2;
   const active = useInfiniteQuery({
     queryKey: [`${role}-active-rides`],
-    queryFn: ({ pageParam }) => guardianActiveRidesPage(pageParam),
+    queryFn: ({ pageParam, signal }) => guardianActiveRidesPage(pageParam, signal),
     initialPageParam: 0,
     getNextPageParam: last => last.page + 1 < last.totalPages ? last.page + 1 : undefined,
     enabled: visible,
@@ -40,7 +41,7 @@ export function PassengerTripHomeScreen({ role }: { role: 'rider' | 'guardian' }
   });
   const trips = useQuery({
     queryKey: [`${role}-next-rides`],
-    queryFn: () => nextTripsPage(riderPortalApi.searchRides, passengerNextStatuses),
+    queryFn: ({ signal }) => nextTripsPage(riderPortalApi.searchRides, passengerNextStatuses, signal),
     enabled: visible,
     ...foregroundTripRefreshOptions,
   });

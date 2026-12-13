@@ -4,7 +4,7 @@ import * as Notifications from 'expo-notifications';
 import { registerForPushNotifications, usePushNotifications, notificationDestination } from './usePushNotifications';
 import { pushNotificationsApi } from '@api/pushNotificationsApi';
 import { logClientEvent } from '@utils/clientTelemetry';
-const mockRouter = { push: jest.fn() };
+const mockRouter = { navigate: jest.fn() };
 const mockSession = { identity: { id: 7, tenantId: 'tenant-a', mustChangePassword: false, roles: ['ROLE_GUARDIAN'] } };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 jest.mock('@auth/AuthContext', () => ({ useAuth: () => ({ session: mockSession }) }));
@@ -84,11 +84,11 @@ it('deduplicates a cold-start notification and checks its recipient before navig
  jest.mocked(Notifications.getLastNotificationResponseAsync).mockResolvedValueOnce(response);
  renderHook(() => usePushNotifications());
  await act(async () => {});
- expect(mockRouter.push).toHaveBeenCalledTimes(1);
+ expect(mockRouter.navigate).toHaveBeenCalledTimes(1);
  const callback = jest.mocked(Notifications.addNotificationResponseReceivedListener).mock.calls[0][0];
  act(() => callback(response));
  act(() => callback({ notification: { request: { ...response.notification.request, identifier: 'other', content: { data: { tenantId: 'other', recipientUserId: 7, rideId: 10 } } } } } as never));
- expect(mockRouter.push).toHaveBeenCalledTimes(1);
+ expect(mockRouter.navigate).toHaveBeenCalledTimes(1);
 });
 
 it('deduplicates repeated deliveries of the same server notification even after another alert', async () => {
@@ -101,5 +101,13 @@ it('deduplicates repeated deliveries of the same server notification even after 
  act(() => callback(response('delivery-a', 100)));
  act(() => callback(response('delivery-b', 101)));
  act(() => callback(response('delivery-c', 100)));
- expect(mockRouter.push).toHaveBeenCalledTimes(2);
+ expect(mockRouter.navigate).toHaveBeenCalledTimes(2);
+});
+
+it('does not present another tenant’s or signed-out user’s foreground alert', () => {
+  const { mayPresentNotification } = jest.requireActual('./usePushNotifications');
+  expect(mayPresentNotification({ tenantId: 'tenant-a', recipientUserId: 7 }, { tenantId: 'tenant-a', id: 7 })).toBe(true);
+  expect(mayPresentNotification({ tenantId: 'tenant-b', recipientUserId: 7 }, { tenantId: 'tenant-a', id: 7 })).toBe(false);
+  expect(mayPresentNotification({ tenantId: 'tenant-a', recipientUserId: 8 }, { tenantId: 'tenant-a', id: 7 })).toBe(false);
+  expect(mayPresentNotification({ tenantId: 'tenant-a', recipientUserId: 7 }, null)).toBe(false);
 });

@@ -1,11 +1,13 @@
 import type { ComponentProps } from 'react';
 import { useWindowDimensions } from 'react-native';
-import { Tabs } from 'expo-router';
+import { Tabs, useSegments } from 'expo-router';
 import { useBrandingColors } from '@theme/BrandingContext';
 import { Radius, Typography } from '@theme/tokens';
 
 /** One tab treatment for every portal, with room for accessibility text sizes. */
 export function useRoleTabOptions(): ComponentProps<typeof Tabs>['screenOptions'] {
+  const segments = useSegments() as readonly string[];
+  const focusedDetails = ['rides', 'routes'].includes(segments[1]) && !!segments[2] && segments[2] !== 'index';
   const colors = useBrandingColors();
   const { fontScale } = useWindowDimensions();
   return {
@@ -19,6 +21,7 @@ export function useRoleTabOptions(): ComponentProps<typeof Tabs>['screenOptions'
     tabBarItemStyle: { borderRadius: Radius.md, marginHorizontal: 3, minHeight: 48 },
     tabBarInactiveTintColor: colors.textSecondary,
     tabBarStyle: {
+      ...(focusedDetails ? { display: 'none' as const } : {}),
       backgroundColor: colors.surface,
       borderTopColor: colors.border,
       borderTopWidth: 0.5,

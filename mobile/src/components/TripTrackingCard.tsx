@@ -1,3 +1,5 @@
+import { DetailSheet } from './DetailSheet';
+import { useReducedMotion } from '@hooks/useReducedMotion';
 import { DetailRow as Row } from './DetailRow';
 import { locationAge, validCoordinates, LOCATION_STALE_MS } from '@utils/locationQuality';
 import { travelledPathSegments, travelledPathRegion, type TravelledPoint } from '@utils/travelledPath';
@@ -53,6 +55,7 @@ export function TripTrackingCard({
   autoShowMap = false,
   mapOnly = false,
 }: TripTrackingCardProps) {
+  const reducedMotion = useReducedMotion();
   const styles = useThemedStyles(createStyles);
   const mapRef = useRef<MapView>(null);
   const [mapReady, setMapReady] = useState(false);
@@ -130,14 +133,14 @@ export function TripTrackingCard({
           </MapView>
           <View style={styles.mapRefresh}>
             {hasMapLocation ? <AppButton label="Recenter" variant="outlined" size="sm" disabled={!mapReady}
-              onPress={() => mapRef.current?.animateToRegion(mapRegion, 250)} /> : null}
+              onPress={() => mapRef.current?.animateToRegion(mapRegion, reducedMotion ? 0 : 250)} /> : null}
             {refreshControl}
           </View>
           </View>
   );
   if (mapOnly) return <View style={styles.fullMap}>
     {map}
-    <View style={styles.mapNotice} pointerEvents="none">
+    <View style={styles.mapNotice}>
       <Text accessibilityRole={error ? 'alert' : 'text'} style={styles.emptyText}>{error
         ? 'Location unavailable. Refresh to retry.'
         : !snapshot ? 'Waiting for the driver’s first location update.'
@@ -145,7 +148,16 @@ export function TripTrackingCard({
         : age == null || age >= LOCATION_STALE_MS ? freshness
         : riderPickedUp ? 'Rider on board · Last reported driver location' : 'Latest reported driver location'}</Text>
       {historyError ? <Text style={styles.emptyText}>Recorded path unavailable. Refresh to retry.</Text> : null}
+      <AppButton label="Location details" variant="ghost" size="sm" onPress={() => setDetails(true)} />
     </View>
+    {details ? <DetailSheet visible title="Location details" onClose={() => setDetails(false)}>
+      <Row label="Updated" value={age == null || !snapshot ? 'Unavailable' : new Date(snapshot.capturedAt).toLocaleString()} />
+      <Row label="Location" value={validLocation && snapshot ? `${snapshot.latitude.toFixed(6)}, ${snapshot.longitude.toFixed(6)}` : 'Unavailable'} />
+      <Text style={styles.emptyText}>{freshness}</Text>
+      {pickupAddress ? <Row label="Pickup" value={pickupAddress} /> : null}
+      {dropoffAddress ? <Row label="Drop-off" value={dropoffAddress} /> : null}
+      {error ? <Text accessibilityRole="alert" style={styles.emptyText}>Location updates are unavailable. Refresh to retry.</Text> : null}
+    </DetailSheet> : null}
   </View>;
 
   return (

@@ -1,10 +1,12 @@
+let mockReducedMotion = false;
+jest.mock('@hooks/useReducedMotion', () => ({ useReducedMotion: () => mockReducedMotion }));
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native';
 import MapView, { Marker, Polyline, UrlTile } from 'react-native-maps';
 import { TripTrackingCard } from '../TripTrackingCard';
 
 const { mockAnimateToRegion } = jest.requireActual('react-native-maps');
-beforeEach(() => mockAnimateToRegion.mockClear());
+beforeEach(() => { mockReducedMotion = false; mockAnimateToRegion.mockClear(); });
 afterEach(() => { cleanup(); jest.restoreAllMocks(); });
 
 it('uses the native street map without third-party tile overlays and keeps the driver pin accurate', () => {
@@ -106,4 +108,12 @@ it('positions the camera once when the first valid location arrives after map re
   view.rerender(<TripTrackingCard autoShowMap snapshot={{ latitude: 35, longitude: -80, capturedAt: new Date().toISOString() }} />);
   expect(mockAnimateToRegion).toHaveBeenCalledTimes(1);
   expect(mockAnimateToRegion).toHaveBeenCalledWith(expect.objectContaining({ latitude: 35, longitude: -80 }), 0);
+});
+
+it('recenters without animation when reduced motion is enabled', () => {
+  mockReducedMotion = true;
+  render(<TripTrackingCard autoShowMap snapshot={{ latitude: 35, longitude: -80, capturedAt: new Date().toISOString() }} />);
+  fireEvent(screen.UNSAFE_getByType(MapView), 'mapReady');
+  fireEvent.press(screen.getByRole('button', { name: 'Recenter' }));
+  expect(mockAnimateToRegion).toHaveBeenLastCalledWith(expect.any(Object), 0);
 });

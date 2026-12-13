@@ -1,3 +1,4 @@
+import { usePortalQuery as useQuery } from '@hooks/usePortalQuery';
 import { formatMoney as money } from '@utils/formatMoney';
 import { DetailRow } from '@components/DetailRow';
 import { screenPresentation } from '@theme/screenPresentation';
@@ -10,8 +11,8 @@ import { Pagination } from '@components/Pagination';
 import { RequestError } from '@components/RequestError';
 import { SupportContact } from '@components/SupportContact';
 import React from 'react';
-import { StyleSheet, Share, ScrollView, View, Text, useWindowDimensions } from 'react-native';
-import { useQuery } from '@tanstack/react-query';
+import { Alert, StyleSheet, Share, ScrollView, View, Text, useWindowDimensions } from 'react-native';
+
 import { riderPortalApi } from '@api/riderPortalApi';
 import { AppBadge, AppCard, AppButton } from '@components/ui';
 import { LoadingState } from '@components/LoadingState';
@@ -24,8 +25,8 @@ export default function RiderBillingPage() {
   const styles = useThemedStyles(createStyles);
   const [selectedInvoice, setSelectedInvoice] = React.useState<number | null>(null);
   const [selectedPayment, setSelectedPayment] = React.useState<number | null>(null);
-  const detail = useQuery({ queryKey: ['invoice-detail', selectedInvoice], queryFn: () => riderPortalApi.invoiceDetail(selectedInvoice!), enabled: selectedInvoice != null });
-  const receipt = useQuery({ queryKey: ['payment-receipt', selectedPayment], queryFn: () => riderPortalApi.paymentReceipt(selectedPayment!), enabled: selectedPayment != null });
+  const detail = useQuery({ queryKey: ['invoice-detail', selectedInvoice], queryFn: ({ signal }) => riderPortalApi.invoiceDetail(selectedInvoice!, signal), enabled: selectedInvoice != null });
+  const receipt = useQuery({ queryKey: ['payment-receipt', selectedPayment], queryFn: ({ signal }) => riderPortalApi.paymentReceipt(selectedPayment!, signal), enabled: selectedPayment != null });
   const [invoicePage, setInvoicePage] = React.useState(0);
   const [paymentPage, setPaymentPage] = React.useState(0);
   const { width } = useWindowDimensions();
@@ -33,12 +34,12 @@ export default function RiderBillingPage() {
   const { data: inv, isLoading: invLoading, isError: invError, refetch: refetchInv } =
     useQuery({
       queryKey: ['rider-invoices', invoicePage],
-      queryFn: () => riderPortalApi.searchInvoices({ size: 20, page: invoicePage }),
+      queryFn: ({ signal }) => riderPortalApi.searchInvoices({ size: 20, page: invoicePage }, signal),
     });
 
   const { data: pay, isLoading: payLoading, isError: payError, refetch: refetchPay } = useQuery({
     queryKey: ['rider-payments', paymentPage],
-    queryFn: () => riderPortalApi.searchPayments({ size: 20, page: paymentPage }),
+    queryFn: ({ signal }) => riderPortalApi.searchPayments({ size: 20, page: paymentPage }, signal),
   });
 
 
@@ -72,7 +73,7 @@ export default function RiderBillingPage() {
           </> : null}
           {selectedPayment != null && receipt.data ? <>
             <AppCard style={styles.detailCard}><Text style={styles.detailTitle}>{receipt.data.paymentNumber}</Text><AppBadge status={receipt.data.status} /><Text style={styles.amount}>{money(receipt.data.amount, receipt.data.currency)}</Text><DetailRow label="Invoice" value={receipt.data.invoiceNumber} /><DetailRow label="Date" value={formatDate(receipt.data.paymentDate)} /><DetailRow label="Method" value={receipt.data.paymentMethod.replace(/_/g, ' ')} /></AppCard>
-            <AppButton label="Share payment record" leftIcon="share-variant-outline" onPress={() => { const value = receipt.data!; void Share.share({ message: `Payment record ${value.paymentNumber}\nInvoice ${value.invoiceNumber}\n${value.paymentDate}\n${money(value.amount, value.currency)}\nStatus: ${value.status}` }).catch(() => undefined); }} />
+            <AppButton label="Share payment record" leftIcon="share-variant-outline" onPress={() => { const value = receipt.data!; void Share.share({ message: `Payment record ${value.paymentNumber}\nInvoice ${value.invoiceNumber}\n${value.paymentDate}\n${money(value.amount, value.currency)}\nStatus: ${value.status}` }).catch(() => Alert.alert('Couldn’t share record', 'Try again or contact your transport provider.')); }} />
           </> : null}
           <SupportContact />
       </DetailSheet>

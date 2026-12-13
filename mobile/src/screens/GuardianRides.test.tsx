@@ -60,10 +60,10 @@ it('uses separate server-filtered rider pages and opens tracking inside the ride
   renderRides(true);
   fireEvent.press(await screen.findByRole('button', { name: 'Track trip ACTIVE-TRIP' }));
   expect(mockPush).toHaveBeenCalledWith('/(rider)/rides/1?track=1');
-  expect(riderPortalApi.searchRides).toHaveBeenCalledWith(expect.objectContaining({ view: 'UPCOMING', sortDirection: 'ASC' }));
+  expect(riderPortalApi.searchRides).toHaveBeenCalledWith(expect.objectContaining({ view: 'UPCOMING', sortDirection: 'ASC' }), expect.any(AbortSignal));
   fireEvent.press(screen.getByRole('tab', { name: 'History' }));
   await screen.findByText('PAST-TRIP');
-  expect(riderPortalApi.searchRides).toHaveBeenCalledWith(expect.objectContaining({ view: 'HISTORY', page: 0, sortDirection: 'DESC' }));
+  expect(riderPortalApi.searchRides).toHaveBeenCalledWith(expect.objectContaining({ view: 'HISTORY', page: 0, sortDirection: 'DESC' }), expect.any(AbortSignal));
   expect(screen.queryByRole('button', { name: 'Track trip PAST-TRIP' })).toBeNull();
 });
 

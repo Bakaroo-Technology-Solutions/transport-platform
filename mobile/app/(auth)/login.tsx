@@ -1,3 +1,5 @@
+import { requestErrorMessage } from '@utils/requestError';
+import { useSubmissionGuard } from '@hooks/useSubmissionGuard';
 import { useEffect, useRef, useState } from 'react';
 import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
@@ -9,6 +11,7 @@ import { AuthFrame } from '@components/AuthFrame';
 import { AppInput, AppButton } from '@components/ui';
 import { Spacing, Typography } from '@theme/tokens';
 export default function LoginPage() {
+  const submission = useSubmissionGuard();
   const styles = useThemedStyles(createStyles);
   const { signIn } = useAuth();
   const router = useRouter();
@@ -33,6 +36,7 @@ export default function LoginPage() {
   async function submit() {
     setSubmitted(true); setError('');
     if (!email.trim() || !/^\S+@\S+\.\S+$/.test(email.trim()) || !password || loading) return;
+    if (!submission.begin()) return;
     setLoading(true);
     try { const session = await signIn({ email: email.trim().toLowerCase(), password, mfaCode: mfaRequired ? mfaCode.trim() || undefined : undefined }); router.replace(mobileDefaultRoute(session) as never); }
     catch (err) {
@@ -40,9 +44,9 @@ export default function LoginPage() {
         setMfaRequired(true);
         return;
       }
-      setError(err instanceof Error ? err.message : 'We couldn’t sign you in. Check your details and try again.');
+      setError(requestErrorMessage(err, 'We couldn’t sign you in. Check your details and try again.'));
     }
-    finally { setLoading(false); }
+    finally { setLoading(false); submission.end(); }
   }
   return <AuthFrame title="Welcome back" titleAlign="center" loginLayout showNote={false}>
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
