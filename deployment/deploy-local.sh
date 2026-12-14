@@ -10,6 +10,7 @@ RUNTIME_DIR="${TMPDIR:-/tmp}/transport-platform-local"
 BACKEND_PORT=8081
 FRONTEND_PORT=3001
 DB_PORT=3307
+FRONTEND_ORIGIN="http://localhost:$FRONTEND_PORT"
 BACKEND_LOG="$RUNTIME_DIR/backend.log"
 FRONTEND_LOG="$RUNTIME_DIR/frontend.log"
 
@@ -83,6 +84,26 @@ wait_for_url() {
   done
 }
 
+check_browser_origin() {
+  local url="$1" name="$2" attempt headers_file="$RUNTIME_DIR/cors-headers.txt"
+  for attempt in {1..10}; do
+    if curl --silent --show-error --max-time 4 -D "$headers_file" -o /dev/null \
+      -X OPTIONS "$url" \
+      -H "Origin: $FRONTEND_ORIGIN" \
+      -H 'Access-Control-Request-Method: POST' \
+      -H 'Access-Control-Request-Headers: content-type'; then
+      if grep -iq "^access-control-allow-origin:[[:space:]]*$FRONTEND_ORIGIN[[:space:]]*$" "$headers_file"; then
+        log "$name allows browser origin $FRONTEND_ORIGIN."
+        return
+      fi
+    fi
+    sleep 1
+  done
+  log "$name did not allow browser origin $FRONTEND_ORIGIN. Last response headers:"
+  cat "$headers_file" >&2 2>/dev/null || true
+  fail "Check app.security.allowed-origins in backend/src/main/resources/application-local.yml and .env.local."
+}
+
 if ! lsof -nP -iTCP:"$DB_PORT" -sTCP:LISTEN >/dev/null 2>&1; then
   fail "No MySQL listener on port $DB_PORT. Start the local transport_platform database first."
 fi
@@ -99,6 +120,7 @@ log "Starting backend on $BACKEND_PORT..."
 )
 
 wait_for_url "http://127.0.0.1:$BACKEND_PORT/api/actuator/health" "Backend" "$BACKEND_LOG" "$BACKEND_PORT" "$RUNTIME_DIR/backend.pid"
+check_browser_origin "http://127.0.0.1:$BACKEND_PORT/api/v1/auth/login" "Backend API"
 
 log "Starting admin frontend on $FRONTEND_PORT..."
 (
@@ -112,6 +134,7 @@ log "Starting admin frontend on $FRONTEND_PORT..."
 
 wait_for_url "http://127.0.0.1:$FRONTEND_PORT/" "Frontend" "$FRONTEND_LOG" "$FRONTEND_PORT" "$RUNTIME_DIR/frontend.pid"
 wait_for_url "http://127.0.0.1:$FRONTEND_PORT/api/actuator/health" "Frontend API proxy" "$FRONTEND_LOG" "$FRONTEND_PORT" "$RUNTIME_DIR/frontend.pid"
+check_browser_origin "http://127.0.0.1:$FRONTEND_PORT/api/v1/auth/login" "Frontend API proxy"
 
 log "Local deployment is ready."
 log "Backend: http://localhost:$BACKEND_PORT/api"

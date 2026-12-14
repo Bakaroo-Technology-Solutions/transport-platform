@@ -75,10 +75,16 @@ public class BillingReconciliationService {
         result.put("payout_allocation_mismatches",db.queryForList("""
             SELECT p.id AS payout_id,p.driver_id,p.amount,COALESCE(SUM(a.amount),0) AS allocated,
               SUM(CASE WHEN a.ledger_id IS NOT NULL AND
-                (e.status<>'APPROVED' OR a.amount>e.amount) THEN 1 ELSE 0 END) AS invalid_allocations
+                (e.status<>'APPROVED' OR ledger_allocations.allocated_amount>e.amount) THEN 1 ELSE 0 END) AS invalid_allocations
             FROM driver_payouts p LEFT JOIN driver_payout_allocations a
               ON a.tenant_id=p.tenant_id AND a.payout_id=p.id
             LEFT JOIN driver_earnings_ledger e ON e.tenant_id=a.tenant_id AND e.id=a.ledger_id
+            LEFT JOIN (
+              SELECT a.tenant_id,a.ledger_id,SUM(a.amount) AS allocated_amount
+              FROM driver_payout_allocations a JOIN driver_payouts active
+                ON active.tenant_id=a.tenant_id AND active.id=a.payout_id AND active.reversed_at IS NULL
+              GROUP BY a.tenant_id,a.ledger_id
+            ) ledger_allocations ON ledger_allocations.tenant_id=a.tenant_id AND ledger_allocations.ledger_id=a.ledger_id
             WHERE p.tenant_id=? AND p.reversed_at IS NULL
             GROUP BY p.id,p.driver_id,p.amount
             HAVING p.amount<>allocated OR invalid_allocations>0 LIMIT 200
