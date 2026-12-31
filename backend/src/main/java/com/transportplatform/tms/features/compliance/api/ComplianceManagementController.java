@@ -29,13 +29,13 @@ public class ComplianceManagementController {
     }
 
     @GetMapping("/company/compliance/summary")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_COMPLIANCE_VIEW')")
     public ApiResponse<ComplianceDashboardSummaryResponse> getCompanyComplianceSummary() {
         return ApiResponse.success(complianceService.getCompanyComplianceSummary());
     }
 
     @GetMapping("/company/compliance/issues")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_COMPLIANCE_VIEW')")
     public ApiResponse<PageResponse<ComplianceIssueSummaryResponse>> searchCompanyIssues(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) ComplianceEntityType entityType,
@@ -67,25 +67,25 @@ public class ComplianceManagementController {
     }
 
     @GetMapping("/company/compliance/issues/{issueId}")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_COMPLIANCE_VIEW')")
     public ApiResponse<ComplianceIssueDetailResponse> getCompanyIssue(@PathVariable Long issueId) {
         return ApiResponse.success(complianceService.getCompanyIssue(issueId));
     }
 
     @PostMapping("/company/compliance/issues/{issueId}/acknowledge")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_COMPLIANCE_UPDATE')")
     public ApiResponse<ComplianceIssueDetailResponse> acknowledgeCompanyIssue(@PathVariable Long issueId) {
         return ApiResponse.success(complianceService.acknowledgeCompanyIssue(issueId));
     }
 
     @PostMapping("/company/compliance/issues/{issueId}/resolve")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_COMPLIANCE_CLOSE')")
     public ApiResponse<ComplianceIssueDetailResponse> resolveCompanyIssue(@PathVariable Long issueId) {
         return ApiResponse.success(complianceService.resolveCompanyIssue(issueId));
     }
 
     @PostMapping("/company/compliance/issues/{issueId}/dismiss")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_COMPLIANCE_CLOSE')")
     public ApiResponse<ComplianceIssueDetailResponse> dismissCompanyIssue(@PathVariable Long issueId) {
         return ApiResponse.success(complianceService.dismissCompanyIssue(issueId));
     }

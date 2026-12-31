@@ -6,6 +6,7 @@ import static org.mockito.Mockito.*;
 import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.features.billing.api.request.*;
 import com.transportplatform.tms.features.billing.domain.*;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import java.math.BigDecimal;
 import java.time.*;
 import java.util.*;
@@ -49,14 +50,14 @@ class InvoiceRideIntegrityTest {
     }
 
     @Test void duplicateRideIdsFailBeforePricingOrPersistence() {
-        when(access.requireCompanyTenantId()).thenReturn("a");
+        allow(TransportPermission.INVOICE_CREATE);
         assertThatThrownBy(() -> service.previewManualGeneration(preview(List.of(8L, 8L), null)))
             .isInstanceOf(ApiException.class).hasMessageContaining("unique");
         verifyNoInteractions(calculations, invoices, lines);
     }
 
     @Test void duplicateManualRideLinesAreRejected() {
-        when(access.requireCompanyTenantId()).thenReturn("a");
+        allow(TransportPermission.INVOICE_CREATE);
         when(references.resolveBillTo("a", BillToType.RIDER, 1L)).thenReturn(
             new BillingReferenceValidationService.ResolvedBillTo(BillToType.RIDER, 1L, "Test", null, null, null, null));
         assertThatThrownBy(() -> service.previewManualGeneration(preview(null, List.of(line(), line()))))
@@ -66,7 +67,7 @@ class InvoiceRideIntegrityTest {
 
     @Test void addingOrEditingRideAlreadyClaimedByAnotherInvoiceFails() {
         Invoice draft = draft();
-        when(access.requireCompanyTenantId()).thenReturn("a");
+        allow(TransportPermission.INVOICE_UPDATE);
         when(time.today("a")).thenReturn(LocalDate.of(2026, 11, 20));
         when(access.findInvoiceForCompanyScope(1L)).thenReturn(draft);
         when(lines.findConflictingRideIds(eq("a"), eq(Set.of(8L)), anyCollection())).thenReturn(Set.of(8L));
@@ -80,7 +81,7 @@ class InvoiceRideIntegrityTest {
     }
 
     @Test void multiRidePreviewChecksClaimsInOneBatchWithoutLoadingHistoricalInvoices() {
-        when(access.requireCompanyTenantId()).thenReturn("a");
+        allow(TransportPermission.INVOICE_CREATE);
         when(references.resolveBillTo("a", BillToType.RIDER, 1L)).thenReturn(
             new BillingReferenceValidationService.ResolvedBillTo(BillToType.RIDER, 1L, "Test", null, null, null, null));
         var second = new InvoiceLineItemUpsertRequest("Ride 9", ChargeSourceType.RIDE, 9L, null,
@@ -96,7 +97,7 @@ class InvoiceRideIntegrityTest {
         when(invoiceGenerationIdempotencyService.claim("retry", null))
             .thenReturn(new InvoiceGenerationIdempotencyService.Claim(record, false));
         when(access.findInvoiceForCompanyScope(14L)).thenReturn(draft());
-        when(access.requireCompanyTenantId()).thenReturn("a");
+        allow(TransportPermission.INVOICE_CREATE);
         when(time.today("a")).thenReturn(LocalDate.of(2026, 11, 20));
         service.generateManualInvoice(null, "retry");
         verifyNoInteractions(numbers, audit, references);
@@ -116,5 +117,11 @@ class InvoiceRideIntegrityTest {
     private BillingPreviewRequest preview(List<Long> rides, List<InvoiceLineItemUpsertRequest> items) {
         return new BillingPreviewRequest(BillToType.RIDER, 1L, null, null, rides, null, null,
             null, null, null, null, null, "USD", BigDecimal.ZERO, BigDecimal.ZERO, null, null, null, items);
+    }
+
+    private void allow(TransportPermission permission) {
+        org.mockito.Mockito.lenient().when(access.requireCompanyTenantId(permission)).thenReturn("a");
+        org.mockito.Mockito.lenient().when(access.requireCompanyTenantIdForWrite(permission)).thenReturn("a");
+        org.mockito.Mockito.lenient().when(access.requireCompanyTenantId()).thenReturn("a");
     }
 }

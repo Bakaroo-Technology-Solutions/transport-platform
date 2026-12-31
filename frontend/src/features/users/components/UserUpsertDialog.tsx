@@ -35,6 +35,7 @@ interface UserUpsertDialogProps {
   open: boolean;
   scope: UserScope;
   roles: RoleCatalogItem[];
+  canAssignRoles?: boolean;
   user: UserRecord | null;
   initialDraft?: Partial<UserUpsertPayload> | null;
   loading: boolean;
@@ -49,6 +50,7 @@ export function UserUpsertDialog({
   open,
   scope,
   roles,
+  canAssignRoles = false,
   user,
   initialDraft,
   loading,
@@ -274,25 +276,28 @@ export function UserUpsertDialog({
             />
               ) : null}
               <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
-                <TextField
-                  label="Status"
-                  select
-                  value={form.status}
-                  onChange={(event) =>
-                    setForm((current) => ({ ...current, status: event.target.value }))
-                  }
-                  fullWidth
-                >
-                  {userStatuses.map((status) => (
-                    <MenuItem key={status} value={status}>{status.replaceAll("_", " ")}</MenuItem>
-                  ))}
-                </TextField>
+                {!user ? (
+                  <TextField
+                    label="Status"
+                    select
+                    value={form.status}
+                    onChange={(event) =>
+                      setForm((current) => ({ ...current, status: event.target.value }))
+                    }
+                    fullWidth
+                  >
+                    {userStatuses.map((status) => (
+                      <MenuItem key={status} value={status}>{status.replaceAll("_", " ")}</MenuItem>
+                    ))}
+                  </TextField>
+                ) : null}
                 <FormControl fullWidth>
                   <InputLabel id="user-roles-label">Roles</InputLabel>
                   <Select
                     labelId="user-roles-label"
                     multiple
                     value={form.roles}
+                    disabled={!canAssignRoles || loading}
                     onChange={(event) => {
                       const value = event.target.value;
                       const nextRoles = typeof value === "string" ? value.split(",") : value;
@@ -313,6 +318,11 @@ export function UserUpsertDialog({
                   >
                     {roles.map((role) => <MenuItem key={role.name} value={role.name}>{role.displayName}</MenuItem>)}
                   </Select>
+                  {user && !canAssignRoles ? (
+                    <Typography variant="caption" color="text.secondary" sx={{ mt: 0.75 }}>
+                      Manage role assignments and permission access from the user access panel.
+                    </Typography>
+                  ) : null}
                 </FormControl>
               </Stack>
             </Stack>

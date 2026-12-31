@@ -6,6 +6,7 @@ import com.transportplatform.tms.features.audit.application.*;
 import com.transportplatform.tms.features.compliance.domain.*;
 import com.transportplatform.tms.features.settings.application.CompanySettingsService;
 import com.transportplatform.tms.features.settings.domain.*;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.tenant.domain.*;
 import java.util.*;
 import org.springframework.http.HttpStatus;
@@ -27,18 +28,18 @@ public class TenantBrandingService {
     }
     public String currentTenantId() {
         var user = current.requireCurrentUser();
-        if (!hasRole(user, "ROLE_TENANT_ADMIN") || user.tenantId() == null) throw forbidden();
+        if (user.tenantId() == null) throw forbidden();
         return user.tenantId();
     }
     @Transactional(readOnly = true)
     public ThemeState get(String tenantId) {
-        authorize(tenantId);
+        authorize(tenantId, TransportPermission.COMPANY_SETTINGS_VIEW, TransportPermission.PLATFORM_TENANT_VIEW);
         Tenant tenant = tenants.findById(tenantId).orElseThrow(this::notFound);
         return state(tenant, settings.findById(tenantId).orElse(null));
     }
     @Transactional
     public ThemeState apply(String tenantId, String code) {
-        authorize(tenantId);
+        authorize(tenantId, TransportPermission.COMPANY_SETTINGS_UPDATE, TransportPermission.PLATFORM_TENANT_UPDATE);
         Tenant tenant = tenants.lockForDispatch(tenantId).orElseThrow(this::notFound);
         if (!eligible(tenant)) throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
                 "Themes are available after the tenant is active and its transport compliance is verified.");
@@ -63,13 +64,19 @@ public class TenantBrandingService {
         return tenant.getStatus() == TenantStatus.ACTIVE && compliance.findById(tenant.getId())
                 .filter(profile -> profile.getVerificationStatus() == TransportVerificationStatus.VERIFIED).isPresent();
     }
-    private void authorize(String tenantId) {
+    private void authorize(String tenantId, TransportPermission tenantPermission,
+            TransportPermission platformPermission) {
         var user = current.requireCurrentUser();
-        if (hasRole(user, "ROLE_PLATFORM_ADMIN")) return;
-        if (!hasRole(user, "ROLE_TENANT_ADMIN") || !Objects.equals(user.tenantId(), tenantId)) throw forbidden();
+        if (user.tenantId() == null) {
+            if (hasPermission(user, platformPermission)) return;
+        } else if (Objects.equals(user.tenantId(), tenantId) && hasPermission(user, tenantPermission)) {
+            return;
+        }
+        throw forbidden();
     }
-    private boolean hasRole(AuthenticatedUser user, String role) {
-        return user.getAuthorities().stream().anyMatch(authority -> authority.getAuthority().equals(role));
+    private boolean hasPermission(AuthenticatedUser user, TransportPermission permission) {
+        return user.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("PERMISSION_" + permission.name()));
     }
     private ApiException forbidden() { return new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, "Administrator access to this tenant is required."); }
     private ApiException notFound() { return new ApiException(ErrorCode.RESOURCE_NOT_FOUND, HttpStatus.NOT_FOUND, "Tenant was not found."); }

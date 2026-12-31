@@ -15,7 +15,6 @@ import com.transportplatform.tms.features.billing.domain.Invoice;
 import com.transportplatform.tms.features.billing.domain.InvoiceLineItem;
 import com.transportplatform.tms.features.billing.domain.InvoiceLineItemRepository;
 import com.transportplatform.tms.features.billing.domain.InvoiceStatus;
-import com.transportplatform.tms.features.auth.domain.RoleName;
 import com.transportplatform.tms.features.driver.domain.DriverRepository;
 import com.transportplatform.tms.features.driverportal.application.DriverPortalAccessService;
 import com.transportplatform.tms.features.driverearnings.domain.DriverEarningsEntryType;
@@ -24,6 +23,8 @@ import com.transportplatform.tms.features.driverearnings.domain.DriverEarningsLe
 import com.transportplatform.tms.features.driverearnings.domain.DriverEarningsStatus;
 import com.transportplatform.tms.features.driverearnings.api.request.DriverEarningsReviewRequest;
 import com.transportplatform.tms.features.ride.domain.RideRepository;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.settings.domain.TenantSettings;
 import com.transportplatform.tms.features.settings.domain.TenantSettingsRepository;
 import java.math.BigDecimal;
@@ -41,16 +42,22 @@ class DriverEarningsServiceTest {
     private final TenantSettingsRepository settings = mock(TenantSettingsRepository.class);
     private final DriverPortalAccessService driverAccess = mock(DriverPortalAccessService.class);
     private final CurrentAuthenticatedUserService currentUser = mock(CurrentAuthenticatedUserService.class);
+    private final TransactionalStaffAuthorizationService transactionalAuthorization =
+            mock(TransactionalStaffAuthorizationService.class);
     private final DriverRepository drivers = mock(DriverRepository.class);
     private final RideRepository rides = mock(RideRepository.class);
     private final AuditLogService audit = mock(AuditLogService.class);
     private final DriverEarningsService service = new DriverEarningsService(
-            ledger, invoiceLineItems, settings, driverAccess, currentUser, drivers, rides, audit, org.mockito.Mockito.mock(com.transportplatform.tms.features.tripevidence.application.TripEvidenceService.class));
+            ledger, invoiceLineItems, settings, driverAccess, currentUser, drivers, rides, audit,
+            transactionalAuthorization,
+            org.mockito.Mockito.mock(com.transportplatform.tms.features.tripevidence.application.TripEvidenceService.class));
 
     @BeforeEach
     void returnSavedLedgerEntryFromRepository() {
         org.springframework.test.util.ReflectionTestUtils.setField(service,"financialLocks",mock(com.transportplatform.tms.common.concurrency.WorkflowLockService.class));
         org.springframework.test.util.ReflectionTestUtils.setField(service,"db",mock(org.springframework.jdbc.core.JdbcTemplate.class));
+        org.mockito.Mockito.lenient().when(transactionalAuthorization.requirePermission(any()))
+                .thenAnswer(invocation -> currentUser.requireCurrentUser());
         when(ledger.save(any(DriverEarningsLedger.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
     }
@@ -149,6 +156,23 @@ class DriverEarningsServiceTest {
         assertEquals(new BigDecimal("30.00"),entry.getAmount());
     }
 
+    @Test
+    void stalePrincipalCannotAdjustEarningsAfterTransactionalPermissionRevocation() {
+        when(currentUser.requireCurrentUser()).thenReturn(tenantAdmin());
+        when(transactionalAuthorization.requirePermission(TransportPermission.DRIVER_EARNINGS_ADJUST))
+                .thenThrow(new com.transportplatform.tms.common.exception.ApiException(
+                        com.transportplatform.tms.common.exception.ErrorCode.FORBIDDEN,
+                        org.springframework.http.HttpStatus.FORBIDDEN,
+                        "The required permission is no longer assigned."));
+
+        org.junit.jupiter.api.Assertions.assertThrows(
+                com.transportplatform.tms.common.exception.ApiException.class,
+                () -> service.updateEntry(2L,
+                        new DriverEarningsReviewRequest(new BigDecimal("1.00"), "stale")));
+
+        org.mockito.Mockito.verifyNoInteractions(ledger);
+    }
+
     private AuthenticatedUser tenantAdmin() {
         return new AuthenticatedUser(
                 1L,
@@ -160,7 +184,8 @@ class DriverEarningsServiceTest {
                 true,
                 true,
                 false,
-                List.of(new SimpleGrantedAuthority(RoleName.ROLE_TENANT_ADMIN.name())));
+                List.of(new SimpleGrantedAuthority("PERMISSION_DRIVER_EARNINGS_ADJUST"),
+                        new SimpleGrantedAuthority("PERMISSION_DRIVER_EARNINGS_APPROVE")));
     }
 
     private TenantSettings tenantSettings(String rate) {

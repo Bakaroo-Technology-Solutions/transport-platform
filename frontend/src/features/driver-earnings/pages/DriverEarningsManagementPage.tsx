@@ -24,6 +24,8 @@ import { MetricCard } from "../../../shared/components/MetricCard";
 import { PageCard } from "../../../shared/components/PageCard";
 import { PageHero } from "../../../shared/components/PageHero";
 import { driverEarningsApi, type DriverEarningsEntry } from "../api/driverEarningsApi";
+import { hasPermission } from "../../auth/access";
+import { useAuth } from "../../auth/context/AuthContext";
 
 const statusLabels: Record<DriverEarningsEntry["status"], string> = {
   PENDING_CALCULATION: "Needs calculation",
@@ -32,6 +34,13 @@ const statusLabels: Record<DriverEarningsEntry["status"], string> = {
 };
 
 export function DriverEarningsManagementPage() {
+  const { session } = useAuth();
+  const canViewEarnings = hasPermission(session, "DRIVER_EARNINGS_VIEW");
+  const canUpdateRate = hasPermission(session, "DRIVER_EARNINGS_RATE_UPDATE");
+  const canAdjustEarnings = hasPermission(session, "DRIVER_EARNINGS_ADJUST");
+  const canRecalculate = hasPermission(session, "DRIVER_EARNINGS_RECALCULATE");
+  const canApproveEarnings = hasPermission(session, "DRIVER_EARNINGS_APPROVE");
+  const canViewPayouts = hasPermission(session, "DRIVER_PAYOUT_VIEW");
   const [entries, setEntries] = useState<DriverEarningsEntry[] | null>(null);
   const [rate, setRate] = useState("");
   const [driverId, setDriverId] = useState("");
@@ -45,6 +54,11 @@ export function DriverEarningsManagementPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = async (): Promise<boolean> => {
+    if (!canViewEarnings) {
+      setEntries([]);
+      setRate("");
+      return true;
+    }
     try {
       const [nextEntries, nextRate] = await Promise.all([driverEarningsApi.list(), driverEarningsApi.getRate()]);
       setEntries(nextEntries);
@@ -59,7 +73,7 @@ export function DriverEarningsManagementPage() {
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [canViewEarnings]);
 
   if (!entries && !error) return <LoadingState />;
 
@@ -69,6 +83,7 @@ export function DriverEarningsManagementPage() {
   const approvedCount = records.filter((entry) => entry.status === "APPROVED").length;
 
   const saveRate = async () => {
+    if (!canUpdateRate) return;
     setError(null);
     try {
       await driverEarningsApi.setRate(Number(rate));
@@ -80,6 +95,7 @@ export function DriverEarningsManagementPage() {
   };
 
   const adjust = async () => {
+    if (!canAdjustEarnings) return;
     setError(null);
     try {
       await driverEarningsApi.adjust(Number(driverId), Number(amount), reason);
@@ -101,6 +117,7 @@ export function DriverEarningsManagementPage() {
   };
 
   const saveEdit = async (entryId: number) => {
+    if (!canAdjustEarnings) return;
     const parsedAmount = Number(editAmount);
     if (!editAmount.trim() || !Number.isFinite(parsedAmount) || parsedAmount < 0 || parsedAmount > 999999.99 || !editReason.trim()) {
       setError("Enter an earnings amount from 0 to 999,999.99 and a reason before submitting for approval.");
@@ -122,6 +139,7 @@ export function DriverEarningsManagementPage() {
   };
 
   const recalculate = async (id: number) => {
+    if (!canRecalculate) return;
     setError(null); setBusyEntryId(id);
     try { await driverEarningsApi.recalculate(id); if (await load()) setNotice("Earnings recalculated. Review the current amount before approval."); }
     catch (e) { setError(getApiErrorMessage(e, "Earnings could not be recalculated.")); }
@@ -129,6 +147,7 @@ export function DriverEarningsManagementPage() {
   };
 
   const approve = async (entryId: number) => {
+    if (!canApproveEarnings) return;
     setError(null);
     setBusyEntryId(entryId);
     try {
@@ -150,7 +169,7 @@ export function DriverEarningsManagementPage() {
         description="Set earnings, resolve items awaiting calculation, and approve driver pay. Customer invoice payments are separate."
       />
       {error && <Alert severity="error">{error}</Alert>}
-      <DriverPayouts entries={records} />
+      {canViewPayouts ? <DriverPayouts entries={records} /> : null}
       {notice && <Alert severity="success" onClose={() => setNotice(null)}>{notice}</Alert>}
       <Box
         sx={{
@@ -183,7 +202,7 @@ export function DriverEarningsManagementPage() {
           Automatic calculation needs an earnings rate and an issued ride charge. To resolve an item sooner, choose “Set amount” below and submit it for approval.
         </Alert>
       )}
-      <PageCard>
+      {canUpdateRate ? <PageCard>
         <Stack spacing={1.5}>
           <Typography variant="h6">Automatic earnings</Typography>
           <Typography variant="body2" color="text.secondary">
@@ -200,8 +219,8 @@ export function DriverEarningsManagementPage() {
           <Button variant="contained" onClick={saveRate}>Save rate</Button>
           </Stack>
         </Stack>
-      </PageCard>
-      <PageCard>
+      </PageCard> : null}
+      {canAdjustEarnings ? <PageCard>
         <Stack spacing={1.5}>
           <Typography variant="h6">One-time adjustment</Typography>
           <Typography variant="body2" color="text.secondary">
@@ -214,7 +233,7 @@ export function DriverEarningsManagementPage() {
             <Button variant="outlined" onClick={adjust}>Add adjustment</Button>
           </Stack>
         </Stack>
-      </PageCard>
+      </PageCard> : null}
       <PageCard>
         <Stack spacing={1}>
           <Typography variant="h6">Earnings ledger</Typography>
@@ -263,11 +282,11 @@ export function DriverEarningsManagementPage() {
                     </Stack>
                   ) : (
                     <Stack spacing={0.75} alignItems="flex-start">
-                      {entry.entryType === 'EARNED' ? <Button size="small" disabled={busyEntryId !== null} onClick={() => void recalculate(entry.id)}>Recalculate from invoice</Button> : null}
-                      <Button size="small" disabled={busyEntryId !== null} onClick={() => beginEdit(entry)}>
+                      {entry.entryType === 'EARNED' && canRecalculate ? <Button size="small" disabled={busyEntryId !== null} onClick={() => void recalculate(entry.id)}>Recalculate from invoice</Button> : null}
+                      {canAdjustEarnings ? <Button size="small" disabled={busyEntryId !== null} onClick={() => beginEdit(entry)}>
                         {entry.status === "PENDING_CALCULATION" ? "Set amount" : "Edit"}
-                      </Button>
-                      {entry.status === "PENDING_REVIEW" && (
+                      </Button> : null}
+                      {entry.status === "PENDING_REVIEW" && canApproveEarnings && (
                         <Button size="small" variant="contained" disabled={busyEntryId !== null} onClick={() => void approve(entry.id)}>
                           Approve
                         </Button>

@@ -7,6 +7,8 @@ import com.transportplatform.tms.common.exception.*;
 import com.transportplatform.tms.common.response.PageResponse;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
 import com.transportplatform.tms.features.audit.application.*;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import java.math.BigDecimal;
 import java.sql.*;
 import java.time.*;
@@ -25,6 +27,7 @@ public class SubscriptionBillingService {
   private final AuditLogService audit;
   private final ObjectMapper json;
   private final List<SubscriptionPaymentCollector> collectors;
+  private final TransactionalStaffAuthorizationService transactionalAuthorization;
 
   public SubscriptionBillingService(
       JdbcTemplate db,
@@ -32,13 +35,15 @@ public class SubscriptionBillingService {
       CurrentAuthenticatedUserService users,
       AuditLogService audit,
       ObjectMapper json,
-      List<SubscriptionPaymentCollector> collectors) {
+      List<SubscriptionPaymentCollector> collectors,
+      TransactionalStaffAuthorizationService transactionalAuthorization) {
     this.db = db;
     this.clock = clock;
     this.users = users;
     this.audit = audit;
     this.json = json;
     this.collectors = collectors;
+    this.transactionalAuthorization = transactionalAuthorization;
   }
 
   private LocalDate today() {
@@ -195,6 +200,7 @@ public class SubscriptionBillingService {
 
   @Transactional
   public Account configure(long id, Configure request) {
+    requirePlatformPermission(TransportPermission.SUBSCRIPTION_BILLING_ACCOUNT_UPDATE);
     var tenants =
         db.queryForList(
             "SELECT tenant_id FROM subscription_billing_accounts WHERE subscription_id=?",
@@ -296,6 +302,16 @@ public class SubscriptionBillingService {
 
   @Transactional
   public Long generateRenewal(long id) {
+    requirePlatformPermission(TransportPermission.SUBSCRIPTION_BILLING_INVOICE_GENERATE);
+    return generateRenewalInternal(id);
+  }
+
+  @Transactional
+  public Long generateRenewalScheduled(long id) {
+    return generateRenewalInternal(id);
+  }
+
+  private Long generateRenewalInternal(long id) {
     var locked =
         db.queryForList(
             "SELECT a.*,TIME_FORMAT(a.anchor_time,'%H:%i:%s.%f') AS anchor_time_text,s.status AS"
@@ -489,6 +505,7 @@ public class SubscriptionBillingService {
 
   @Transactional
   public Invoice recordManualPayment(long id, PaymentRequest request) {
+    requirePlatformPermission(TransportPermission.SUBSCRIPTION_BILLING_PAYMENT_RECORD);
     return settle(
         id,
         request.amount(),
@@ -567,6 +584,17 @@ public class SubscriptionBillingService {
 
   @Transactional
   public CollectionAttempt beginAutomaticCollection(long id, String provider, boolean reconciliationOnly) {
+    return beginAutomaticCollection(id, provider, reconciliationOnly, false);
+  }
+
+  @Transactional
+  public CollectionAttempt beginAutomaticCollection(
+      long id, String provider, boolean reconciliationOnly, boolean scheduled) {
+    if (!scheduled) {
+      requirePlatformPermission(reconciliationOnly
+          ? TransportPermission.SUBSCRIPTION_BILLING_RECONCILE
+          : TransportPermission.SUBSCRIPTION_BILLING_COLLECTION_RECORD);
+    }
     db.queryForList("SELECT id FROM platform_subscription_invoices WHERE id=? FOR UPDATE", id);
     Invoice i = invoice(id, null);
     if (!i.collectionMode().equals("AUTOMATIC") || i.status().equals("PAID")) return new CollectionAttempt(i,false);
@@ -628,6 +656,13 @@ public class SubscriptionBillingService {
             + " 100",
         Long.class,
         afterId);
+  }
+
+  private void requirePlatformPermission(TransportPermission permission) {
+    if (transactionalAuthorization.requirePermission(permission).tenantId() != null) {
+      throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
+          "A platform subscription-billing permission is required.");
+    }
   }
 
   private void record(

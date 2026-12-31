@@ -9,18 +9,22 @@ import React from 'react';
 import { StyleSheet, FlatList, View, Text, useWindowDimensions } from 'react-native';
 
 import { riderPortalApi } from '@api/riderPortalApi';
+import { useAuth } from '@auth/AuthContext';
 import { AppBadge, AppCard } from '@components/ui';
 import { LoadingState } from '@components/LoadingState';
 import { EmptyState } from '@components/EmptyState';
 import { Spacing, Typography } from '@theme/tokens';
 
 export default function GuardianRidersPage() {
+  const { hasPermission } = useAuth();
+  const canViewLinkedRiders = hasPermission('GUARDIAN_PORTAL_LINKED_RIDER_VIEW');
   const styles = useThemedStyles(createStyles);
   const { width } = useWindowDimensions();
   const isCompact = width < 380;
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['guardian-linked-riders'],
     queryFn: ({ signal }) => riderPortalApi.getLinkedRiders(signal),
+    enabled: canViewLinkedRiders,
   });
 
   if (isLoading) return <LoadingState />;

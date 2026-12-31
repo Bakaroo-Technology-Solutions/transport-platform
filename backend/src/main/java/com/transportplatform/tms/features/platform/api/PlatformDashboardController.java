@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/platform/dashboard")
-@PreAuthorize("hasRole('PLATFORM_ADMIN')")
+@PreAuthorize("hasAuthority('PERMISSION_PLATFORM_DASHBOARD_VIEW') and authentication.principal.tenantId() == null")
 public class PlatformDashboardController {
 
     private final PlatformDashboardService platformDashboardService;

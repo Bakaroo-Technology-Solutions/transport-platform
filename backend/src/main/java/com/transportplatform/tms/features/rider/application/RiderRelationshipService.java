@@ -12,6 +12,8 @@ import com.transportplatform.tms.features.rider.domain.Rider;
 import com.transportplatform.tms.features.rider.domain.RiderGuardian;
 import com.transportplatform.tms.features.rider.domain.RiderGuardianRepository;
 import com.transportplatform.tms.features.rider.domain.RiderGuardianStatus;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,17 +29,20 @@ public class RiderRelationshipService {
     private final GuardianAccessService guardianAccessService;
     private final RiderGuardianMapper riderGuardianMapper;
     private final AuditLogService auditLogService;
+    private final TransactionalStaffAuthorizationService transactionalAuthorizationService;
 
     public RiderRelationshipService(RiderGuardianRepository riderGuardianRepository,
             RiderAccessService riderAccessService,
             GuardianAccessService guardianAccessService,
             RiderGuardianMapper riderGuardianMapper,
-            AuditLogService auditLogService) {
+            AuditLogService auditLogService,
+            TransactionalStaffAuthorizationService transactionalAuthorizationService) {
         this.riderGuardianRepository = riderGuardianRepository;
         this.riderAccessService = riderAccessService;
         this.guardianAccessService = guardianAccessService;
         this.riderGuardianMapper = riderGuardianMapper;
         this.auditLogService = auditLogService;
+        this.transactionalAuthorizationService = transactionalAuthorizationService;
     }
 
     @Transactional(readOnly = true)
@@ -66,6 +71,7 @@ public class RiderRelationshipService {
 
     @Transactional
     public RiderGuardianResponse linkGuardianToRider(Long riderId, RiderGuardianUpsertRequest request) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.GUARDIAN_LINK_RIDER);
         Rider rider = riderAccessService.findRiderForCompanyScope(riderId);
         Guardian guardian = guardianAccessService.findGuardianForCompanyScope(request.guardianId());
         validateSameTenant(rider, guardian);
@@ -80,6 +86,7 @@ public class RiderRelationshipService {
 
     @Transactional
     public RiderGuardianResponse updateRiderGuardian(Long relationshipId, RiderGuardianUpsertRequest request) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.GUARDIAN_LINK_RIDER);
         RiderGuardian relationship = findRelationship(relationshipId);
         if (!relationship.getGuardian().getId().equals(request.guardianId())) {
             throw new ApiException(
@@ -102,6 +109,7 @@ public class RiderRelationshipService {
 
     @Transactional
     public RiderGuardianResponse unlinkRiderGuardian(Long relationshipId) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.GUARDIAN_UNLINK_RIDER);
         RiderGuardian relationship = findRelationship(relationshipId);
         if (relationship.getStatus() == RiderGuardianStatus.INACTIVE) {
             throw new ApiException(

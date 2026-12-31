@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/company/dashboard")
-@PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER', 'BILLING_ADMIN', 'COMPLIANCE_ADMIN')")
+@PreAuthorize("hasAuthority('PERMISSION_DASHBOARD_VIEW')")
 public class CompanyDashboardController {
 
     private final CompanyDashboardService companyDashboardService;

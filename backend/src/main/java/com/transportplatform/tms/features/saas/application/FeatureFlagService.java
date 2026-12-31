@@ -16,6 +16,8 @@ import com.transportplatform.tms.features.saas.domain.FeatureFlagStatus;
 import com.transportplatform.tms.features.saas.domain.TenantFeatureOverride;
 import com.transportplatform.tms.features.saas.domain.TenantFeatureOverrideRepository;
 import com.transportplatform.tms.features.tenant.domain.TenantRepository;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.data.domain.PageRequest;
@@ -33,19 +35,22 @@ public class FeatureFlagService {
     private final FeatureFlagMapper featureFlagMapper;
     private final FeatureFlagCodeGenerator featureFlagCodeGenerator;
     private final AuditLogService auditLogService;
+    private final TransactionalStaffAuthorizationService transactionalAuthorization;
 
     public FeatureFlagService(FeatureFlagRepository featureFlagRepository,
             TenantFeatureOverrideRepository tenantFeatureOverrideRepository,
             TenantRepository tenantRepository,
             FeatureFlagMapper featureFlagMapper,
             FeatureFlagCodeGenerator featureFlagCodeGenerator,
-            AuditLogService auditLogService) {
+            AuditLogService auditLogService,
+            TransactionalStaffAuthorizationService transactionalAuthorization) {
         this.featureFlagRepository = featureFlagRepository;
         this.tenantFeatureOverrideRepository = tenantFeatureOverrideRepository;
         this.tenantRepository = tenantRepository;
         this.featureFlagMapper = featureFlagMapper;
         this.featureFlagCodeGenerator = featureFlagCodeGenerator;
         this.auditLogService = auditLogService;
+        this.transactionalAuthorization = transactionalAuthorization;
     }
 
     @Transactional(readOnly = true)
@@ -73,6 +78,7 @@ public class FeatureFlagService {
 
     @Transactional
     public FeatureFlagDetailResponse create(FeatureFlagUpsertRequest request) {
+        requirePlatformPermission(TransportPermission.FEATURE_FLAG_CREATE);
         FeatureFlag featureFlag = new FeatureFlag();
         featureFlag.setFlagCode(featureFlagCodeGenerator.generate(request.name(), request.flagCode()));
         featureFlag.setStatus(FeatureFlagStatus.ACTIVE);
@@ -85,6 +91,7 @@ public class FeatureFlagService {
 
     @Transactional
     public FeatureFlagDetailResponse update(Long featureFlagId, FeatureFlagUpsertRequest request) {
+        requirePlatformPermission(TransportPermission.FEATURE_FLAG_UPDATE);
         FeatureFlag featureFlag = findById(featureFlagId);
         Object oldSnapshot = snapshot(featureFlag);
         String nextCode = request.flagCode() != null && !request.flagCode().isBlank()
@@ -101,6 +108,7 @@ public class FeatureFlagService {
 
     @Transactional
     public FeatureFlagDetailResponse activate(Long featureFlagId) {
+        requirePlatformPermission(TransportPermission.FEATURE_FLAG_ACTIVATE);
         FeatureFlag featureFlag = findById(featureFlagId);
         FeatureFlagStatusWorkflow.ensureCanActivate(featureFlag.getStatus());
         Object oldSnapshot = snapshot(featureFlag);
@@ -113,6 +121,7 @@ public class FeatureFlagService {
 
     @Transactional
     public FeatureFlagDetailResponse deactivate(Long featureFlagId) {
+        requirePlatformPermission(TransportPermission.FEATURE_FLAG_DEACTIVATE);
         FeatureFlag featureFlag = findById(featureFlagId);
         FeatureFlagStatusWorkflow.ensureCanDeactivate(featureFlag.getStatus());
         Object oldSnapshot = snapshot(featureFlag);
@@ -126,6 +135,7 @@ public class FeatureFlagService {
     @Transactional
     public TenantFeatureOverrideResponse upsertTenantOverride(Long featureFlagId,
             TenantFeatureOverrideUpsertRequest request) {
+        requirePlatformPermission(TransportPermission.FEATURE_FLAG_SET_TENANT_OVERRIDE);
         if (!tenantRepository.existsById(request.tenantId())) {
             throw new ApiException(ErrorCode.RESOURCE_NOT_FOUND, HttpStatus.NOT_FOUND, "Tenant was not found.");
         }
@@ -150,6 +160,13 @@ public class FeatureFlagService {
         return featureFlagRepository.findById(featureFlagId)
                 .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, HttpStatus.NOT_FOUND,
                         "Feature flag was not found."));
+    }
+
+    private void requirePlatformPermission(TransportPermission permission) {
+        if (transactionalAuthorization.requirePermission(permission).tenantId() != null) {
+            throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
+                    "Platform feature-flag permissions are required.");
+        }
     }
 
     private void validateUniqueness(String flagCode, Long featureFlagId) {

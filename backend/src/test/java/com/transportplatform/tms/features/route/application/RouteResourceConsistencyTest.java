@@ -39,7 +39,8 @@ class RouteResourceConsistencyTest {
     private final com.transportplatform.tms.features.billing.application.RouteInvoiceService billing = mock(com.transportplatform.tms.features.billing.application.RouteInvoiceService.class);
     private final RouteService service = new RouteService(tenants, validation, routes, stops, rides, drivers,
             vehicles, access, mock(RideAccessService.class), mock(RouteMapper.class), mock(RouteCodeGenerator.class),
-            compliance, mock(VehicleComplianceSummaryService.class), rideEvents, mock(AuditLogService.class), notifications, billing);
+            compliance, mock(VehicleComplianceSummaryService.class), rideEvents, mock(AuditLogService.class), notifications, billing,
+            mock(com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService.class));
     private Route route;
     private Ride ride;
     private RouteStop stop;

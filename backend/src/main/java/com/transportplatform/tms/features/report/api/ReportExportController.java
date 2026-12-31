@@ -7,7 +7,7 @@ import org.springframework.http.ResponseEntity;
 
 @RestController
 @RequestMapping("/company/report-exports")
-@PreAuthorize("hasAnyRole('TENANT_ADMIN','BILLING_ADMIN','COMPLIANCE_ADMIN')")
+@PreAuthorize("hasAuthority('PERMISSION_REPORT_EXPORT')")
 public class ReportExportController {
     private final ReportExportService exports;
     public ReportExportController(ReportExportService exports) { this.exports=exports; }

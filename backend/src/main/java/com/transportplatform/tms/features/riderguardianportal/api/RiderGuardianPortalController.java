@@ -48,32 +48,38 @@ public class RiderGuardianPortalController {
     }
 
     @GetMapping("/portal/rider/saved-locations")
+    @PreAuthorize("hasRole('RIDER') and hasAuthority('PERMISSION_RIDER_PORTAL_SAVED_LOCATION_MANAGE')")
     public ApiResponse<java.util.List<RiderGuardianPortalService.SavedLocation>> savedLocations(@RequestParam(required=false) Long riderId) {
         return ApiResponse.success(service.savedLocations(riderId));
     }
 
     @GetMapping("/portal/rider/dashboard")
+    @PreAuthorize("(hasRole('RIDER') and hasAuthority('PERMISSION_RIDER_PORTAL_TRIP_VIEW')) or (hasRole('GUARDIAN') and hasAuthority('PERMISSION_GUARDIAN_PORTAL_TRIP_VIEW'))")
     public ApiResponse<RiderGuardianPortalDashboardResponse> getDashboard() {
         return ApiResponse.success(service.getDashboard());
     }
 
     @GetMapping("/portal/rider/profile")
+    @PreAuthorize("(hasRole('RIDER') and hasAuthority('PERMISSION_RIDER_PORTAL_TRIP_VIEW')) or (hasRole('GUARDIAN') and hasAuthority('PERMISSION_GUARDIAN_PORTAL_TRIP_VIEW'))")
     public ApiResponse<RiderGuardianPortalProfileResponse> getProfile() {
         return ApiResponse.success(service.getProfile());
     }
 
     @PutMapping("/portal/rider/profile")
+    @PreAuthorize("(hasRole('RIDER') and hasAuthority('PERMISSION_RIDER_PORTAL_PROFILE_UPDATE')) or (hasRole('GUARDIAN') and hasAuthority('PERMISSION_GUARDIAN_PORTAL_PROFILE_UPDATE'))")
     public ApiResponse<RiderGuardianPortalProfileResponse> updateProfile(
             @Valid @RequestBody RiderGuardianPortalProfileUpdateRequest request) {
         return ApiResponse.success(service.updateProfile(request));
     }
 
     @GetMapping("/portal/rider/linked-riders")
+    @PreAuthorize("hasRole('GUARDIAN') and hasAuthority('PERMISSION_GUARDIAN_PORTAL_LINKED_RIDER_VIEW')")
     public ApiResponse<List<RiderGuardianPortalLinkedRiderResponse>> getLinkedRiders() {
         return ApiResponse.success(service.getLinkedRiders());
     }
 
     @GetMapping("/portal/rider/rides")
+    @PreAuthorize("(hasRole('RIDER') and hasAuthority('PERMISSION_RIDER_PORTAL_TRIP_VIEW')) or (hasRole('GUARDIAN') and hasAuthority('PERMISSION_GUARDIAN_PORTAL_TRIP_VIEW'))")
     public ApiResponse<PageResponse<PortalRideSummaryResponse>> searchRides(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) RideStatus status,
@@ -89,11 +95,13 @@ public class RiderGuardianPortalController {
     }
 
     @GetMapping("/portal/rider/rides/{rideId}")
+    @PreAuthorize("(hasRole('RIDER') and hasAuthority('PERMISSION_RIDER_PORTAL_TRIP_VIEW')) or (hasRole('GUARDIAN') and hasAuthority('PERMISSION_GUARDIAN_PORTAL_TRIP_VIEW'))")
     public ApiResponse<RiderGuardianPortalRideDetailResponse> getRide(@PathVariable Long rideId) {
         return ApiResponse.success(service.getRide(rideId));
     }
 
     @PostMapping("/portal/rider/rides")
+    @PreAuthorize("(hasRole('RIDER') and hasAuthority('PERMISSION_RIDER_PORTAL_BOOKING_CREATE')) or (hasRole('GUARDIAN') and hasAuthority('PERMISSION_GUARDIAN_PORTAL_BOOKING_CREATE'))")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<RiderGuardianPortalRideDetailResponse> createRide(
             @Valid @RequestBody RiderGuardianPortalRideCreateRequest request,
@@ -102,23 +110,26 @@ public class RiderGuardianPortalController {
     }
 
     @PostMapping("/portal/rider/rides/{rideId}/cancel")
-    @PreAuthorize("hasRole('RIDER')")
+    @PreAuthorize("hasRole('RIDER') and hasAuthority('PERMISSION_RIDER_PORTAL_BOOKING_CANCEL')")
     public ApiResponse<RiderGuardianPortalRideDetailResponse> cancelRide(@PathVariable Long rideId,
             @Valid @RequestBody CancelRideRequest request) {
         return ApiResponse.success(service.cancelRide(rideId, request));
     }
 
     @GetMapping("/portal/rider/rides/{rideId}/location-history")
+    @PreAuthorize("(hasRole('RIDER') and hasAuthority('PERMISSION_RIDER_PORTAL_TRIP_VIEW')) or (hasRole('GUARDIAN') and hasAuthority('PERMISSION_GUARDIAN_PORTAL_TRIP_VIEW'))")
     public ApiResponse<java.util.List<DriverLocationSnapshotResponse>> getRideLocationHistory(@PathVariable Long rideId) {
         return ApiResponse.success(service.getRideLocationHistory(rideId));
     }
 
     @GetMapping("/portal/rider/rides/{rideId}/location-snapshot")
+    @PreAuthorize("(hasRole('RIDER') and hasAuthority('PERMISSION_RIDER_PORTAL_TRIP_VIEW')) or (hasRole('GUARDIAN') and hasAuthority('PERMISSION_GUARDIAN_PORTAL_TRIP_VIEW'))")
     public ApiResponse<DriverLocationSnapshotResponse> getRideLocationSnapshot(@PathVariable Long rideId) {
         return ApiResponse.success(service.getRideLocationSnapshot(rideId));
     }
 
     @GetMapping("/portal/rider/invoices")
+    @PreAuthorize("(hasRole('RIDER') and hasAuthority('PERMISSION_RIDER_PORTAL_BILLING_VIEW')) or (hasRole('GUARDIAN') and hasAuthority('PERMISSION_GUARDIAN_PORTAL_BILLING_VIEW'))")
     public ApiResponse<PageResponse<InvoiceSummaryResponse>> searchInvoices(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) InvoiceStatus status,
@@ -130,6 +141,7 @@ public class RiderGuardianPortalController {
     }
 
     @GetMapping("/portal/rider/payments")
+    @PreAuthorize("(hasRole('RIDER') and hasAuthority('PERMISSION_RIDER_PORTAL_BILLING_VIEW')) or (hasRole('GUARDIAN') and hasAuthority('PERMISSION_GUARDIAN_PORTAL_BILLING_VIEW'))")
     public ApiResponse<PageResponse<PaymentSummaryResponse>> searchPayments(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) PaymentStatus status,

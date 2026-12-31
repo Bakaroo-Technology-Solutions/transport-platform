@@ -4,7 +4,7 @@ import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.exception.ErrorCode;
 import com.transportplatform.tms.common.security.AuthenticatedUser;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
-import com.transportplatform.tms.features.auth.domain.RoleName;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.rider.domain.Rider;
 import com.transportplatform.tms.features.rider.domain.RiderRepository;
 import org.springframework.http.HttpStatus;
@@ -23,12 +23,8 @@ public class RiderAccessService {
     }
 
     public String requireCompanyTenantId() {
-        AuthenticatedUser user = currentAuthenticatedUserService.requireCurrentUser();
-        boolean authorizedCompanyRole = user.getAuthorities().stream()
-                .map(authority -> authority.getAuthority())
-                .anyMatch(authority -> authority.equals(RoleName.ROLE_TENANT_ADMIN.name())
-                        || authority.equals(RoleName.ROLE_DISPATCHER.name()));
-        if (!authorizedCompanyRole || user.tenantId() == null || user.tenantId().isBlank()) {
+        AuthenticatedUser user = currentAuthenticatedUserService.requirePermission(TransportPermission.RIDER_VIEW);
+        if (user.tenantId() == null || user.tenantId().isBlank()) {
             throw new ApiException(
                     ErrorCode.FORBIDDEN,
                     HttpStatus.FORBIDDEN,
@@ -38,11 +34,8 @@ public class RiderAccessService {
     }
 
     public void requireTenantAdmin() {
-        AuthenticatedUser user = currentAuthenticatedUserService.requireCurrentUser();
-        boolean tenantAdmin = user.getAuthorities().stream()
-                .map(authority -> authority.getAuthority())
-                .anyMatch(RoleName.ROLE_TENANT_ADMIN.name()::equals);
-        if (!tenantAdmin || user.tenantId() == null || user.tenantId().isBlank()) {
+        AuthenticatedUser user = currentAuthenticatedUserService.requirePermission(TransportPermission.RIDER_UPDATE);
+        if (user.tenantId() == null || user.tenantId().isBlank()) {
             throw new ApiException(
                     ErrorCode.FORBIDDEN,
                     HttpStatus.FORBIDDEN,

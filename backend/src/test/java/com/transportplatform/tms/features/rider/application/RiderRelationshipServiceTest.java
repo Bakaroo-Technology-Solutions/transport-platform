@@ -49,7 +49,8 @@ class RiderRelationshipServiceTest {
                 riderAccessService,
                 guardianAccessService,
                 new RiderGuardianMapper(),
-                auditLogService);
+                auditLogService,
+                org.mockito.Mockito.mock(com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService.class));
 
         when(riderAccessService.findRiderForCompanyScope(10L)).thenReturn(rider);
         when(guardianAccessService.findGuardianForCompanyScope(20L)).thenReturn(guardian);
@@ -75,7 +76,8 @@ class RiderRelationshipServiceTest {
                 riderAccessService,
                 guardianAccessService,
                 new RiderGuardianMapper(),
-                auditLogService);
+                auditLogService,
+                org.mockito.Mockito.mock(com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService.class));
 
         when(riderAccessService.findRiderForCompanyScope(10L)).thenReturn(rider);
         when(guardianAccessService.findGuardianForCompanyScope(20L)).thenReturn(guardian);
@@ -113,7 +115,8 @@ class RiderRelationshipServiceTest {
                 riderAccessService,
                 guardianAccessService,
                 new RiderGuardianMapper(),
-                auditLogService);
+                auditLogService,
+                org.mockito.Mockito.mock(com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService.class));
 
         when(riderAccessService.findRiderForCompanyScope(10L)).thenReturn(rider);
         when(guardianAccessService.findGuardianForCompanyScope(20L)).thenReturn(guardian);
@@ -146,7 +149,8 @@ class RiderRelationshipServiceTest {
                 riderAccessService,
                 guardianAccessService,
                 new RiderGuardianMapper(),
-                auditLogService);
+                auditLogService,
+                org.mockito.Mockito.mock(com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService.class));
 
         when(riderAccessService.requireCompanyTenantId()).thenReturn("tenant-a");
         when(riderGuardianRepository.findByIdAndTenantId(101L, "tenant-a")).thenReturn(Optional.of(targetRelationship));

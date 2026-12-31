@@ -6,7 +6,7 @@ import com.transportplatform.tms.common.security.AuthenticatedUser;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
 import com.transportplatform.tms.features.audit.application.AuditLogCommand;
 import com.transportplatform.tms.features.audit.application.AuditLogService;
-import com.transportplatform.tms.features.auth.domain.RoleName;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.settings.api.request.CompanySettingsUpdateRequest;
 import com.transportplatform.tms.features.settings.api.response.CompanySettingsResponse;
 import com.transportplatform.tms.features.settings.domain.TenantSettings;
@@ -43,14 +43,14 @@ public class CompanySettingsService {
 
     @Transactional(readOnly = true)
     public CompanySettingsResponse getCompanySettings() {
-        Tenant tenant = requireCompanyTenant();
+        Tenant tenant = requireCompanyTenant(TransportPermission.COMPANY_SETTINGS_VIEW);
         TenantSettings settings = getOrCreateDefaults(tenant.getId());
         return toResponse(tenant, settings);
     }
 
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public CompanySettingsResponse updateCompanySettings(CompanySettingsUpdateRequest request) {
-        Tenant tenant = requireCompanyTenant();
+        Tenant tenant = requireCompanyTenant(TransportPermission.COMPANY_SETTINGS_UPDATE);
         tenantRepository.lockForDispatch(tenant.getId()).orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, HttpStatus.NOT_FOUND, "Tenant was not found."));
         financialLocks.lock(tenant.getId(), "FINANCE", 0);
         TenantSettings settings = getOrCreateDefaults(tenant.getId());
@@ -138,13 +138,13 @@ public class CompanySettingsService {
         return calculateProfileCompleteness(tenant, settings);
     }
 
-    private Tenant requireCompanyTenant() {
+    private Tenant requireCompanyTenant(TransportPermission permission) {
         AuthenticatedUser user = currentAuthenticatedUserService.requireCurrentUser();
-        boolean companyAdmin = user.getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals(RoleName.ROLE_TENANT_ADMIN.name()));
-        if (!companyAdmin || user.tenantId() == null || user.tenantId().isBlank()) {
+        boolean authorized = user.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("PERMISSION_" + permission.name()));
+        if (!authorized || user.tenantId() == null || user.tenantId().isBlank()) {
             throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
-                    "A company administrator account is required for settings access.");
+                    "Company settings permission is required.");
         }
         return tenantRepository.findById(user.tenantId())
                 .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, HttpStatus.NOT_FOUND,

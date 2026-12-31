@@ -5,7 +5,11 @@ import { CompanyReportsPage } from "./CompanyReportsPage";
 import { reportsApi } from "../api/reportsApi";
 
 const toastMocks = vi.hoisted(() => ({ showError: vi.fn(), showSuccess: vi.fn() }));
-const authState = vi.hoisted(() => ({ id: 1, tenantId: "tenant-a" }));
+const authState = vi.hoisted(() => ({
+  id: 1,
+  tenantId: "tenant-a",
+  effectivePermissions: ["REPORT_VIEW", "DRIVER_VIEW", "VEHICLE_VIEW", "REPORT_EXPORT"],
+}));
 vi.mock("../../auth/context/AuthContext", () => ({
   useAuth: () => ({ session: { identity: authState } }),
 }));
@@ -28,6 +32,7 @@ afterEach(() => {
   sessionStorage.clear();
   authState.id = 1;
   authState.tenantId = "tenant-a";
+  authState.effectivePermissions = ["REPORT_VIEW", "DRIVER_VIEW", "VEHICLE_VIEW", "REPORT_EXPORT"];
   vi.clearAllMocks();
 });
 
@@ -46,6 +51,7 @@ function report(reportType: "DRIVER" | "VEHICLE", code: string) {
 }
 
 it("keeps the latest selected report when an earlier request resolves later", async () => {
+  authState.effectivePermissions = ["REPORT_VIEW", "DRIVER_VIEW", "VEHICLE_VIEW"];
   const driver = deferred<ReturnType<typeof report>>();
   const vehicle = deferred<ReturnType<typeof report>>();
   vi.mocked(reportsApi.listDefinitions).mockResolvedValue([
@@ -69,6 +75,7 @@ it("keeps the latest selected report when an earlier request resolves later", as
 });
 
 it("does not show a prior user's persisted export after the signed-in user changes", async () => {
+  authState.effectivePermissions = ["REPORT_VIEW", "REPORT_EXPORT"];
   sessionStorage.setItem("report-export:tenant-a:1", JSON.stringify({
     id: "export-a", status: "COMPLETED", progress: 100, error: null,
     expiresAt: new Date(Date.now() + 60_000).toISOString(),
@@ -81,4 +88,24 @@ it("does not show a prior user's persisted export after the signed-in user chang
   view.rerender(<MemoryRouter><CompanyReportsPage /></MemoryRouter>);
 
   await waitFor(() => expect(screen.queryByText(/Export: COMPLETED/)).toBeNull());
+});
+
+it("does not call report APIs without report-view permission", async () => {
+  authState.effectivePermissions = ["DRIVER_VIEW"];
+  render(<MemoryRouter><CompanyReportsPage /></MemoryRouter>);
+  await waitFor(() => expect(reportsApi.listDefinitions).not.toHaveBeenCalled());
+  expect(reportsApi.getDriverReport).not.toHaveBeenCalled();
+});
+
+it("keeps exports hidden without report-export permission", async () => {
+  authState.effectivePermissions = ["REPORT_VIEW", "DRIVER_VIEW"];
+  vi.mocked(reportsApi.listDefinitions).mockResolvedValue([
+    { reportType: "DRIVER", title: "Drivers", description: "Driver data", supportedFilters: [], exportFormats: ["CSV"] },
+  ] as never);
+  vi.mocked(reportsApi.getDriverReport).mockResolvedValue(report("DRIVER", "DRV-1") as never);
+  render(<MemoryRouter><CompanyReportsPage /></MemoryRouter>);
+  await waitFor(() => expect(reportsApi.getDriverReport).toHaveBeenCalledTimes(1));
+  expect(screen.queryByRole("button", { name: "Prepare full date-range CSV" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Export displayed rows" })).toBeNull();
+  expect(reportsApi.startExport).not.toHaveBeenCalled();
 });

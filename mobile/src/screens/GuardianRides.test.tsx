@@ -7,11 +7,17 @@ import { riderPortalApi } from '@api/riderPortalApi';
 
 jest.mock('@hooks/useTripScreenVisible', () => ({ useTripScreenVisible: () => true, foregroundTripRefreshOptions: { retry: false, refetchInterval: false } }));
 const mockPush = jest.fn();
+let mockRole = 'ROLE_GUARDIAN';
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: 'Icon' }));
 jest.mock('@api/riderPortalApi', () => ({ riderPortalApi: { searchRides: jest.fn() } }));
+jest.mock('@auth/AuthContext', () => ({ useAuth: () => ({
+  session: { identity: { roles: [mockRole] } },
+  hasPermission: () => true,
+}) }));
 
 function renderRides(rider = false) {
+  mockRole = rider ? 'ROLE_RIDER' : 'ROLE_GUARDIAN';
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   return render(
     <QueryClientProvider client={client}>
@@ -20,7 +26,7 @@ function renderRides(rider = false) {
   );
 }
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => { jest.clearAllMocks(); mockRole = 'ROLE_GUARDIAN'; });
 
 it('shows an empty state for no rides in Upcoming and History without an error', async () => {
   jest.mocked(riderPortalApi.searchRides).mockResolvedValue({

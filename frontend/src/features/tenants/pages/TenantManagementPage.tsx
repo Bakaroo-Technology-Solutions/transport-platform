@@ -30,10 +30,18 @@ import { normalizeBusinessError, type BusinessError } from "../../../shared/api/
 import { BusinessErrorState } from "../../../shared/components/BusinessErrorState";
 import { WorkspacePage } from "../../../shared/components/WorkspacePage";
 import { DataTableShell } from "../../../shared/components/DataTableShell";
+import { hasPermission } from "../../auth/access";
+import { useAuth } from "../../auth/context/AuthContext";
 
 const tenantStatuses = ["", "PENDING", "ACTIVE", "SUSPENDED", "INACTIVE"];
 
 export function TenantManagementPage() {
+  const { session } = useAuth();
+  const canView = hasPermission(session, "PLATFORM_TENANT_VIEW");
+  const canCreate = hasPermission(session, "PLATFORM_TENANT_CREATE");
+  const canUpdate = hasPermission(session, "PLATFORM_TENANT_UPDATE");
+  const canSuspend = hasPermission(session, "PLATFORM_TENANT_SUSPEND");
+  const canReactivate = hasPermission(session, "PLATFORM_TENANT_REACTIVATE");
   const navigate = useNavigate();
   const { showError, showSuccess } = useToast();
   const [items, setItems] = useState<Tenant[]>([]);
@@ -52,6 +60,13 @@ export function TenantManagementPage() {
   const [actionLoading, setActionLoading] = useState(false);
 
   async function loadTenants() {
+    if (!canView) {
+      setItems([]);
+      setTotal(0);
+      setError(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -67,9 +82,12 @@ export function TenantManagementPage() {
 
   useEffect(() => {
     void loadTenants();
-  }, [keyword, page, size, status]);
+  }, [canView, keyword, page, size, status]);
 
   async function handleTenantSubmit(payload: TenantPayload) {
+    if (selectedTenant ? !canUpdate : !canCreate) {
+      return;
+    }
     setTenantSaveLoading(true);
     try {
       if (selectedTenant) {
@@ -90,7 +108,10 @@ export function TenantManagementPage() {
   }
 
   async function handleStatusChange() {
-    if (!actionTenant) {
+    if (
+      !actionTenant ||
+      (actionTenant.status === "ACTIVE" ? !canSuspend : !canReactivate)
+    ) {
       return;
     }
 
@@ -117,10 +138,10 @@ export function TenantManagementPage() {
         eyebrow="Platform Administration"
         title="Tenant Management"
         description="Manage provisioned transportation companies, update tenant records, and control activation status."
-        primaryAction={{ label: "Create tenant", onClick: () => {
+        primaryAction={canCreate ? { label: "Create tenant", onClick: () => {
             setSelectedTenant(null);
             setTenantDialogOpen(true);
-          } }}
+          } } : undefined}
       >
 
       <AdminFilterBar>
@@ -221,7 +242,7 @@ export function TenantManagementPage() {
                           onClick={() => navigate(`/platform/tenants/${tenant.id}/transport-compliance`)}>
                           <FactCheckRoundedIcon />
                         </TableActionButton>
-                        <TableActionButton
+                        {canUpdate ? <TableActionButton
                           title="Edit tenant"
                           onClick={() => {
                             setSelectedTenant(tenant);
@@ -229,22 +250,22 @@ export function TenantManagementPage() {
                           }}
                         >
                           <EditRoundedIcon />
-                        </TableActionButton>
-                        {tenant.status === "ACTIVE" ? (
+                        </TableActionButton> : null}
+                        {tenant.status === "ACTIVE" && canSuspend ? (
                           <TableActionButton
                             title="Suspend tenant"
                             onClick={() => setActionTenant(tenant)}
                           >
                             <PauseCircleRoundedIcon />
                           </TableActionButton>
-                        ) : (
+                        ) : tenant.status !== "ACTIVE" && canReactivate ? (
                           <TableActionButton
                             title="Activate tenant"
                             onClick={() => setActionTenant(tenant)}
                           >
                             <PlayCircleRoundedIcon />
                           </TableActionButton>
-                        )}
+                        ) : null}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -253,7 +274,7 @@ export function TenantManagementPage() {
       </DataTableShell>
 
       <TenantDialog
-        open={tenantDialogOpen}
+        open={tenantDialogOpen && (selectedTenant ? canUpdate : canCreate)}
         initialValue={selectedTenant}
         loading={tenantSaveLoading}
         onClose={() => {
@@ -263,12 +284,15 @@ export function TenantManagementPage() {
         onSubmit={handleTenantSubmit}
       />
       <TenantDetailsDialog
-        open={detailsOpen}
+        open={detailsOpen && canView}
         tenant={selectedTenant}
         onClose={() => setDetailsOpen(false)}
       />
       <ConfirmDialog
-        open={Boolean(actionTenant)}
+        open={Boolean(
+          actionTenant &&
+            (actionTenant.status === "ACTIVE" ? canSuspend : canReactivate),
+        )}
         title={
           actionTenant?.status === "ACTIVE"
             ? "Suspend Tenant"

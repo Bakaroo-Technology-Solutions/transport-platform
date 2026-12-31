@@ -4,7 +4,7 @@ import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.exception.ErrorCode;
 import com.transportplatform.tms.common.security.AuthenticatedUser;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
-import com.transportplatform.tms.features.auth.domain.RoleName;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.rider.domain.Guardian;
 import com.transportplatform.tms.features.rider.domain.GuardianRepository;
 import org.springframework.http.HttpStatus;
@@ -23,12 +23,8 @@ public class GuardianAccessService {
     }
 
     public String requireCompanyTenantId() {
-        AuthenticatedUser user = currentAuthenticatedUserService.requireCurrentUser();
-        boolean authorizedCompanyRole = user.getAuthorities().stream()
-                .map(authority -> authority.getAuthority())
-                .anyMatch(authority -> authority.equals(RoleName.ROLE_TENANT_ADMIN.name())
-                        || authority.equals(RoleName.ROLE_DISPATCHER.name()));
-        if (!authorizedCompanyRole || user.tenantId() == null || user.tenantId().isBlank()) {
+        AuthenticatedUser user = currentAuthenticatedUserService.requirePermission(TransportPermission.GUARDIAN_VIEW);
+        if (user.tenantId() == null || user.tenantId().isBlank()) {
             throw new ApiException(
                     ErrorCode.FORBIDDEN,
                     HttpStatus.FORBIDDEN,

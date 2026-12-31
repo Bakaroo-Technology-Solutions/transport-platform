@@ -35,12 +35,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class InvoiceManagementController {
     @org.springframework.beans.factory.annotation.Autowired private com.transportplatform.tms.features.billing.application.BillingReconciliationService reconciliation;
     @GetMapping("/company/billing/reconciliation")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_PAYMENT_VIEW')")
     public ApiResponse<java.util.Map<String, java.util.List<java.util.Map<String,Object>>>> reconciliation() {
         return ApiResponse.success(reconciliation.report());
     }
     @PostMapping("/company/invoices/{invoiceId}/reconcile-allocations")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_PAYMENT_APPLY')")
     public ApiResponse<InvoiceDetailResponse> reconcileAllocations(@PathVariable Long invoiceId) {
         return ApiResponse.success(invoiceService.reconcileAllocations(invoiceId));
     }
@@ -53,7 +53,7 @@ public class InvoiceManagementController {
     }
 
     @GetMapping("/company/invoices")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_INVOICE_VIEW')")
     public ApiResponse<PageResponse<InvoiceSummaryResponse>> searchCompanyInvoices(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) InvoiceStatus status,
@@ -81,33 +81,33 @@ public class InvoiceManagementController {
     }
 
     @GetMapping("/company/invoices/{invoiceId}")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_INVOICE_VIEW')")
     public ApiResponse<InvoiceDetailResponse> getCompanyInvoice(@PathVariable Long invoiceId) {
         return ApiResponse.success(invoiceService.getCompanyInvoice(invoiceId));
     }
 
     @GetMapping("/company/invoices/{invoiceId}/line-items")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_INVOICE_VIEW')")
     public ApiResponse<List<InvoiceLineItemResponse>> listCompanyInvoiceLineItems(@PathVariable Long invoiceId) {
         return ApiResponse.success(invoiceService.listCompanyInvoiceLineItems(invoiceId));
     }
 
     @PostMapping("/company/invoices")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_INVOICE_CREATE')")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<InvoiceDetailResponse> createCompanyInvoice(@Valid @RequestBody InvoiceUpsertRequest request) {
         return ApiResponse.success(invoiceService.createCompanyInvoice(request));
     }
 
     @PutMapping("/company/invoices/{invoiceId}")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_INVOICE_UPDATE')")
     public ApiResponse<InvoiceDetailResponse> updateCompanyInvoice(@PathVariable Long invoiceId,
             @Valid @RequestBody InvoiceUpsertRequest request) {
         return ApiResponse.success(invoiceService.updateCompanyInvoice(invoiceId, request));
     }
 
     @PostMapping("/company/invoices/{invoiceId}/line-items")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_INVOICE_UPDATE')")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<InvoiceLineItemResponse> addLineItem(@PathVariable Long invoiceId,
             @Valid @RequestBody InvoiceLineItemUpsertRequest request) {
@@ -115,41 +115,41 @@ public class InvoiceManagementController {
     }
 
     @PutMapping("/company/invoice-line-items/{lineItemId}")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_INVOICE_UPDATE')")
     public ApiResponse<InvoiceLineItemResponse> updateLineItem(@PathVariable Long lineItemId,
             @Valid @RequestBody InvoiceLineItemUpsertRequest request) {
         return ApiResponse.success(invoiceService.updateLineItem(lineItemId, request));
     }
 
     @DeleteMapping("/company/invoice-line-items/{lineItemId}")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_INVOICE_UPDATE')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void removeLineItem(@PathVariable Long lineItemId) {
         invoiceService.removeLineItem(lineItemId);
     }
 
     @PostMapping("/company/invoices/{invoiceId}/issue")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_INVOICE_ISSUE')")
     public ApiResponse<InvoiceDetailResponse> issueCompanyInvoice(@PathVariable Long invoiceId) {
         return ApiResponse.success(invoiceService.issueCompanyInvoice(invoiceId));
     }
 
     @PostMapping("/company/invoices/{invoiceId}/void")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_INVOICE_VOID')")
     public ApiResponse<InvoiceDetailResponse> voidCompanyInvoice(@PathVariable Long invoiceId,
             @Valid @RequestBody VoidInvoiceRequest request) {
         return ApiResponse.success(invoiceService.voidCompanyInvoice(invoiceId, request));
     }
 
     @PostMapping("/company/billing/preview")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_INVOICE_CREATE')")
     public ApiResponse<BillingPreviewResponse> previewManualGeneration(
             @Valid @RequestBody BillingPreviewRequest request) {
         return ApiResponse.success(invoiceService.previewManualGeneration(request));
     }
 
     @PostMapping("/company/invoices/generate")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_INVOICE_CREATE')")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<InvoiceDetailResponse> generateManualInvoice(
             @org.springframework.web.bind.annotation.RequestHeader(name = "Idempotency-Key") String idempotencyKey,

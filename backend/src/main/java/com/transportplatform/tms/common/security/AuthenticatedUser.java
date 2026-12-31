@@ -1,6 +1,7 @@
 package com.transportplatform.tms.common.security;
 
 import com.transportplatform.tms.features.auth.domain.RoleName;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import java.util.Collection;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -31,8 +32,17 @@ public record AuthenticatedUser(
     }
 
     public boolean isPlatformAdmin() {
+        return hasIdentityRole(RoleName.ROLE_PLATFORM_ADMIN);
+    }
+
+    public boolean hasIdentityRole(RoleName role) {
         return authorities.stream()
-                .anyMatch(authority -> RoleName.ROLE_PLATFORM_ADMIN.name().equals(authority.getAuthority()));
+                .anyMatch(authority -> role.name().equals(authority.getAuthority()));
+    }
+
+    public boolean hasPermission(TransportPermission permission) {
+        String expected = "PERMISSION_" + permission.name();
+        return authorities.stream().anyMatch(authority -> expected.equals(authority.getAuthority()));
     }
 
     @Override

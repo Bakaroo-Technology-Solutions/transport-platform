@@ -14,6 +14,7 @@ import { StyleSheet, FlatList, View, Text, TouchableOpacity, RefreshControl, use
 import { useRouter } from 'expo-router';
 import { riderPortalApi } from '@api/riderPortalApi';
 import type { RiderPortalRideRecord } from '@api/riderPortalApi';
+import { useAuth } from '@auth/AuthContext';
 import { AppBadge, AppCard, AppButton } from '@components/ui';
 import { LoadingState } from '@components/LoadingState';
 import { EmptyState } from '@components/EmptyState';
@@ -23,6 +24,8 @@ import { formatShortDateTime } from '@utils/formatDate';
 type RideSegment = 'today' | 'history';
 
 export function PassengerTripsScreen({ role }: { role: 'rider' | 'guardian' }) {
+  const { hasPermission } = useAuth();
+  const canViewTrips = hasPermission(role === 'guardian' ? 'GUARDIAN_PORTAL_TRIP_VIEW' : 'RIDER_PORTAL_TRIP_VIEW');
   const visible = useTripScreenVisible();
   const styles = useThemedStyles(createStyles);
 	const router = useRouter();
@@ -31,7 +34,7 @@ export function PassengerTripsScreen({ role }: { role: 'rider' | 'guardian' }) {
 	const [segment, setSegment] = React.useState<RideSegment>('today');
 	const { data, isPending: isLoading, isError, error, fetchNextPage, hasNextPage, isFetchingNextPage, refetch } = useInfiniteQuery({
 		queryKey: [`${role}-rides`, segment],
-    enabled: visible,
+    enabled: visible && canViewTrips,
     ...foregroundTripRefreshOptions,
     refetchInterval: segment === 'history' ? false : foregroundTripRefreshOptions.refetchInterval,
 		initialPageParam: 0,

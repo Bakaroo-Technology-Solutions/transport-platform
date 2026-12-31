@@ -6,6 +6,13 @@ jest.mock('expo-constants',()=>({__esModule:true,default:{expoConfig:{extra:{api
 jest.mock('../auth/sessionStorage',()=>({getSessionValue:jest.fn(),setSessionValue:jest.fn(),deleteSessionValue:jest.fn()}));
 const originalAdapter=apiClient.defaults.adapter;
 const originalPlatform = Platform.OS;
+function storedSession(id: number, tenantId: string) {
+  return JSON.stringify({
+    accessToken: `access-${id}`, refreshToken: `refresh-${id}`, tokenType: 'Bearer', expiresInSeconds: 3600,
+    identity: { id, tenantId, email: `user-${id}@example.test`, firstName: null, lastName: null, status: 'ACTIVE',
+      roles: ['ROLE_DRIVER'], mustChangePassword: false, effectivePermissions: ['DRIVER_PORTAL_ASSIGNMENT_VIEW'] },
+  });
+}
 afterEach(()=>{Platform.OS=originalPlatform;apiClient.defaults.adapter=originalAdapter;jest.restoreAllMocks();invalidateSessionRequests();});
 it.each(['ios', 'android', 'web'] as const)('identifies the %s runtime correctly for login', async platform => {
   Platform.OS = platform;
@@ -18,19 +25,19 @@ it.each(['ios', 'android', 'web'] as const)('identifies the %s runtime correctly
   expect(captured.headers.get('X-Client-Platform')).toBe(platform === 'web' ? 'web' : 'mobile');
 });
 it('does not refresh or replay a previous account’s request after an account change',async()=>{
-  jest.mocked(getSessionValue).mockResolvedValue(JSON.stringify({accessToken:'a',refreshToken:'a-refresh',identity:{id:1,tenantId:'a'}}));
+  jest.mocked(getSessionValue).mockResolvedValue(storedSession(1, 'a'));
   const refresh=jest.spyOn(axios,'post');let rejectRequest!: (error:Error)=>void;let config!:InternalAxiosRequestConfig;
   let started!:()=>void;const ready=new Promise<void>(resolve=>{started=resolve;});
   const adapter=jest.fn((request:InternalAxiosRequestConfig)=>{config=request;started();return new Promise((_,reject)=>{rejectRequest=reject;});});
   apiClient.defaults.adapter=adapter as AxiosAdapter;
   const request=apiClient.get('/portal/driver/rides/1');const assertion=expect(request).rejects.toThrow('expired');
   await ready;invalidateSessionRequests();
-  jest.mocked(getSessionValue).mockResolvedValue(JSON.stringify({accessToken:'b',refreshToken:'b-refresh',identity:{id:2,tenantId:'b'}}));
+  jest.mocked(getSessionValue).mockResolvedValue(storedSession(2, 'b'));
   rejectRequest(new AxiosError('expired','ERR_BAD_REQUEST',config,undefined,{status:401,statusText:'Unauthorized',headers:{},config,data:{}}));
   await assertion;expect(adapter).toHaveBeenCalledTimes(1);expect(refresh).not.toHaveBeenCalled();
 });
 it('discards a successful response after the account changes', async () => {
-  jest.mocked(getSessionValue).mockResolvedValue(JSON.stringify({ accessToken: 'a', identity: { id: 1, tenantId: 'a' } }));
+  jest.mocked(getSessionValue).mockResolvedValue(storedSession(1, 'a'));
   let finish!: (value: unknown) => void;
   let started!: () => void;
   const ready = new Promise<void>(resolve => { started = resolve; });
@@ -51,7 +58,7 @@ it('does not send a request if account ownership changes during secure-storage a
   const request = apiClient.post('/portal/driver/rides/1/actions');
   const assertion = expect(request).rejects.toThrow('The account changed.');
   await ready; invalidateSessionRequests();
-  complete(JSON.stringify({ accessToken: 'b', identity: { id: 2, tenantId: 'b' } }));
+  complete(storedSession(2, 'b'));
   await assertion; expect(adapter).not.toHaveBeenCalled();
 });
 
@@ -64,7 +71,11 @@ it('notifies the consent gate on a legal-acceptance denial without expiring the 
   jest.mocked(getSessionValue).mockResolvedValue(JSON.stringify({
     accessToken: 'active-session',
     refreshToken: 'active-refresh',
-    identity: { id: 8, tenantId: 'tenant-8', roles: ['ROLE_DRIVER'] },
+    tokenType: 'Bearer',
+    expiresInSeconds: 3600,
+    identity: { id: 8, tenantId: 'tenant-8', email: 'driver@example.test', firstName: null, lastName: null,
+      status: 'ACTIVE', roles: ['ROLE_DRIVER'], mustChangePassword: false,
+      effectivePermissions: ['DRIVER_PORTAL_ASSIGNMENT_VIEW'] },
   }));
   const consentRequired = jest.fn();
   const unsubscribe = onLegalConsentRequired(consentRequired);
@@ -84,6 +95,60 @@ it('notifies the consent gate on a legal-acceptance denial without expiring the 
   } finally {
     unsubscribe();
   }
+});
+
+it('refreshes and retries once when permission revocation is reported', async () => {
+  const sessionBody = {
+    accessToken: 'active-session',
+    refreshToken: 'active-refresh',
+    tokenType: 'Bearer',
+    expiresInSeconds: 3600,
+    identity: {
+      id: 8,
+      tenantId: 'tenant-8',
+      email: 'driver@example.test',
+      firstName: null,
+      lastName: null,
+      status: 'ACTIVE',
+      roles: ['ROLE_DRIVER'],
+      mustChangePassword: false,
+      effectivePermissions: ['DRIVER_PORTAL_ASSIGNMENT_VIEW'],
+    },
+  };
+  jest.mocked(getSessionValue).mockResolvedValue(JSON.stringify(sessionBody));
+  jest.spyOn(axios, 'post').mockResolvedValue({
+    data: {
+      success: true,
+      data: {
+        accessToken: 'refreshed-session',
+        refreshToken: 'refreshed-refresh',
+        tokenType: 'Bearer',
+        expiresInSeconds: 3600,
+        user: sessionBody.identity,
+      },
+    },
+    status: 200,
+    statusText: 'OK',
+    headers: {},
+    config: {} as never,
+  });
+  let callCount = 0;
+  apiClient.defaults.adapter = (async config => {
+    callCount += 1;
+    if (callCount === 1) {
+      throw new AxiosError('Permission revoked', 'ERR_BAD_REQUEST', config, undefined, {
+        status: 403,
+        statusText: 'Forbidden',
+        headers: {},
+        config,
+        data: { error: { message: 'The required permission is not assigned to the current user.' } },
+      });
+    }
+    return { config, data: { success: true, data: { items: [] } }, status: 200, statusText: 'OK', headers: {} };
+  }) as AxiosAdapter;
+
+  await expect(apiClient.get('/portal/driver/rides')).resolves.toMatchObject({ data: { success: true, data: { items: [] } } });
+  expect(callCount).toBe(2);
 });
 
 it('rejects malformed envelopes without exposing server details and permits nullable snapshots', () => {

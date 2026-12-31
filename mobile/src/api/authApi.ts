@@ -1,22 +1,28 @@
 import { tokens as validTokens } from './responseValidation';
+import type { AuthTokensResponse as ContractAuthTokensResponse } from './generated/contracts';
 import { apiClient, unwrapResponse } from './client';
 import type { AuthSession } from '@auth/types';
 
-interface AuthTokensResponse {
-  accessToken: string;
-  refreshToken: string;
-  tokenType: string;
-  expiresInSeconds: number;
-  user: {
-    id: number;
-    email: string;
-    firstName: string | null;
-    lastName: string | null;
-    tenantId: string | null;
-    status: string;
-    mustChangePassword: boolean;
-    mfaEnrollmentRequired?: boolean;
-    roles: string[];
+function toSession(tokens: ContractAuthTokensResponse): AuthSession {
+  const user = tokens.user!;
+  return {
+    accessToken: tokens.accessToken!,
+    refreshToken: tokens.refreshToken!,
+    tokenType: tokens.tokenType!,
+    expiresInSeconds: tokens.expiresInSeconds!,
+    identity: {
+      id: user.id!,
+      email: user.email!,
+      firstName: user.firstName ?? null,
+      lastName: user.lastName ?? null,
+      tenantId: user.tenantId ?? null,
+      status: user.status!,
+      mustChangePassword: user.mustChangePassword!,
+      mfaEnrollmentRequired: user.mfaEnrollmentRequired ?? false,
+      subscriptionRecovery: user.subscriptionRecovery ?? false,
+      roles: [...(user.roles ?? [])],
+      effectivePermissions: [...(user.effectivePermissions ?? [])],
+    },
   };
 }
 
@@ -41,26 +47,14 @@ export const authApi = {
   },
   async signIn(payload: LoginPayload): Promise<AuthSession> {
     const response = await apiClient.post('/v1/auth/login', payload);
-    const tokens = unwrapResponse<AuthTokensResponse>(response.data, validTokens);
-    return {
-      accessToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
-      tokenType: tokens.tokenType,
-      expiresInSeconds: tokens.expiresInSeconds,
-      identity: tokens.user,
-    };
+    const tokens = unwrapResponse<ContractAuthTokensResponse>(response.data, validTokens);
+    return toSession(tokens);
   },
 
   async refreshToken(token: string): Promise<AuthSession> {
     const response = await apiClient.post('/v1/auth/refresh', { refreshToken: token });
-    const tokens = unwrapResponse<AuthTokensResponse>(response.data, validTokens);
-    return {
-      accessToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
-      tokenType: tokens.tokenType,
-      expiresInSeconds: tokens.expiresInSeconds,
-      identity: tokens.user,
-    };
+    const tokens = unwrapResponse<ContractAuthTokensResponse>(response.data, validTokens);
+    return toSession(tokens);
   },
 
   async signOut(refreshToken: string) {

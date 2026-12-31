@@ -3,6 +3,18 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { FinancialAdjustmentsPanel } from './FinancialAdjustmentsPanel';
 import { apiClient } from '../../../shared/api/client';
 import { postFinancialAdjustment } from '../../../shared/api/financialIntent';
+const auth = vi.hoisted(() => ({ permissions: ['PAYMENT_VIEW', 'PAYMENT_VOID'] }));
+vi.mock('../../auth/context/AuthContext', () => ({
+  useAuth: () => ({
+    session: {
+      identity: {
+        id: 1,
+        tenantId: 'tenant-a',
+        effectivePermissions: auth.permissions,
+      },
+    },
+  }),
+}));
 vi.mock('../../../shared/api/client', () => ({ apiClient: { get: vi.fn() }, unwrapResponse: (body: { data: unknown }) => body.data, getApiErrorMessage: () => 'Failed' }));
 vi.mock('../../../shared/api/financialIntent', () => ({ postFinancialAdjustment: vi.fn() }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });

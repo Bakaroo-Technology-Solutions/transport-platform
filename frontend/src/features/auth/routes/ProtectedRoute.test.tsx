@@ -15,7 +15,11 @@ function LocationProbe() {
   return <output data-testid="location">{useLocation().pathname}</output>;
 }
 
-function session(roles: string[], tenantId: string | null = 'tenant-123'): AuthSession {
+function session(
+  roles: string[],
+  tenantId: string | null = 'tenant-123',
+  effectivePermissions: string[] = [],
+): AuthSession {
   return {
     accessToken: 'access-token',
     refreshToken: 'refresh-token',
@@ -30,6 +34,7 @@ function session(roles: string[], tenantId: string | null = 'tenant-123'): AuthS
       status: 'ACTIVE',
       mustChangePassword: false,
       roles,
+      effectivePermissions,
     },
   };
 }
@@ -116,7 +121,7 @@ describe('ProtectedRoute role boundaries', () => {
       isAuthenticated: true,
       isLoading: false,
       hasRole: () => true,
-      session: session(['ROLE_TENANT_ADMIN']),
+      session: session(['ROLE_TENANT_ADMIN'], 'tenant-123', ['DASHBOARD_VIEW']),
       legalConsentStatus: { required: true },
       legalConsentError: false,
     });
@@ -171,7 +176,7 @@ describe('ProtectedRoute role boundaries', () => {
       isAuthenticated: true,
       isLoading: false,
       hasRole: () => true,
-      session: session(['ROLE_TENANT_ADMIN']),
+      session: session(['ROLE_TENANT_ADMIN'], 'tenant-123', ['DASHBOARD_VIEW']),
       legalConsentStatus: { required: false },
       legalConsentError: false,
     });
@@ -186,7 +191,7 @@ describe('ProtectedRoute role boundaries', () => {
       isAuthenticated: true,
       isLoading: false,
       hasRole: () => true,
-      session: session(['ROLE_PLATFORM_ADMIN'], null),
+      session: session(['ROLE_PLATFORM_ADMIN'], null, ['PLATFORM_DASHBOARD_VIEW']),
       legalConsentStatus: { required: true },
       legalConsentError: true,
     });
@@ -201,7 +206,7 @@ describe('ProtectedRoute role boundaries', () => {
       isAuthenticated: true,
       isLoading: false,
       hasRole: () => true,
-      session: session(['ROLE_PLATFORM_ADMIN'], null),
+      session: session(['ROLE_PLATFORM_ADMIN'], null, ['PLATFORM_DASHBOARD_VIEW']),
       legalConsentStatus: { required: true },
       legalConsentError: false,
     });
@@ -217,7 +222,7 @@ describe('ProtectedRoute role boundaries', () => {
       isAuthenticated: true,
       isLoading: false,
       hasRole: () => true,
-      session: session(['ROLE_TENANT_ADMIN']),
+      session: session(['ROLE_TENANT_ADMIN'], 'tenant-123', ['DASHBOARD_VIEW']),
       legalConsentStatus: { required: false },
       legalConsentError: false,
     });

@@ -16,6 +16,7 @@ import com.transportplatform.tms.features.billing.domain.InvoiceAgingBucket;
 import com.transportplatform.tms.features.billing.domain.InvoiceStatus;
 import com.transportplatform.tms.features.billing.domain.PaymentRepository;
 import com.transportplatform.tms.features.billing.domain.PaymentStatus;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -58,7 +59,8 @@ public class ReceivablesService {
 
     @Transactional(readOnly = true)
     public ReceivablesSummaryResponse getCompanyReceivablesSummary() {
-        return getReceivablesSummary(billingAccessService.requireCompanyTenantId());
+        String tenantId = billingAccessService.requireCompanyTenantId(TransportPermission.RECEIVABLES_VIEW);
+        return getReceivablesSummary(tenantId);
     }
 
     @Transactional(readOnly = true)
@@ -70,6 +72,7 @@ public class ReceivablesService {
 
     @Transactional(readOnly = true)
     public List<CollectionNoteResponse> listCompanyInvoiceCollectionNotes(Long invoiceId) {
+        billingAccessService.requireCompanyTenantId(TransportPermission.RECEIVABLES_COLLECTION_NOTE_VIEW);
         Invoice invoice = billingAccessService.findInvoiceForCompanyScope(invoiceId);
         return collectionNoteRepository
                 .findAllByInvoiceIdAndTenantIdOrderByCreatedAtDesc(invoice.getId(), invoice.getTenantId())
@@ -80,6 +83,7 @@ public class ReceivablesService {
 
     @Transactional
     public CollectionNoteResponse addCollectionNote(Long invoiceId, CollectionNoteUpsertRequest request) {
+        billingAccessService.requireCompanyTenantIdForWrite(TransportPermission.RECEIVABLES_COLLECTION_NOTE_CREATE);
         billingAccessService.lockFinancialWrites();
         Invoice invoice = billingAccessService.findInvoiceForCompanyScope(invoiceId);
         if (!invoiceFinancialService.isReceivable(invoice)) {

@@ -9,6 +9,8 @@ import com.transportplatform.tms.features.legal.api.LegalDocumentAdminResponse;
 import com.transportplatform.tms.features.legal.api.LegalDocumentDraftRequest;
 import com.transportplatform.tms.features.legal.api.LegalDocumentSection;
 import com.transportplatform.tms.features.legal.api.PublishLegalDocumentRequest;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -29,13 +31,16 @@ public class LegalDocumentPublishingService {
     private final ObjectMapper objectMapper;
     private final Clock clock;
     private final LegalConsentService legalConsentService;
+    private final TransactionalStaffAuthorizationService transactionalAuthorization;
 
     public LegalDocumentPublishingService(
-            JdbcTemplate db, ObjectMapper objectMapper, Clock clock, LegalConsentService legalConsentService) {
+            JdbcTemplate db, ObjectMapper objectMapper, Clock clock, LegalConsentService legalConsentService,
+            TransactionalStaffAuthorizationService transactionalAuthorization) {
         this.db = db;
         this.objectMapper = objectMapper;
         this.clock = clock;
         this.legalConsentService = legalConsentService;
+        this.transactionalAuthorization = transactionalAuthorization;
     }
 
     public List<LegalDocumentAdminResponse> documents() {
@@ -45,6 +50,7 @@ public class LegalDocumentPublishingService {
     @Transactional
     public LegalDocumentAdminResponse saveDraft(
             String documentId, LegalDocumentDraftRequest request, long platformAdminId) {
+        requirePlatformPermission(TransportPermission.PLATFORM_LEGAL_DOCUMENT_UPDATE);
         requireDocumentId(documentId);
         Map<String, Object> existing = draftRow(documentId, false);
         long currentRevision = existing == null ? 0 : number(existing.get("revision"));
@@ -84,6 +90,7 @@ public class LegalDocumentPublishingService {
     @Transactional
     public LegalDocumentAdminResponse publish(
             String documentId, PublishLegalDocumentRequest request, long platformAdminId) {
+        requirePlatformPermission(TransportPermission.PLATFORM_LEGAL_DOCUMENT_PUBLISH);
         requireDocumentId(documentId);
         Map<String, Object> draft = draftRow(documentId, true);
         if (draft == null || number(draft.get("revision")) != request.draftRevision()) {
@@ -190,6 +197,13 @@ public class LegalDocumentPublishingService {
         if (!DOCUMENT_IDS.contains(documentId)) {
             throw new ApiException(ErrorCode.RESOURCE_NOT_FOUND, HttpStatus.NOT_FOUND,
                     "The legal document was not found.");
+        }
+    }
+
+    private void requirePlatformPermission(TransportPermission permission) {
+        if (transactionalAuthorization.requirePermission(permission).tenantId() != null) {
+            throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
+                    "Platform legal-document permissions are required.");
         }
     }
 

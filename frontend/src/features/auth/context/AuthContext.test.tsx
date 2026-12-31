@@ -28,7 +28,8 @@ function mobileSession(role: string): AuthSession {
     accessToken: "legacy-mobile-role-web-token", tokenType: "Bearer", expiresInSeconds: 900,
     identity: {
       id: 1, email: "sample@example.test", firstName: "Test", lastName: "Sample",
-      tenantId: "tenant-a", status: "ACTIVE", mustChangePassword: false, roles: [role],
+      tenantId: "tenant-a", status: "ACTIVE", mustChangePassword: false,
+      roles: [role], effectivePermissions: [],
     },
   };
 }

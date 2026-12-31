@@ -18,6 +18,7 @@ import {
 import { Link as RouterLink } from "react-router-dom";
 import { useAuth } from "../../auth/context/AuthContext";
 import { isPlatformAdmin } from "../../auth/access";
+import { CanAccess } from "../../auth/components/CanAccess";
 import {
   apiClient,
   unwrapResponse,
@@ -48,9 +49,13 @@ interface Review {
   lastActivity: string;
 }
 export function PrivacyRetentionPage() {
-  const { session } = useAuth(),
+  const { session, hasPermission } = useAuth(),
     platform = isPlatformAdmin(session),
     base = `/${platform ? "platform" : "company"}/privacy-retention`;
+  const canView = hasPermission("PRIVACY_RETENTION_VIEW");
+  const canUpdatePolicy = hasPermission("PRIVACY_RETENTION_POLICY_UPDATE");
+  const canViewCandidates = hasPermission("PRIVACY_RETENTION_CANDIDATE_VIEW");
+  const canReview = hasPermission("PRIVACY_RETENTION_REVIEW");
   const [data, setData] = useState<PolicyView | null>(null),
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false),
@@ -69,11 +74,17 @@ export function PrivacyRetentionPage() {
     [reason, setReason] = useState("LEGAL_RECORDKEEPING");
   useEffect(() => {
     let active = true;
+    if (!canView) {
+      setLoading(false);
+      setData(null);
+      setError("You do not have permission to view privacy retention settings.");
+      return () => { active = false; };
+    }
     setLoading(true);
     setData(null);
     void Promise.all([
       apiClient.get(base),
-      platform
+      platform || !canViewCandidates
         ? Promise.resolve(null)
         : apiClient.get(base + "/review-candidates"),
     ])
@@ -110,8 +121,9 @@ export function PrivacyRetentionPage() {
     return () => {
       active = false;
     };
-  }, [base, platform, revision]);
+  }, [base, canView, canViewCandidates, platform, revision]);
   function prepare() {
+    if (!canUpdatePolicy) return;
     if (
       [reviewDays, auditDays, notificationDays, locationDays].some(
         (s) =>
@@ -126,6 +138,7 @@ export function PrivacyRetentionPage() {
     setConfirm(true);
   }
   async function save() {
+    if (!canUpdatePolicy) return;
     setBusy(true);
     try {
       await apiClient.put(base, {
@@ -147,7 +160,7 @@ export function PrivacyRetentionPage() {
     }
   }
   async function retain() {
-    if (!review) return;
+    if (!review || !canReview) return;
     setBusy(true);
     try {
       await apiClient.post(base + "/reviews", { ...review, reason });
@@ -273,7 +286,7 @@ export function PrivacyRetentionPage() {
                     onChange={(e) =>
                       (set as (v: string) => void)(e.target.value)
                     }
-                    disabled={busy}
+                    disabled={busy || !canUpdatePolicy}
                     inputProps={{ inputMode: "numeric" }}
                     helperText={
                       platform
@@ -288,7 +301,7 @@ export function PrivacyRetentionPage() {
                 label="Automated audit/notification cleanup"
                 value={enabled}
                 onChange={(e) => setEnabled(e.target.value)}
-                disabled={busy}
+                disabled={busy || !canUpdatePolicy}
               >
                 {!platform ? (
                   <MenuItem value="inherit">Inherit platform setting</MenuItem>
@@ -306,21 +319,23 @@ export function PrivacyRetentionPage() {
                   <Checkbox
                     checked={hold}
                     onChange={(e) => setHold(e.target.checked)}
-                    disabled={busy}
+                    disabled={busy || !canUpdatePolicy}
                   />
                 }
               />
-              <Button
-                type="submit"
-                variant="contained"
-                disabled={busy}
-                sx={{ alignSelf: "flex-start" }}
-              >
-                Save retention policy
-              </Button>
+              <CanAccess permissions={["PRIVACY_RETENTION_POLICY_UPDATE"]}>
+                <Button
+                  type="submit"
+                  variant="contained"
+                  disabled={busy}
+                  sx={{ alignSelf: "flex-start" }}
+                >
+                  Save retention policy
+                </Button>
+              </CanAccess>
             </Stack>
           </PageCard>
-          {!platform ? (
+          {!platform && canViewCandidates ? (
             <PageCard>
               <Stack spacing={2}>
                 <Typography variant="h5">
@@ -358,14 +373,16 @@ export function PrivacyRetentionPage() {
                               {formatDateTime(c.lastActivity)}
                             </TableCell>
                             <TableCell>
-                              <Button
-                                onClick={() => {
-                                  setReview(c);
-                                  setReason("LEGAL_RECORDKEEPING");
-                                }}
-                              >
-                                Record review
-                              </Button>
+                              <CanAccess permissions={["PRIVACY_RETENTION_REVIEW"]}>
+                                <Button
+                                  onClick={() => {
+                                    setReview(c);
+                                    setReason("LEGAL_RECORDKEEPING");
+                                  }}
+                                >
+                                  Record review
+                                </Button>
+                              </CanAccess>
                             </TableCell>
                           </TableRow>
                         ))}

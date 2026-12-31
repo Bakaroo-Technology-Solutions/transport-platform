@@ -106,7 +106,9 @@ public class JwtService {
     private Set<String> extractRoles(Collection<? extends GrantedAuthority> authorities) {
         Set<String> roles = new LinkedHashSet<>();
         for (GrantedAuthority authority : authorities) {
-            roles.add(authority.getAuthority());
+            if (authority.getAuthority().startsWith("ROLE_")) {
+                roles.add(authority.getAuthority());
+            }
         }
         return roles;
     }

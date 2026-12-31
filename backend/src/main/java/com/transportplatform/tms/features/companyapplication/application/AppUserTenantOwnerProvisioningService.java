@@ -6,6 +6,8 @@ import com.transportplatform.tms.features.auth.domain.AppUser;
 import com.transportplatform.tms.features.auth.domain.AppUserRepository;
 import com.transportplatform.tms.features.auth.domain.RoleName;
 import com.transportplatform.tms.features.auth.domain.UserStatus;
+import com.transportplatform.tms.features.role.application.StaffRbacService;
+import com.transportplatform.tms.features.role.domain.RoleAssignmentReason;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -21,10 +23,13 @@ public class AppUserTenantOwnerProvisioningService implements TenantOwnerProvisi
 
     private final AppUserRepository appUserRepository;
     private final PasswordEncoder passwordEncoder;
+    private final StaffRbacService staffRbacService;
 
-    public AppUserTenantOwnerProvisioningService(AppUserRepository appUserRepository, PasswordEncoder passwordEncoder) {
+    public AppUserTenantOwnerProvisioningService(AppUserRepository appUserRepository, PasswordEncoder passwordEncoder,
+            StaffRbacService staffRbacService) {
         this.appUserRepository = appUserRepository;
         this.passwordEncoder = passwordEncoder;
+        this.staffRbacService = staffRbacService;
     }
 
     @Override
@@ -51,6 +56,8 @@ public class AppUserTenantOwnerProvisioningService implements TenantOwnerProvisi
         user.setTemporaryPasswordExpiresAt(temporaryPasswordClock.instant().plusSeconds(86400));
         user.setStatus(UserStatus.ACTIVE);
         user.setRoles(Set.of(RoleName.ROLE_TENANT_ADMIN));
-        return appUserRepository.save(user).getId();
+        AppUser saved = appUserRepository.save(user);
+        staffRbacService.synchronizeLegacyRoles(saved, null, RoleAssignmentReason.NEW_EMPLOYEE);
+        return saved.getId();
     }
 }

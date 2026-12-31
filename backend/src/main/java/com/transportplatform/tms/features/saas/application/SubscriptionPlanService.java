@@ -12,6 +12,8 @@ import com.transportplatform.tms.features.saas.domain.SubscriptionPlan;
 import com.transportplatform.tms.features.saas.domain.SubscriptionPlanRepository;
 import com.transportplatform.tms.features.saas.domain.SubscriptionPlanStatus;
 import com.transportplatform.tms.features.saas.domain.SubscriptionPlanTier;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.data.domain.PageRequest;
@@ -27,15 +29,18 @@ public class SubscriptionPlanService {
     private final SubscriptionPlanMapper subscriptionPlanMapper;
     private final SubscriptionPlanCodeGenerator subscriptionPlanCodeGenerator;
     private final AuditLogService auditLogService;
+    private final TransactionalStaffAuthorizationService transactionalAuthorization;
 
     public SubscriptionPlanService(SubscriptionPlanRepository subscriptionPlanRepository,
             SubscriptionPlanMapper subscriptionPlanMapper,
             SubscriptionPlanCodeGenerator subscriptionPlanCodeGenerator,
-            AuditLogService auditLogService) {
+            AuditLogService auditLogService,
+            TransactionalStaffAuthorizationService transactionalAuthorization) {
         this.subscriptionPlanRepository = subscriptionPlanRepository;
         this.subscriptionPlanMapper = subscriptionPlanMapper;
         this.subscriptionPlanCodeGenerator = subscriptionPlanCodeGenerator;
         this.auditLogService = auditLogService;
+        this.transactionalAuthorization = transactionalAuthorization;
     }
 
     @Transactional(readOnly = true)
@@ -60,6 +65,7 @@ public class SubscriptionPlanService {
 
     @Transactional
     public SubscriptionPlanDetailResponse create(SubscriptionPlanUpsertRequest request) {
+        requirePlatformPermission(TransportPermission.SUBSCRIPTION_PLAN_CREATE);
         SubscriptionPlan subscriptionPlan = new SubscriptionPlan();
         subscriptionPlan.setPlanCode(subscriptionPlanCodeGenerator.generate(request.name(), request.planCode()));
         subscriptionPlan.setStatus(SubscriptionPlanStatus.DRAFT);
@@ -73,6 +79,7 @@ public class SubscriptionPlanService {
 
     @Transactional
     public SubscriptionPlanDetailResponse update(Long subscriptionPlanId, SubscriptionPlanUpsertRequest request) {
+        requirePlatformPermission(TransportPermission.SUBSCRIPTION_PLAN_UPDATE);
         SubscriptionPlan subscriptionPlan = findById(subscriptionPlanId);
         Object oldSnapshot = snapshot(subscriptionPlan);
         String nextPlanCode = request.planCode() != null && !request.planCode().isBlank()
@@ -89,6 +96,7 @@ public class SubscriptionPlanService {
 
     @Transactional
     public SubscriptionPlanDetailResponse activate(Long subscriptionPlanId) {
+        requirePlatformPermission(TransportPermission.SUBSCRIPTION_PLAN_ACTIVATE);
         SubscriptionPlan subscriptionPlan = findById(subscriptionPlanId);
         SubscriptionPlanStatusWorkflow.ensureCanActivate(subscriptionPlan.getStatus());
         Object oldSnapshot = snapshot(subscriptionPlan);
@@ -101,6 +109,7 @@ public class SubscriptionPlanService {
 
     @Transactional
     public SubscriptionPlanDetailResponse deactivate(Long subscriptionPlanId) {
+        requirePlatformPermission(TransportPermission.SUBSCRIPTION_PLAN_DEACTIVATE);
         SubscriptionPlan subscriptionPlan = findById(subscriptionPlanId);
         SubscriptionPlanStatusWorkflow.ensureCanDeactivate(subscriptionPlan.getStatus());
         Object oldSnapshot = snapshot(subscriptionPlan);
@@ -113,6 +122,7 @@ public class SubscriptionPlanService {
 
     @Transactional
     public SubscriptionPlanDetailResponse retire(Long subscriptionPlanId) {
+        requirePlatformPermission(TransportPermission.SUBSCRIPTION_PLAN_RETIRE);
         SubscriptionPlan subscriptionPlan = findById(subscriptionPlanId);
         SubscriptionPlanStatusWorkflow.ensureCanRetire(subscriptionPlan.getStatus());
         Object oldSnapshot = snapshot(subscriptionPlan);
@@ -127,6 +137,13 @@ public class SubscriptionPlanService {
         return subscriptionPlanRepository.findById(subscriptionPlanId)
                 .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, HttpStatus.NOT_FOUND,
                         "Subscription plan was not found."));
+    }
+
+    private void requirePlatformPermission(TransportPermission permission) {
+        if (transactionalAuthorization.requirePermission(permission).tenantId() != null) {
+            throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
+                    "Platform subscription-plan permissions are required.");
+        }
     }
 
     private void validateUniqueness(String planCode, Long subscriptionPlanId) {

@@ -30,7 +30,7 @@ public class VehicleManagementController {
     }
 
     @GetMapping("/company/vehicles")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_VEHICLE_VIEW')")
     public ApiResponse<PageResponse<VehicleResponse>> searchCompanyVehicles(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) VehicleStatus status,
@@ -52,51 +52,51 @@ public class VehicleManagementController {
     }
 
     @GetMapping("/company/vehicles/{vehicleId}")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_VEHICLE_VIEW')")
     public ApiResponse<VehicleResponse> getCompanyVehicle(@PathVariable Long vehicleId) {
         return ApiResponse.success(vehicleService.getCompanyVehicle(vehicleId));
     }
 
     @PostMapping("/company/vehicles")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_VEHICLE_CREATE')")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<VehicleResponse> createCompanyVehicle(@Valid @RequestBody VehicleUpsertRequest request) {
         return ApiResponse.success(vehicleService.createCompanyVehicle(request));
     }
 
     @PutMapping("/company/vehicles/{vehicleId}")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_VEHICLE_UPDATE')")
     public ApiResponse<VehicleResponse> updateCompanyVehicle(@PathVariable Long vehicleId,
             @Valid @RequestBody VehicleUpsertRequest request) {
         return ApiResponse.success(vehicleService.updateCompanyVehicle(vehicleId, request));
     }
 
     @PostMapping("/company/vehicles/{vehicleId}/activate")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_VEHICLE_ACTIVATE')")
     public ApiResponse<VehicleResponse> activateCompanyVehicle(@PathVariable Long vehicleId) {
         return ApiResponse.success(vehicleService.activateCompanyVehicle(vehicleId));
     }
 
     @PostMapping("/company/vehicles/{vehicleId}/suspend")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_VEHICLE_SUSPEND')")
     public ApiResponse<VehicleResponse> suspendCompanyVehicle(@PathVariable Long vehicleId) {
         return ApiResponse.success(vehicleService.suspendCompanyVehicle(vehicleId));
     }
 
     @PostMapping("/company/vehicles/{vehicleId}/maintenance")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_VEHICLE_UPDATE')")
     public ApiResponse<VehicleResponse> markCompanyVehicleMaintenance(@PathVariable Long vehicleId) {
         return ApiResponse.success(vehicleService.markCompanyVehicleMaintenance(vehicleId));
     }
 
     @PostMapping("/company/vehicles/{vehicleId}/out-of-service")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_VEHICLE_UPDATE')")
     public ApiResponse<VehicleResponse> markCompanyVehicleOutOfService(@PathVariable Long vehicleId) {
         return ApiResponse.success(vehicleService.markCompanyVehicleOutOfService(vehicleId));
     }
 
     @PostMapping("/company/vehicles/{vehicleId}/deactivate")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_VEHICLE_UPDATE')")
     public ApiResponse<VehicleResponse> deactivateCompanyVehicle(@PathVariable Long vehicleId) {
         return ApiResponse.success(vehicleService.deactivateCompanyVehicle(vehicleId));
     }

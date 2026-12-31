@@ -8,6 +8,7 @@ import com.transportplatform.tms.common.privacy.PhiCipher;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
 import com.transportplatform.tms.features.audit.application.*;
 import com.transportplatform.tms.features.billing.domain.*;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.settings.application.TenantTimeService;
 
 import org.springframework.http.HttpStatus;
@@ -64,6 +65,7 @@ public class BillingAdjustmentService {
     @Transactional
     public Refund refund(long paymentId, RefundRequest request, String key) {
         return intent(
+                TransportPermission.PAYMENT_VOID,
                 key,
                 "REFUND",
                 List.of(paymentId, request),
@@ -119,6 +121,7 @@ public class BillingAdjustmentService {
     @Transactional
     public CreditNote createCredit(long invoiceId, CreditRequest request, String key) {
         return intent(
+                TransportPermission.INVOICE_UPDATE,
                 key,
                 "CREDIT_ISSUED",
                 List.of(invoiceId, request),
@@ -167,6 +170,7 @@ public class BillingAdjustmentService {
     @Transactional
     public CreditApplication applyCredit(long noteId, ApplyCreditRequest request, String key) {
         return intent(
+                TransportPermission.PAYMENT_APPLY,
                 key,
                 "CREDIT_APPLIED",
                 List.of(noteId, request),
@@ -229,6 +233,7 @@ public class BillingAdjustmentService {
     @Transactional
     public CreditNote voidCredit(long id, VoidCreditRequest request, String key) {
         return intent(
+                TransportPermission.INVOICE_UPDATE,
                 key,
                 "CREDIT_VOIDED",
                 List.of(id, request),
@@ -257,7 +262,7 @@ public class BillingAdjustmentService {
 
     @Transactional(readOnly = true)
     public List<Refund> refunds(long paymentId) {
-        String tenant = requireBillingTenant();
+        String tenant = access.requireCompanyTenantId(TransportPermission.PAYMENT_VIEW);
         access.findPaymentForCompanyScope(paymentId);
         return db
                 .queryForList(
@@ -280,7 +285,7 @@ public class BillingAdjustmentService {
 
     @Transactional(readOnly = true)
     public List<CreditNote> credits(long invoiceId, boolean available) {
-        String tenant = requireBillingTenant();
+        String tenant = access.requireCompanyTenantId(TransportPermission.INVOICE_VIEW);
         Invoice invoice = access.findInvoiceForCompanyScope(invoiceId);
         var rows =
                 available
@@ -383,16 +388,6 @@ public class BillingAdjustmentService {
     }
 
     private String requireBillingTenant() {
-        var user = users.requireCurrentUser();
-        if (user.getAuthorities().stream()
-                .noneMatch(
-                        a ->
-                                a.getAuthority().equals("ROLE_TENANT_ADMIN")
-                                        || a.getAuthority().equals("ROLE_BILLING_ADMIN")))
-            throw new ApiException(
-                    ErrorCode.FORBIDDEN,
-                    HttpStatus.FORBIDDEN,
-                    "Billing administrator access is required.");
         return access.requireCompanyTenantId();
     }
 
@@ -402,13 +397,14 @@ public class BillingAdjustmentService {
     }
 
     private <T> T intent(
+            TransportPermission permission,
             String key,
             String kind,
             Object request,
             Supplier<Long> operation,
             Function<Long, T> result) {
+        String tenant = access.requireCompanyTenantIdForWrite(permission);
         access.lockFinancialWrites();
-        String tenant = requireBillingTenant();
         if (key == null || !key.matches("[A-Za-z0-9._:-]{1,120}"))
             throw new ApiException(
                     ErrorCode.VALIDATION_FAILED,

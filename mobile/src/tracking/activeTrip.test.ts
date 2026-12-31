@@ -18,7 +18,11 @@ beforeEach(async () => {
   jest.mocked(Location.hasStartedLocationUpdatesAsync).mockResolvedValue(true);
   jest.mocked(Location.stopLocationUpdatesAsync).mockResolvedValue(undefined);
   await stopTripTracking();
-  mockStorage.set('auth_session', JSON.stringify({ identity: { id: 7, tenantId: 'tenant-a', roles: ['ROLE_DRIVER'] } }));
+  mockStorage.set('auth_session', JSON.stringify({
+    accessToken: 'access-token', refreshToken: 'refresh-token', tokenType: 'Bearer', expiresInSeconds: 3600,
+    identity: { id: 7, tenantId: 'tenant-a', email: 'driver@example.test', firstName: null, lastName: null,
+      status: 'ACTIVE', roles: ['ROLE_DRIVER'], mustChangePassword: false, effectivePermissions: ['DRIVER_PORTAL_RIDE_STATUS_UPDATE'] },
+  }));
   jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValue({ status: 'granted' } as Location.LocationPermissionResponse);
   jest.mocked(Location.requestBackgroundPermissionsAsync).mockResolvedValue({ status: 'granted' } as Location.LocationPermissionResponse);
   jest.mocked(Location.getForegroundPermissionsAsync).mockResolvedValue({ status: 'granted' } as Location.LocationPermissionResponse);
@@ -57,6 +61,16 @@ it('stops foreground sharing when access to the assignment is revoked', async ()
   await refreshTripTracking();
   expect(useTrackingState.getState().active).toBe(false);
   expect(mockStorage.has('active-trip-tracking')).toBe(false);
+});
+it('stops native tracking when the effective trip-update permission is revoked', async () => {
+  await startTripTracking(trip);
+  const session = JSON.parse(mockStorage.get('auth_session')!);
+  session.identity.effectivePermissions = [];
+  mockStorage.set('auth_session', JSON.stringify(session));
+  await refreshTripTracking();
+  expect(useTrackingState.getState().active).toBe(false);
+  expect(mockStorage.has('active-trip-tracking')).toBe(false);
+  expect(Location.stopLocationUpdatesAsync).toHaveBeenCalled();
 });
 it('pauses location sharing for required legal acceptance without deleting the active trip', async () => {
   await startTripTracking(trip);

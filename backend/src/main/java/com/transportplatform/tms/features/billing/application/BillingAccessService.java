@@ -4,7 +4,8 @@ import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.exception.ErrorCode;
 import com.transportplatform.tms.common.security.AuthenticatedUser;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
-import com.transportplatform.tms.features.auth.domain.RoleName;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
 import com.transportplatform.tms.features.billing.domain.Invoice;
 import com.transportplatform.tms.features.billing.domain.InvoiceLineItem;
 import com.transportplatform.tms.features.billing.domain.InvoiceLineItemRepository;
@@ -24,6 +25,7 @@ import org.springframework.stereotype.Component;
 public class BillingAccessService {
 
     private final CurrentAuthenticatedUserService currentAuthenticatedUserService;
+    private final TransactionalStaffAuthorizationService transactionalAuthorization;
     private final PricingRuleRepository pricingRuleRepository;
     @org.springframework.beans.factory.annotation.Autowired
     private com.transportplatform.tms.common.concurrency.WorkflowLockService locks;
@@ -33,12 +35,14 @@ public class BillingAccessService {
     private final CollectionNoteRepository collectionNoteRepository;
 
     public BillingAccessService(CurrentAuthenticatedUserService currentAuthenticatedUserService,
+            TransactionalStaffAuthorizationService transactionalAuthorization,
             PricingRuleRepository pricingRuleRepository,
             InvoiceRepository invoiceRepository,
             InvoiceLineItemRepository invoiceLineItemRepository,
             PaymentRepository paymentRepository,
             CollectionNoteRepository collectionNoteRepository) {
         this.currentAuthenticatedUserService = currentAuthenticatedUserService;
+        this.transactionalAuthorization = transactionalAuthorization;
         this.pricingRuleRepository = pricingRuleRepository;
         this.invoiceRepository = invoiceRepository;
         this.invoiceLineItemRepository = invoiceLineItemRepository;
@@ -50,33 +54,47 @@ public class BillingAccessService {
     private com.transportplatform.tms.features.saas.application.TenantModulePolicy modules;
 
     public String requireCompanyTenantId() {
-        var user = requireBillingIdentity();
+        AuthenticatedUser user = currentAuthenticatedUserService.requireCurrentUser();
+        if (user.tenantId() == null || user.tenantId().isBlank()) {
+            throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
+                    "A tenant-scoped account is required for billing operations.");
+        }
         modules.requireEnabled(user.tenantId(), "BILLING");
         return user.tenantId();
     }
 
-    private AuthenticatedUser requireBillingIdentity() {
+    public String requireCompanyTenantId(TransportPermission permission) {
         AuthenticatedUser user = currentAuthenticatedUserService.requireCurrentUser();
-        boolean billingAdministrator = user.getAuthorities().stream()
-            .map(authority -> authority.getAuthority())
-            .anyMatch(authority -> authority.equals(RoleName.ROLE_TENANT_ADMIN.name())
-                || authority.equals(RoleName.ROLE_BILLING_ADMIN.name()));
-        if (!billingAdministrator || user.tenantId() == null || user.tenantId().isBlank()) {
+        boolean authorized = user.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("PERMISSION_" + permission.name()));
+        if (!authorized || user.tenantId() == null || user.tenantId().isBlank()) {
             throw new ApiException(
                     ErrorCode.FORBIDDEN,
                     HttpStatus.FORBIDDEN,
-                "A tenant or billing administrator account is required for billing operations.");
+                    "The required billing permission is not assigned.");
         }
-        return user;
+        modules.requireEnabled(user.tenantId(), "BILLING");
+        return user.tenantId();
+    }
+
+    public String requireCompanyTenantIdForWrite(TransportPermission permission) {
+        AuthenticatedUser user = transactionalAuthorization.requirePermission(permission);
+        if (user.tenantId() == null || user.tenantId().isBlank()) {
+            throw new ApiException(
+                    ErrorCode.FORBIDDEN,
+                    HttpStatus.FORBIDDEN,
+                    "A tenant-scoped account is required for billing operations.");
+        }
+        modules.requireEnabled(user.tenantId(), "BILLING");
+        return user.tenantId();
     }
 
     /** Acquire before any financial read to serialize invoice/payment/line-item transitions. */
     public void lockFinancialWrites() {
         var authentication = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !(authentication.getPrincipal() instanceof AuthenticatedUser user)
-                || user.tenantId() == null || user.tenantId().isBlank()
-                || user.getAuthorities().stream().noneMatch(a -> java.util.Set.of("ROLE_TENANT_ADMIN", "ROLE_BILLING_ADMIN").contains(a.getAuthority())))
-            throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, "A billing administrator account is required.");
+                || user.tenantId() == null || user.tenantId().isBlank())
+            throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, "A tenant-scoped account is required.");
         // No snapshot-producing read may precede this lock: waiting writers must see committed balances.
         locks.lock(user.tenantId(), "FINANCE", 0);
         requireCompanyTenantId();

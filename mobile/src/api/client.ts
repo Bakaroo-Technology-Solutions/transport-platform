@@ -5,6 +5,8 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import type { ApiResponse } from './types';
 import type { AuthSession } from '@auth/types';
+import { isValidAuthSession } from '@auth/access';
+import { tokens as validAuthTokens } from './responseValidation';
 import { deleteSessionValue, getSessionValue, setSessionValue } from '@auth/sessionStorage';
 import { logClientEvent } from '@utils/clientTelemetry';
 import { buildCorrelationId, getCorrelationHeaderName } from '@utils/correlationId';
@@ -73,7 +75,13 @@ async function readSession() {
   try {
     const raw = await getSessionValue(SESSION_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as AuthSession;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isValidAuthSession(parsed)) {
+      logClientEvent('warn', 'auth.session.invalid', { path: '/v1/auth/refresh' });
+      await deleteSessionValue(SESSION_KEY);
+      return null;
+    }
+    return parsed;
   } catch {
     logClientEvent('warn', 'auth.refresh.failed', {
       path: '/v1/auth/refresh',
@@ -85,6 +93,7 @@ async function readSession() {
 let sessionGeneration = 0;
 export function invalidateSessionRequests() { sessionGeneration++; }
 async function writeSession(session: AuthSession) {
+  if (!isValidAuthSession(session)) throw new Error('The service returned an invalid authentication session.');
   await setSessionValue(SESSION_KEY, JSON.stringify(session));
 }
 
@@ -109,11 +118,17 @@ async function refreshAccessToken() {
       headers: { 'Content-Type': 'application/json', 'X-Client-Platform': Platform.OS === 'web' ? 'web' : 'mobile' },
     });
 
-    if (!response.data.success || !response.data.data) {
+    if (!response.data.success || !response.data.data || !validAuthTokens(response.data.data)) {
       return null;
     }
 
-    const tokens = response.data.data;
+    const tokens = response.data.data as {
+      accessToken: string;
+      refreshToken: string;
+      tokenType: string;
+      expiresInSeconds: number;
+      user: AuthSession['identity'];
+    };
     const refreshed: AuthSession = {
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
@@ -169,7 +184,7 @@ apiClient.interceptors.response.use(
   },
   async (error) => {
     const originalRequest = error?.config as
-      | ({ _retry?: boolean; _retryAttempt?: number; _sessionGeneration?: number; headers?: Record<string, string> } & Record<string, unknown>)
+      | ({ _retry?: boolean; _permissionRetry?: boolean; _retryAttempt?: number; _sessionGeneration?: number; headers?: Record<string, string> } & Record<string, unknown>)
       | undefined;
     const status = error?.response?.status as number | undefined;
     if (axios.isCancel(error) || (originalRequest && originalRequest._sessionGeneration !== sessionGeneration)) return Promise.reject(error);
@@ -197,6 +212,35 @@ apiClient.interceptors.response.use(
     if (status === 401 && originalRequest && !originalRequest._retry
         && !String(originalRequest.url ?? '').includes('/v1/auth/')) {
       originalRequest._retry = true;
+      refreshPromise ??= refreshAccessToken().finally(() => {
+        refreshPromise = null;
+      });
+      const refreshedSession = await refreshPromise;
+      if (refreshedSession?.accessToken) {
+        originalRequest.headers = {
+          ...(originalRequest.headers ?? {}),
+          Authorization: `Bearer ${refreshedSession.accessToken}`,
+        };
+        if (refreshedSession.identity.tenantId) {
+          originalRequest.headers['X-Tenant-Id'] = refreshedSession.identity.tenantId;
+        }
+        return apiClient.request(originalRequest);
+      }
+    }
+    const authAction = error?.response?.data?.error?.details?.authAction;
+    const errorMessage = error?.response?.data?.error?.message;
+    const revokedPermission =
+      typeof errorMessage === 'string'
+      && errorMessage.toLowerCase().includes('required permission is not assigned');
+    if (
+      status === 403
+      && revokedPermission
+      && !authAction
+      && originalRequest
+      && !originalRequest._permissionRetry
+      && !String(originalRequest.url ?? '').includes('/v1/auth/')
+    ) {
+      originalRequest._permissionRetry = true;
       refreshPromise ??= refreshAccessToken().finally(() => {
         refreshPromise = null;
       });

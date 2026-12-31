@@ -50,13 +50,13 @@ public class CompanyReportController {
     }
 
     @GetMapping("/company/reports")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_REPORT_VIEW')")
     public ApiResponse<List<ReportDefinitionResponse>> listReports() {
         return ApiResponse.success(reportService.listAvailableReports());
     }
 
     @GetMapping("/company/reports/drivers")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_REPORT_VIEW') and hasAuthority('PERMISSION_DRIVER_VIEW')")
     public ApiResponse<CompanyReportResponse<DriverReportRowResponse>> getDriverReport(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) DriverStatus status,
@@ -67,7 +67,7 @@ public class CompanyReportController {
     }
 
     @GetMapping("/company/reports/vehicles")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_REPORT_VIEW') and hasAuthority('PERMISSION_VEHICLE_VIEW')")
     public ApiResponse<CompanyReportResponse<VehicleReportRowResponse>> getVehicleReport(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) VehicleStatus status,
@@ -80,7 +80,7 @@ public class CompanyReportController {
     }
 
     @GetMapping("/company/reports/riders")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_REPORT_VIEW') and hasAuthority('PERMISSION_RIDER_VIEW')")
     public ApiResponse<CompanyReportResponse<RiderReportRowResponse>> getRiderReport(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) RiderStatus status,
@@ -95,7 +95,7 @@ public class CompanyReportController {
     }
 
     @GetMapping("/company/reports/rides")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_REPORT_VIEW') and hasAuthority('PERMISSION_RIDE_VIEW')")
     public ApiResponse<CompanyReportResponse<RideReportRowResponse>> getRideReport(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) RideStatus status,
@@ -109,7 +109,7 @@ public class CompanyReportController {
     }
 
     @GetMapping("/company/reports/routes")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_REPORT_VIEW') and hasAuthority('PERMISSION_ROUTE_VIEW')")
     public ApiResponse<CompanyReportResponse<RouteReportRowResponse>> getRouteReport(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) RouteStatus status,
@@ -122,7 +122,7 @@ public class CompanyReportController {
     }
 
     @GetMapping("/company/reports/invoices")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_REPORT_VIEW') and hasAuthority('PERMISSION_INVOICE_VIEW')")
     public ApiResponse<CompanyReportResponse<InvoiceReportRowResponse>> getInvoiceReport(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) InvoiceStatus status,
@@ -135,7 +135,7 @@ public class CompanyReportController {
     }
 
     @GetMapping("/company/reports/payments")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_REPORT_VIEW') and hasAuthority('PERMISSION_PAYMENT_VIEW')")
     public ApiResponse<CompanyReportResponse<PaymentReportRowResponse>> getPaymentReport(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) PaymentStatus status,
@@ -146,7 +146,7 @@ public class CompanyReportController {
     }
 
     @GetMapping("/company/reports/compliance")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_REPORT_VIEW') and hasAuthority('PERMISSION_COMPLIANCE_VIEW')")
     public ApiResponse<CompanyReportResponse<ComplianceIssueReportRowResponse>> getComplianceReport(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) ComplianceEntityType entityType,
@@ -162,7 +162,7 @@ public class CompanyReportController {
     }
 
     @GetMapping("/company/reports/incidents")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_REPORT_VIEW') and hasAuthority('PERMISSION_INCIDENT_VIEW')")
     public ApiResponse<CompanyReportResponse<IncidentReportRowResponse>> getIncidentReport(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) IncidentType incidentType,

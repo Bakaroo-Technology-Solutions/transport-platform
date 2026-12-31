@@ -16,7 +16,10 @@ const clients: QueryClient[] = [];
 jest.mock('@api/tripEvidenceApi',()=>({tripEvidenceApi:{capture:jest.fn()}}));
 jest.mock('expo-location',()=>({requestForegroundPermissionsAsync:jest.fn().mockResolvedValue({status:'granted'}),getCurrentPositionAsync:jest.fn().mockResolvedValue({coords:{latitude:42,longitude:-71,accuracy:5},timestamp:Date.now(),mocked:false}),Accuracy:{High:4}}));
 jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({ rideId: '10' }), useRouter: () => ({ back: jest.fn(), push: jest.fn() }) }));
-jest.mock('@auth/AuthContext', () => ({ useAuth: () => ({ session: { identity: { id: 7, tenantId: 'tenant-a' } } }) }));
+jest.mock('@auth/AuthContext', () => ({ useAuth: () => ({
+  session: { identity: { id: 7, tenantId: 'tenant-a', roles: ['ROLE_DRIVER'] } },
+  hasPermission: () => true,
+}) }));
 jest.mock('@components/SupportContact', () => ({ SupportContact: () => null }));
 jest.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: 'Icon' }));
 jest.mock('expo-haptics', () => ({ notificationAsync: jest.fn().mockResolvedValue(undefined), NotificationFeedbackType: { Success: 'success', Warning: 'warning' } }));

@@ -47,6 +47,8 @@ import {
 import { InvoiceGenerationDialog } from "../components/InvoiceGenerationDialog";
 import { InvoiceUpsertDialog } from "../components/InvoiceUpsertDialog";
 import { getApiErrorMessage } from "../../../shared/api/client";
+import { hasPermission } from "../../auth/access";
+import { useAuth } from "../../auth/context/AuthContext";
 
 type InvoiceAction = "issue" | "void";
 
@@ -67,6 +69,12 @@ function formatDate(value?: string | null) {
 
 export function InvoiceManagementPage() {
   const navigate = useNavigate();
+  const { session } = useAuth();
+  const canViewInvoices = hasPermission(session, "INVOICE_VIEW");
+  const canCreateInvoices = hasPermission(session, "INVOICE_CREATE");
+  const canUpdateInvoices = hasPermission(session, "INVOICE_UPDATE");
+  const canIssueInvoices = hasPermission(session, "INVOICE_ISSUE");
+  const canVoidInvoices = hasPermission(session, "INVOICE_VOID");
   const { showError, showSuccess } = useToast();
   const [items, setItems] = useState<InvoiceSummaryRecord[]>([]);
   const [keyword, setKeyword] = useState("");
@@ -97,6 +105,12 @@ export function InvoiceManagementPage() {
   const loadGeneration = useRef(0);
   async function loadInvoices() {
     const generation = ++loadGeneration.current;
+    if (!canViewInvoices) {
+      setItems([]);
+      setTotal(0);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -137,9 +151,11 @@ export function InvoiceManagementPage() {
     size,
     status,
     toDate,
+    canViewInvoices,
   ]);
 
   async function handleOpenEdit(invoiceId: number) {
+    if (!canUpdateInvoices) return;
     try {
       const response = await billingApi.getInvoice(invoiceId);
       setSelectedInvoice(response);
@@ -150,6 +166,7 @@ export function InvoiceManagementPage() {
   }
 
   async function handleSubmit(payload: InvoicePayload) {
+    if (selectedInvoice ? !canUpdateInvoices : !canCreateInvoices) return;
     setSaving(true);
     try {
       if (selectedInvoice) {
@@ -173,6 +190,7 @@ export function InvoiceManagementPage() {
     if (!actionState) {
       return;
     }
+    if (actionState.type === "issue" ? !canIssueInvoices : !canVoidInvoices) return;
     if (actionState.type === "void" && !voidReason.trim()) {
       showError("A void reason is required.");
       return;
@@ -205,23 +223,27 @@ export function InvoiceManagementPage() {
         >
           <VisibilityRoundedIcon />
         </TableActionButton>
-        {invoice.status === "DRAFT" && (
+        {invoice.status === "DRAFT" && (canUpdateInvoices || canIssueInvoices) && (
           <>
+            {canUpdateInvoices ? (
             <TableActionButton
               title="Edit Invoice"
               onClick={() => void handleOpenEdit(invoice.id)}
             >
               <EditRoundedIcon />
             </TableActionButton>
+            ) : null}
+            {canIssueInvoices ? (
             <TableActionButton
               title="Issue Invoice"
               onClick={() => setActionState({ type: "issue", invoice })}
             >
               <PublishRoundedIcon />
             </TableActionButton>
+            ) : null}
           </>
         )}
-        {(invoice.status === "ISSUED" || invoice.status === "OVERDUE") && (
+        {(invoice.status === "ISSUED" || invoice.status === "OVERDUE") && canVoidInvoices && (
           <TableActionButton
             title="Void Invoice"
             onClick={() => {
@@ -244,14 +266,14 @@ export function InvoiceManagementPage() {
         description="Manage draft and issued invoices, generate billing drafts, and monitor outstanding balances with clear operational visibility."
       >
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-          <Button
+          {canCreateInvoices ? <Button
             variant="outlined"
             startIcon={<ReceiptLongRoundedIcon />}
             onClick={() => setGenerationDialogOpen(true)}
           >
             Generate Invoice
-          </Button>
-          <Button
+          </Button> : null}
+          {canCreateInvoices ? <Button
             variant="contained"
             startIcon={<AddRoundedIcon />}
             onClick={() => {
@@ -260,7 +282,7 @@ export function InvoiceManagementPage() {
             }}
           >
             Create Invoice
-          </Button>
+          </Button> : null}
         </Stack>
       </SectionHeader>
 

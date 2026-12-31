@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/company/subscription-billing")
-@PreAuthorize("hasAnyRole('TENANT_ADMIN','BILLING_ADMIN')")
 public class CompanySubscriptionBillingController {
   private final SubscriptionBillingService service;
   private final CurrentAuthenticatedUserService users;
@@ -32,12 +31,14 @@ public class CompanySubscriptionBillingController {
   }
 
   @GetMapping("/accounts")
+  @PreAuthorize("hasAuthority('PERMISSION_SUBSCRIPTION_BILLING_VIEW')")
   public ApiResponse<PageResponse<Account>> accounts(
       @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size) {
     return ApiResponse.success(service.accounts(tenant(), page, size));
   }
 
   @GetMapping("/invoices")
+  @PreAuthorize("hasAuthority('PERMISSION_SUBSCRIPTION_BILLING_INVOICE_VIEW')")
   public ApiResponse<PageResponse<Invoice>> invoices(
       @RequestParam(required = false) Long subscriptionId,
       @RequestParam(defaultValue = "0") int page,
@@ -46,6 +47,7 @@ public class CompanySubscriptionBillingController {
   }
 
   @GetMapping("/invoices/{id}")
+  @PreAuthorize("hasAuthority('PERMISSION_SUBSCRIPTION_BILLING_INVOICE_VIEW')")
   public ApiResponse<InvoiceDetail> detail(@PathVariable long id) {
     return ApiResponse.success(service.detail(id, tenant()));
   }

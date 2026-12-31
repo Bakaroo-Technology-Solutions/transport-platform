@@ -21,13 +21,13 @@ public class TenantServiceConfigurationController {
     }
 
     @GetMapping("/company/settings/service-profile")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_COMPANY_SETTINGS_VIEW')")
     public ApiResponse<TenantServiceConfigurationResponse> get() {
         return ApiResponse.success(service.getForCurrentTenant());
     }
 
     @PutMapping("/company/settings/service-profile")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_COMPANY_SETTINGS_UPDATE')")
     public ApiResponse<TenantServiceConfigurationResponse> update(
             @Valid @RequestBody TenantServiceConfigurationRequest request) {
         return ApiResponse.success(service.updateForCurrentTenant(request));

@@ -20,7 +20,7 @@ public class NotificationDeliveryEndpoint {
     }
 
     @ReadOperation
-    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_NOTIFICATION_DELIVERY_HEALTH_VIEW') and authentication.principal.tenantId() == null")
     public NotificationDeliveryResponse notificationDelivery() {
         long terminalEmailFailureCount = notificationRepository
                 .countByChannelAndDeliveryStatusAndNextDeliveryAttemptAtIsNullAndStatus(

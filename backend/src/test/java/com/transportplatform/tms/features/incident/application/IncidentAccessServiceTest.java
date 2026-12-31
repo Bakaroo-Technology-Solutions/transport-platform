@@ -16,7 +16,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.security.AuthenticatedUser;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
-import com.transportplatform.tms.features.auth.domain.RoleName;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.incident.domain.IncidentRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -31,7 +31,8 @@ class IncidentAccessServiceTest {
     @Test
     void findCompanyIncidentRejectsCrossTenantResourceId() {
         IncidentAccessService service = new IncidentAccessService(currentAuthenticatedUserService, incidentRepository);
-        when(currentAuthenticatedUserService.requireCurrentUser()).thenReturn(companyAdmin("tenant-a"));
+        when(currentAuthenticatedUserService.requirePermission(TransportPermission.INCIDENT_VIEW))
+                .thenReturn(companyAdmin("tenant-a"));
         when(incidentRepository.findByIdAndTenantId(55L, "tenant-a")).thenReturn(Optional.empty());
 
         ApiException exception = assertThrows(ApiException.class, () -> service.findCompanyIncident(55L));
@@ -43,7 +44,8 @@ class IncidentAccessServiceTest {
     @Test
     void requireCompanyAdminAcceptsComplianceAdminRole() {
         IncidentAccessService service = new IncidentAccessService(currentAuthenticatedUserService, incidentRepository);
-        when(currentAuthenticatedUserService.requireCurrentUser()).thenReturn(complianceAdmin("tenant-a"));
+        when(currentAuthenticatedUserService.requirePermission(TransportPermission.INCIDENT_VIEW))
+                .thenReturn(complianceAdmin("tenant-a"));
 
         assertEquals("tenant-a", service.requireCompanyAdmin().tenantId());
     }
@@ -51,11 +53,13 @@ class IncidentAccessServiceTest {
     @Test
     void requireCompanyAdminRejectsUnsupportedRole() {
         IncidentAccessService service = new IncidentAccessService(currentAuthenticatedUserService, incidentRepository);
-        when(currentAuthenticatedUserService.requireCurrentUser()).thenReturn(dispatcher("tenant-a"));
+        when(currentAuthenticatedUserService.requirePermission(TransportPermission.INCIDENT_VIEW))
+                .thenReturn(dispatcher(null));
 
         ApiException exception = assertThrows(ApiException.class, service::requireCompanyAdmin);
 
         assertEquals("FORBIDDEN", exception.getErrorCode().name());
+        verify(currentAuthenticatedUserService).requirePermission(TransportPermission.INCIDENT_VIEW);
     }
 
     private AuthenticatedUser companyAdmin(String tenantId) {
@@ -69,7 +73,7 @@ class IncidentAccessServiceTest {
                 true,
                 true,
                 false,
-                List.of(new SimpleGrantedAuthority(RoleName.ROLE_TENANT_ADMIN.name())));
+                List.of(new SimpleGrantedAuthority("ROLE_TENANT_ADMIN")));
     }
 
     private AuthenticatedUser dispatcher(String tenantId) {
@@ -83,11 +87,11 @@ class IncidentAccessServiceTest {
                 true,
                 true,
                 false,
-                List.of(new SimpleGrantedAuthority(RoleName.ROLE_DISPATCHER.name())));
+                List.of(new SimpleGrantedAuthority("ROLE_DISPATCHER")));
     }
 
     private AuthenticatedUser complianceAdmin(String tenantId) {
         return new AuthenticatedUser(3L, tenantId, "compliance@example.com", "Compliance", "User", "secret", true,
-                true, false, List.of(new SimpleGrantedAuthority(RoleName.ROLE_COMPLIANCE_ADMIN.name())));
+                true, false, List.of(new SimpleGrantedAuthority("ROLE_COMPLIANCE_ADMIN")));
     }
 }

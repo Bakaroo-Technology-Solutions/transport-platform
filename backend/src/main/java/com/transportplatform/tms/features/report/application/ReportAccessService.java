@@ -4,7 +4,7 @@ import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.exception.ErrorCode;
 import com.transportplatform.tms.common.security.AuthenticatedUser;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
-import com.transportplatform.tms.features.auth.domain.RoleName;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
@@ -26,26 +26,42 @@ public class ReportAccessService {
 
     public AuthenticatedUser requireCompanyAdmin() {
         AuthenticatedUser user = currentAuthenticatedUserService.requireCurrentUser();
-        boolean companyAdmin = user.getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals(RoleName.ROLE_TENANT_ADMIN.name()));
-        if (!companyAdmin || user.tenantId() == null || user.tenantId().isBlank()) {
+        if (!hasPermission(user, TransportPermission.REPORT_VIEW)
+                || user.tenantId() == null || user.tenantId().isBlank()) {
             throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
-                    "A company administrator account is required for report access.");
+                    "Report access is not available to the current account.");
         }
         modules.requireEnabled(user.tenantId(), "REPORTS");
         return user;
     }
     public boolean canAccess(AuthenticatedUser user, com.transportplatform.tms.features.report.domain.ReportType type) {
-        var roles = user.getAuthorities().stream().map(a -> a.getAuthority()).toList();
-        boolean roleAllowsReport = roles.contains("ROLE_TENANT_ADMIN") || switch (type) {
-            case INVOICE, PAYMENT -> roles.contains("ROLE_BILLING_ADMIN");
-            case COMPLIANCE, INCIDENT -> roles.contains("ROLE_COMPLIANCE_ADMIN");
-            default -> false;
+        TransportPermission dataPermission = switch (type) {
+            case DRIVER -> TransportPermission.DRIVER_VIEW;
+            case VEHICLE -> TransportPermission.VEHICLE_VIEW;
+            case RIDER -> TransportPermission.RIDER_VIEW;
+            case RIDE -> TransportPermission.RIDE_VIEW;
+            case ROUTE -> TransportPermission.ROUTE_VIEW;
+            case INVOICE -> TransportPermission.INVOICE_VIEW;
+            case PAYMENT -> TransportPermission.PAYMENT_VIEW;
+            case COMPLIANCE -> TransportPermission.COMPLIANCE_VIEW;
+            case INCIDENT -> TransportPermission.INCIDENT_VIEW;
         };
-        return roleAllowsReport
+        return hasPermission(user, TransportPermission.REPORT_VIEW)
+                && hasPermission(user, dataPermission)
                 && user.tenantId() != null
                 && !user.tenantId().isBlank()
                 && serviceConfiguration.isReportEnabled(user.tenantId(), type);
+    }
+    public void requireExportPermission() {
+        var user = currentAuthenticatedUserService.requireCurrentUser();
+        if (!hasPermission(user, TransportPermission.REPORT_EXPORT)) {
+            throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
+                    "Report export permission is required.");
+        }
+    }
+    private boolean hasPermission(AuthenticatedUser user, TransportPermission permission) {
+        String authority = "PERMISSION_" + permission.name();
+        return user.getAuthorities().stream().anyMatch(granted -> granted.getAuthority().equals(authority));
     }
     public AuthenticatedUser requireReport(com.transportplatform.tms.features.report.domain.ReportType type) {
         var user = currentAuthenticatedUserService.requireCurrentUser();

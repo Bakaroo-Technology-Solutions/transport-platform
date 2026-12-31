@@ -51,7 +51,8 @@ class VehicleDocumentServiceTest {
                 currentAuthenticatedUserService,
                 auditLogService,
                 notificationEventService,
-                Clock.fixed(Instant.parse("2026-03-31T12:00:00Z"), ZoneOffset.UTC));
+                Clock.fixed(Instant.parse("2026-03-31T12:00:00Z"), ZoneOffset.UTC),
+                org.mockito.Mockito.mock(com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService.class));
 
         Vehicle vehicle = new Vehicle();
         vehicle.setTenantId("tenant-123");

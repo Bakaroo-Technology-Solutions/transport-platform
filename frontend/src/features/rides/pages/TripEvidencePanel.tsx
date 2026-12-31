@@ -53,10 +53,12 @@ const labels = {
 export function TripEvidencePanel({
   rideId,
   status,
+  canEditStops = false,
   canApproveException = false,
 }: {
   rideId: number;
   status: string;
+  canEditStops?: boolean;
   canApproveException?: boolean;
 }) {
   const [data, setData] = useState<Evidence | null>(null),
@@ -111,6 +113,7 @@ export function TripEvidencePanel({
     };
   }, [base, status, refresh]);
   const editable =
+    canEditStops &&
     [
       "DRAFT",
       "REQUESTED",
@@ -146,6 +149,7 @@ export function TripEvidencePanel({
     }
   }
   async function approveException() {
+    if (!canApproveException) return;
     const drop = data?.milestones.find(m => m.milestone === "DROPPED_OFF" && m.consumedAt);
     if (!drop || exceptionReason.trim().length < 10) return;
     setBusy(true); setError(null);

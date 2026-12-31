@@ -38,7 +38,7 @@ void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 function SessionQueries({ children }: { children: React.ReactNode }) {
   const { session } = useAuth();
-  const owner = `${session?.identity.tenantId ?? ''}:${session?.identity.id ?? 'anonymous'}:${session?.identity.roles.slice().sort().join(',') ?? ''}`;
+  const owner = `${session?.identity.tenantId ?? ''}:${session?.identity.id ?? 'anonymous'}:${session?.identity.roles.slice().sort().join(',') ?? ''}:${session?.identity.effectivePermissions.slice().sort().join(',') ?? ''}`;
   const client = useMemo(() => new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: 30_000 } },
   }), [owner]);
@@ -55,6 +55,7 @@ function AuthGate() {
     isLoading,
     getDefaultRoute,
     session,
+    hasPermission,
     legalConsentStatus,
     legalConsentError,
   } = useAuth();
@@ -98,6 +99,12 @@ function AuthGate() {
       void stopTripTracking().catch(() => logClientEvent('warn', 'tracking.stop.failed'));
       return;
     }
+    if (!hasPermission('DRIVER_PORTAL_RIDE_STATUS_UPDATE')) {
+      trackingPausedForConsent.current = true;
+      void stopTripTracking().catch(() => logClientEvent('warn', 'tracking.stop.failed'));
+      useOfflineQueue.getState().clear();
+      return;
+    }
     if (!legalConsentStatus || legalConsentStatus.required || legalConsentError) {
       trackingPausedForConsent.current = true;
       void pauseTripTracking().catch(() => logClientEvent('warn', 'tracking.pause.failed'));
@@ -109,16 +116,16 @@ function AuthGate() {
     const timer = setInterval(() => void refreshTripTracking().catch(() => logClientEvent('warn', 'tracking.refresh.failed')), 30000);
     const listener = AppState.addEventListener('change', state => { if (state === 'active') void refreshTripTracking().catch(() => logClientEvent('warn', 'tracking.refresh.failed')); });
     return () => { clearInterval(timer); listener.remove(); };
-  }, [isLoading, session?.identity.id, session?.identity.roles, session?.identity.mustChangePassword, session?.identity.mfaEnrollmentRequired, legalConsentStatus, legalConsentError]);
+  }, [hasPermission, isLoading, session?.identity.id, session?.identity.roles, session?.identity.effectivePermissions, session?.identity.mustChangePassword, session?.identity.mfaEnrollmentRequired, legalConsentStatus, legalConsentError]);
 
   // Drain offline queue when connectivity restores
   useEffect(() => {
     if (legalConsentStatus?.required || legalConsentError) useOfflineQueue.getState().pause();
     if (mobileRoleGroup(session) !== '(driver)' || session?.identity.mustChangePassword
-      || session?.identity.mfaEnrollmentRequired || !legalConsentStatus
+      || session?.identity.mfaEnrollmentRequired || !hasPermission('DRIVER_PORTAL_RIDE_STATUS_UPDATE') || !legalConsentStatus
       || legalConsentStatus.required || legalConsentError) return;
     async function sync() {
-      if (!session?.identity.tenantId || !session.identity.roles.includes('ROLE_DRIVER')) return;
+      if (!session?.identity.tenantId || mobileRoleGroup(session) !== '(driver)') return;
       const state = await NetInfo.fetch();
       if (state.isConnected && state.isInternetReachable !== false) {
         const result = await drain({ tenantId: session.identity.tenantId, userId: session.identity.id });
@@ -130,13 +137,14 @@ function AuthGate() {
     const listener = AppState.addEventListener('change', state => { if (state === 'active') void sync().catch(() => logClientEvent('warn', 'offline.sync.failed')); });
     void sync().catch(() => logClientEvent('warn', 'offline.sync.failed'));
     return () => { unsub(); clearInterval(timer); listener.remove(); };
-  }, [drain, session?.identity.id, session?.identity.tenantId, session?.identity.roles, session?.identity.mustChangePassword, session?.identity.mfaEnrollmentRequired, legalConsentStatus, legalConsentError]);
+  }, [drain, hasPermission, session?.identity.id, session?.identity.tenantId, session?.identity.roles, session?.identity.effectivePermissions, session?.identity.mustChangePassword, session?.identity.mfaEnrollmentRequired, legalConsentStatus, legalConsentError]);
 
   const inAuth = segments[0] === '(auth)';
   const passwordScreen = inAuth && segments[1] === 'change-password';
   const legalConsentScreen = inAuth && segments[1] === 'legal-consent';
   const mfaRequiredScreen = inAuth && segments[1] === 'mfa-required';
   const group = mobileRoleGroup(session);
+  const driverIdentity = group === '(driver)';
   const mfaRequired = Boolean(session?.identity.mfaEnrollmentRequired);
   const legalConsentPending = Boolean(
     isAuthenticated &&
@@ -148,9 +156,9 @@ function AuthGate() {
   );
   const legalConsentRequired = legalConsentError || Boolean(legalConsentStatus?.required);
   const authorized = isAuthenticated
-    ? !group ? segments[0] === 'unsupported'
-      : session?.identity.mustChangePassword ? passwordScreen
+    ? session?.identity.mustChangePassword ? passwordScreen
         : mfaRequired ? mfaRequiredScreen
+          : !group ? segments[0] === 'unsupported'
         : legalConsentPending ? false
           : legalConsentRequired ? legalConsentScreen
             : segments[0] === group
@@ -169,7 +177,7 @@ function AuthGate() {
 
   return (
     <>
-    {group === '(driver)' ? <OfflineSyncStatus /> : null}
+    {driverIdentity && hasPermission('DRIVER_PORTAL_RIDE_STATUS_UPDATE') ? <OfflineSyncStatus /> : null}
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
       <Stack.Screen name="(auth)" />
       <Stack.Screen name="(driver)" />

@@ -10,6 +10,15 @@ import org.springframework.data.repository.query.Param;
 public interface AppUserRepository extends JpaRepository<AppUser, Long>, JpaSpecificationExecutor<AppUser> {
 
         @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+        @Query("""
+                        select distinct user
+                        from AppUser user
+                        left join fetch user.roles
+                        where user.id = :userId
+                        """)
+        Optional<AppUser> lockByIdWithRoles(@Param("userId") Long userId);
+
+        @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
         Optional<AppUser> findByEmailVerificationTokenHash(String tokenHash);
 
         @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)

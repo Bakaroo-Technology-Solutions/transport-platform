@@ -1,5 +1,12 @@
 import { UserFacingError } from '@utils/UserFacingError';
-import { mobileDefaultRoute, mobileRoleGroup } from "./access";
+import {
+  hasAllPermissions as sessionHasAllPermissions,
+  hasAnyPermission as sessionHasAnyPermission,
+  hasPermission as sessionHasPermission,
+  isValidAuthSession,
+  mobileDefaultRoute,
+  mobileRoleGroup,
+} from "./access";
 import { stopTripTracking } from '../tracking/activeTrip';
 import React, {
   createContext,
@@ -24,6 +31,9 @@ interface AuthContextValue {
   signIn: (payload: LoginPayload) => Promise<AuthSession>;
   signOut: () => Promise<void>;
   hasRole: (role: string) => boolean;
+  hasPermission: (permission: string) => boolean;
+  hasAnyPermission: (permissions: readonly string[]) => boolean;
+  hasAllPermissions: (permissions: readonly string[]) => boolean;
   getDefaultRoute: () => string;
   legalConsentStatus: LegalConsentStatus | null;
   legalConsentError: boolean;
@@ -47,8 +57,8 @@ async function readStoredSession(): Promise<AuthSession | null> {
   try {
     const raw = await getSessionValue(SESSION_KEY);
     if (!raw) return null;
-    const parsed=JSON.parse(raw) as AuthSession;
-    if (typeof parsed.accessToken !== 'string' || !parsed.accessToken || typeof parsed.refreshToken !== 'string' || !parsed.refreshToken || !parsed.identity || (!Number.isSafeInteger(parsed.identity.id) || parsed.identity.id <= 0) || !Array.isArray(parsed.identity.roles) || !mobileRoleGroup(parsed)) {
+    const parsed: unknown = JSON.parse(raw);
+    if (!isValidAuthSession(parsed)) {
       await deleteSessionValue(SESSION_KEY); return null;
     }
     return parsed;
@@ -70,7 +80,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const loadLegalConsent = useCallback(async (nextSession: AuthSession | null) => {
     const requestId = ++legalConsentRequest.current;
-    if (!nextSession || nextSession.identity.mustChangePassword || nextSession.identity.mfaEnrollmentRequired) {
+    if (!nextSession || !mobileRoleGroup(nextSession) || nextSession.identity.mustChangePassword || nextSession.identity.mfaEnrollmentRequired) {
       legalConsentOwner.current = null;
       setLegalConsentStatus(null);
       setLegalConsentError(false);
@@ -112,7 +122,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }).finally(() => setIsLoading(false));
 
     const unsubscribeRefresh = onSessionRefreshed(next => {
-      if (mobileRoleGroup(next) && Number.isSafeInteger(next.identity.id) && next.identity.id > 0) {
+      if (isValidAuthSession(next) && (mobileRoleGroup(next) || next.identity.mustChangePassword || next.identity.mfaEnrollmentRequired)) {
         const previous = sessionRef.current;
         sessionRef.current = next;
         setSession(next);
@@ -161,7 +171,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       sessionRef.current = null;
       setSession(null);
       const next = await authApi.signIn(payload);
-      if (!mobileRoleGroup(next)) {
+      if (!mobileRoleGroup(next) && !next.identity.mustChangePassword && !next.identity.mfaEnrollmentRequired) {
         try { await authApi.signOut(next.refreshToken); } catch { /* no unsupported credentials are retained */ }
         throw new UserFacingError('This account needs one driver, rider, or guardian profile. Contact your transport provider, or use the web portal for administration.');
       }
@@ -203,6 +213,18 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     hasRole(role: string) {
       return Boolean(session?.identity.roles.includes(role));
+    },
+
+    hasPermission(permission: string) {
+      return sessionHasPermission(session, permission);
+    },
+
+    hasAnyPermission(permissions: readonly string[]) {
+      return sessionHasAnyPermission(session, permissions);
+    },
+
+    hasAllPermissions(permissions: readonly string[]) {
+      return sessionHasAllPermissions(session, permissions);
     },
 
     getDefaultRoute() {

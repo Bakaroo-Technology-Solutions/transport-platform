@@ -24,7 +24,11 @@ import type { BrandColors } from '@theme/branding';
 export function GuardianHomeScreen() { return <PassengerTripHomeScreen role="guardian" />; }
 
 export function PassengerTripHomeScreen({ role }: { role: 'rider' | 'guardian' }) {
-  const { session } = useAuth();
+  const { session, hasPermission } = useAuth();
+  const tripPermission = role === 'guardian' ? 'GUARDIAN_PORTAL_TRIP_VIEW' : 'RIDER_PORTAL_TRIP_VIEW';
+  const canViewTrips = hasPermission(tripPermission);
+  const canViewLinkedRiders = role === 'guardian' && hasPermission('GUARDIAN_PORTAL_LINKED_RIDER_VIEW');
+  const canViewBilling = hasPermission(role === 'guardian' ? 'GUARDIAN_PORTAL_BILLING_VIEW' : 'RIDER_PORTAL_BILLING_VIEW');
   const router = useRouter();
   const visible = useTripScreenVisible();
   const styles = useThemedStyles(createStyles);
@@ -35,14 +39,14 @@ export function PassengerTripHomeScreen({ role }: { role: 'rider' | 'guardian' }
     queryFn: ({ pageParam, signal }) => guardianActiveRidesPage(pageParam, signal),
     initialPageParam: 0,
     getNextPageParam: last => last.page + 1 < last.totalPages ? last.page + 1 : undefined,
-    enabled: visible,
+    enabled: visible && canViewTrips,
     ...foregroundTripRefreshOptions,
     staleTime: 0,
   });
   const trips = useQuery({
     queryKey: [`${role}-next-rides`],
     queryFn: ({ signal }) => nextTripsPage(riderPortalApi.searchRides, passengerNextStatuses, signal),
-    enabled: visible,
+    enabled: visible && canViewTrips,
     ...foregroundTripRefreshOptions,
   });
   const activeRides = [...new Map((active.data?.pages.flatMap(page => page.items) ?? [])
@@ -53,7 +57,8 @@ export function PassengerTripHomeScreen({ role }: { role: 'rider' | 'guardian' }
   return <ScrollView style={styles.screen} contentContainerStyle={styles.content}
     refreshControl={<RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.onRefresh} />}>
     <DashboardHeader name={session?.identity.firstName?.trim() || ''} />
-    <SectionHeader title="Active rides" />
+    {canViewTrips ? <SectionHeader title="Active rides" /> : null}
+    {canViewTrips ? <>
     {active.isError && active.data ? <Text accessibilityRole="alert" style={styles.body}>Live updates unavailable. Pull down to retry.</Text> : null}
     {active.isPending ? <AppCard style={styles.activePlaceholder}><Text accessibilityLiveRegion="polite" style={styles.body}>Loading active rides…</Text></AppCard> : active.isError && !active.data ?
       <AppCard style={styles.card}><Text accessibilityRole="alert" style={styles.body}>{requestErrorMessage(active.error, 'Active rides couldn’t be loaded. Try again.')}</Text><AppButton label="Retry active rides" onPress={() => void active.refetch()} /></AppCard> : activeRides.length ?
@@ -76,11 +81,12 @@ export function PassengerTripHomeScreen({ role }: { role: 'rider' | 'guardian' }
         <AppButton label={next.status === 'DROPPED_OFF' ? 'Review delivery' : 'View trip details'} variant="ghost" onPress={() => router.push(`/(${role})/rides/${next.id}` as never)} />
       </> : <Text style={styles.body}>No upcoming trips.</Text>}
     </AppCard>
-    <SectionHeader title="Manage" />
+    </> : null}
+    {(canViewTrips || canViewLinkedRiders || canViewBilling) ? <SectionHeader title="Manage" /> : null}
     <ActionGroup items={[
-      { icon: 'car-outline', title: 'All trips', onPress: () => router.push(`/(${role})/rides` as never) },
-      ...(role === 'guardian' ? [{ icon: 'account-group-outline' as const, title: 'Linked riders', onPress: () => router.push('/(guardian)/riders') }] : []),
-      { icon: 'receipt-text-outline', title: 'Invoices & payments', onPress: () => router.push(`/(${role})/billing` as never) },
+      ...(canViewTrips ? [{ icon: 'car-outline' as const, title: 'All trips', onPress: () => router.push(`/(${role})/rides` as never) }] : []),
+      ...(canViewLinkedRiders ? [{ icon: 'account-group-outline' as const, title: 'Linked riders', onPress: () => router.push('/(guardian)/riders') }] : []),
+      ...(canViewBilling ? [{ icon: 'receipt-text-outline' as const, title: 'Invoices & payments', onPress: () => router.push(`/(${role})/billing` as never) }] : []),
     ]} />
   </ScrollView>;
 }

@@ -12,16 +12,21 @@ import {
 import { useAuth } from "../context/AuthContext";
 import type { AuthSession } from "../types";
 import { useRuntimeCapabilities } from "../../runtime/context/RuntimeCapabilitiesContext";
+import { PermissionGuard } from "./PermissionGuard";
 
 interface ProtectedRouteProps extends PropsWithChildren {
   allowedRoles?: string[];
   authorize?: (session: AuthSession | null) => boolean;
+  requiredPermissions?: readonly string[];
+  permissionMatch?: "all" | "any";
 }
 
 export function ProtectedRoute({
   children,
   allowedRoles,
   authorize,
+  requiredPermissions,
+  permissionMatch = "all",
 }: ProtectedRouteProps) {
   const {
     isAuthenticated,
@@ -133,6 +138,18 @@ export function ProtectedRoute({
     !canAccessShellPath(session, moduleAccess, location.pathname)
   ) {
     return renderUnauthorizedRedirect();
+  }
+
+  if (requiredPermissions) {
+    return (
+      <PermissionGuard
+        requiredPermissions={requiredPermissions}
+        match={permissionMatch}
+        fallback={renderUnauthorizedRedirect()}
+      >
+        {children}
+      </PermissionGuard>
+    );
   }
 
   return <>{children}</>;

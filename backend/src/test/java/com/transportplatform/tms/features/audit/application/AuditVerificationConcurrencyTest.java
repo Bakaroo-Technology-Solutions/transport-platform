@@ -49,7 +49,7 @@ class AuditVerificationConcurrencyTest {
                         true,
                         true,
                         false,
-                        List.of(new SimpleGrantedAuthority("ROLE_TENANT_ADMIN")));
+                        List.of(new SimpleGrantedAuthority("PERMISSION_AUDIT_LOG_VIEW")));
         SecurityContextHolder.getContext()
                 .setAuthentication(
                         new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities()));

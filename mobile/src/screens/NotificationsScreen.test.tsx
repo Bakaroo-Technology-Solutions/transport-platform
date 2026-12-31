@@ -4,7 +4,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import NotificationsScreen from './NotificationsScreen';
 import { notificationsApi } from '@api/notificationsApi';
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
-jest.mock('@auth/AuthContext', () => ({ useAuth: () => ({ session: null }) }));
+jest.mock('@auth/AuthContext', () => ({ useAuth: () => ({
+  session: { identity: { id: 7, tenantId: 'tenant-a', roles: ['ROLE_RIDER'], effectivePermissions: ['NOTIFICATION_VIEW', 'RIDER_PORTAL_TRIP_VIEW'] } },
+  hasPermission: (permission: string) => ['NOTIFICATION_VIEW', 'RIDER_PORTAL_TRIP_VIEW'].includes(permission),
+}) }));
 jest.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: 'Icon' }));
 jest.mock('@api/notificationsApi', () => ({ notificationsApi: { search: jest.fn(), markRead: jest.fn(), markAllRead: jest.fn() } }));
 const clients: QueryClient[] = [];

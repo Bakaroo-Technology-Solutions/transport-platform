@@ -23,6 +23,7 @@ import {
 
 import { useRouter } from 'expo-router';
 import { driverPortalApi } from '@api/driverPortalApi';
+import { useAuth } from '@auth/AuthContext';
 import { LoadingState } from '@components/LoadingState';
 import { EmptyState } from '@components/EmptyState';
 import { AppButton, AppCard } from '@components/ui';
@@ -31,6 +32,10 @@ import { Spacing, Typography } from '@theme/tokens';
 type ProfileTab = 'driver' | 'vehicle';
 
 export default function DriverProfilePage() {
+  const { hasPermission } = useAuth();
+  const canViewProfile = hasPermission('DRIVER_PORTAL_ASSIGNMENT_VIEW');
+  const canViewVehicle = hasPermission('DRIVER_PORTAL_VEHICLE_VIEW');
+  const canViewCompliance = hasPermission('DRIVER_PORTAL_COMPLIANCE_VIEW');
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -46,7 +51,11 @@ export default function DriverProfilePage() {
   } = useQuery({
     queryKey: ['driver-profile'],
     queryFn: ({ signal }) => driverPortalApi.getProfile(signal),
+    enabled: canViewProfile,
   });
+  React.useEffect(() => {
+    if (!canViewVehicle && tab === 'vehicle') setTab('driver');
+  }, [canViewVehicle, tab]);
 
   if (isLoading) return <LoadingState />;
 
@@ -68,7 +77,7 @@ export default function DriverProfilePage() {
         </Text>
       </View>
 
-      <ScreenTabs options={[{ value: 'driver', label: 'Details' }, { value: 'vehicle', label: 'Vehicles' }]} value={tab} onChange={setTab} />
+      <ScreenTabs options={[{ value: 'driver', label: 'Details' }, ...(canViewVehicle ? [{ value: 'vehicle' as const, label: 'Vehicles' }] : [])]} value={tab} onChange={setTab} />
 
       {isError && profile ? <RefreshNotice onRetry={() => void refetch()} /> : null}
       {isError && !profile ? (
@@ -110,12 +119,12 @@ export default function DriverProfilePage() {
               label="Training completed"
               value={profile.trainingCompletionDate ? formatDate(profile.trainingCompletionDate) : 'Not provided'}
             />
-            <AppButton
+            {canViewCompliance ? <AppButton
               label="Upload driver license"
               variant="outlined"
               leftIcon="card-account-details-outline"
               onPress={() => router.push('/(driver)/compliance')}
-            />
+            /> : null}
           </AppCard>
 
           <AppCard style={styles.section}>

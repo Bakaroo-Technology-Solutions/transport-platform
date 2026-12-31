@@ -4,7 +4,7 @@ import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.exception.ErrorCode;
 import com.transportplatform.tms.common.security.AuthenticatedUser;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
-import com.transportplatform.tms.features.auth.domain.RoleName;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.incident.domain.Incident;
 import com.transportplatform.tms.features.incident.domain.IncidentRepository;
 import org.springframework.http.HttpStatus;
@@ -23,11 +23,8 @@ public class IncidentAccessService {
     }
 
     public AuthenticatedUser requireCompanyAdmin() {
-        AuthenticatedUser user = currentAuthenticatedUserService.requireCurrentUser();
-        boolean authorizedCompanyRole = user.getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals(RoleName.ROLE_TENANT_ADMIN.name())
-                        || authority.getAuthority().equals(RoleName.ROLE_COMPLIANCE_ADMIN.name()));
-        if (!authorizedCompanyRole || user.tenantId() == null || user.tenantId().isBlank()) {
+        AuthenticatedUser user = currentAuthenticatedUserService.requirePermission(TransportPermission.INCIDENT_VIEW);
+        if (user.tenantId() == null || user.tenantId().isBlank()) {
             throw new ApiException(
                     ErrorCode.FORBIDDEN,
                     HttpStatus.FORBIDDEN,

@@ -14,9 +14,14 @@ import EditRoundedIcon from "@mui/icons-material/EditRounded";
 import PauseCircleRoundedIcon from "@mui/icons-material/PauseCircleRounded";
 import PersonOffRoundedIcon from "@mui/icons-material/PersonOffRounded";
 import PersonAddRoundedIcon from "@mui/icons-material/PersonAddRounded";
+import ManageAccountsRoundedIcon from "@mui/icons-material/ManageAccountsRounded";
 import { getRoleLabel, isPlatformAdmin } from "../../auth/access";
 import { useAuth } from "../../auth/context/AuthContext";
-import { rolesApi, type RoleCatalogItem } from "../../roles/api/rolesApi";
+import {
+  rolesApi,
+  type ManagedRole,
+  type RoleCatalogItem,
+} from "../../roles/api/rolesApi";
 import { AdminFilterBar } from "../../../shared/components/AdminFilterBar";
 import { ConfirmDialog } from "../../../shared/components/ConfirmDialog";
 import { WorkspacePage } from "../../../shared/components/WorkspacePage";
@@ -28,6 +33,7 @@ import { formatDateTime } from "../../../shared/utils/format";
 import { normalizeBusinessError, type BusinessError } from "../../../shared/api/businessError";
 import { BusinessErrorState } from "../../../shared/components/BusinessErrorState";
 import { UserUpsertDialog } from "../components/UserUpsertDialog";
+import { UserRoleAccessDialog } from "../components/UserRoleAccessDialog";
 import {
   usersApi,
   type UserRecord,
@@ -40,13 +46,39 @@ const userStatuses = ["", "ACTIVE", "INVITED", "SUSPENDED", "DEACTIVATED"];
 
 export function UserManagementPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { session } = useAuth();
+  const { session, hasPermission } = useAuth();
   const platformAdmin = isPlatformAdmin(session);
   const scope: UserScope = platformAdmin ? "platform" : "company";
+  const permissionFor = (platform: string, company: string) =>
+    hasPermission(platformAdmin ? platform : company);
+  const canViewUsers = permissionFor("PLATFORM_USER_VIEW", "USER_VIEW");
+  const canViewRoles = hasPermission("ROLE_VIEW");
+  const canAssignRoles =
+    hasPermission("ROLE_ASSIGN");
+  const canRevokeRoles = hasPermission("ROLE_REVOKE");
+  const canViewRoleAudit = hasPermission("AUDIT_LOG_VIEW");
+  const canBootstrapUserRole =
+    permissionFor("PLATFORM_USER_ASSIGN_ROLE", "USER_ASSIGN_ROLE") &&
+    canViewRoles &&
+    canAssignRoles;
+  const canCreateUser =
+    permissionFor("PLATFORM_USER_CREATE", "USER_CREATE") && canBootstrapUserRole;
+  const canUpdateUser = permissionFor("PLATFORM_USER_UPDATE", "USER_UPDATE");
+  const canResetPassword = permissionFor(
+    "PLATFORM_USER_RESET_PASSWORD",
+    "USER_RESET_PASSWORD",
+  );
+  const canActivateUser = permissionFor("PLATFORM_USER_UPDATE", "USER_REACTIVATE");
+  const canSuspendUser = permissionFor("PLATFORM_USER_SUSPEND", "USER_SUSPEND");
+  const canDeactivateUser = permissionFor(
+    "PLATFORM_USER_DEACTIVATE",
+    "USER_DEACTIVATE",
+  );
   const { showError, showSuccess } = useToast();
   const [items, setItems] = useState<UserRecord[]>([]);
   const [tenantNamesById, setTenantNamesById] = useState<Record<string, string>>({});
   const [roles, setRoles] = useState<RoleCatalogItem[]>([]);
+  const [managedRoles, setManagedRoles] = useState<ManagedRole[]>([]);
   const [keyword, setKeyword] = useState("");
   const [status, setStatus] = useState("");
   const [role, setRole] = useState("");
@@ -58,6 +90,7 @@ export function UserManagementPage() {
   const [error, setError] = useState<BusinessError | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserRecord | null>(null);
+  const [accessUser, setAccessUser] = useState<UserRecord | null>(null);
   const [initialDraft, setInitialDraft] = useState<Partial<UserUpsertPayload> | null>(null);
   const [saving, setSaving] = useState(false);
   const [statusAction, setStatusAction] = useState<{
@@ -67,16 +100,38 @@ export function UserManagementPage() {
   const [statusLoading, setStatusLoading] = useState(false);
 
   async function loadRoles() {
+    if (!canViewRoles) {
+      setRoles([]);
+      setManagedRoles([]);
+      return;
+    }
     try {
-      const response = await rolesApi.list(scope);
-      setRoles(response.filter((item) => item.assignable));
+      const [legacyRoles, currentRoles] = await Promise.all([
+        rolesApi.list(scope),
+        rolesApi.listManaged(scope),
+      ]);
+      setRoles(
+        legacyRoles.filter(
+          (item) => item.assignable && (scope === "platform" || item.scope === "TENANT"),
+        ),
+      );
+      setManagedRoles(
+        currentRoles.filter((item) => scope === "platform" || item.scope === "TENANT"),
+      );
     } catch (loadError) {
       setRoles([]);
+      setManagedRoles([]);
       setError(normalizeBusinessError(loadError, "Available roles could not be loaded."));
     }
   }
 
   async function loadUsers() {
+    if (!canViewUsers) {
+      setItems([]);
+      setTotal(0);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -99,7 +154,7 @@ export function UserManagementPage() {
   }
 
   async function resolveTenantNames(records: UserRecord[]) {
-    if (!platformAdmin) {
+    if (!platformAdmin || !hasPermission("PLATFORM_TENANT_VIEW")) {
       return;
     }
 
@@ -145,14 +200,19 @@ export function UserManagementPage() {
 
   useEffect(() => {
     void loadRoles();
-  }, [scope]);
+  }, [scope, canViewRoles]);
 
   useEffect(() => {
-    void loadUsers();
-  }, [scope, keyword, status, role, tenantId, page, size]);
+    if (canViewUsers) void loadUsers();
+    else {
+      setItems([]);
+      setTotal(0);
+      setLoading(false);
+    }
+  }, [canViewUsers, scope, keyword, status, role, tenantId, page, size]);
 
   useEffect(() => {
-    if (scope !== "platform") {
+    if (scope !== "platform" || !canCreateUser) {
       return;
     }
 
@@ -176,9 +236,13 @@ export function UserManagementPage() {
     nextParams.delete("tenantId");
     nextParams.delete("role");
     setSearchParams(nextParams, { replace: true });
-  }, [scope, searchParams, setSearchParams]);
+  }, [scope, canCreateUser, searchParams, setSearchParams]);
 
   async function handleSubmit(payload: UserUpsertPayload) {
+    if (selectedUser ? !canUpdateUser : !canCreateUser) {
+      showError(new Error("You do not have permission to change user access."), "User changes are not permitted.");
+      return;
+    }
     setSaving(true);
     try {
       if (selectedUser) {
@@ -200,7 +264,7 @@ export function UserManagementPage() {
   }
 
   async function handleResetPassword(password: string) {
-    if (!selectedUser) {
+    if (!selectedUser || !canResetPassword) {
       return;
     }
     setSaving(true);
@@ -217,6 +281,15 @@ export function UserManagementPage() {
 
   async function handleStatusChange() {
     if (!statusAction) {
+      return;
+    }
+    if (
+      (statusAction.type === "activate" && !canActivateUser) ||
+      (statusAction.type === "suspend" && !canSuspendUser) ||
+      (statusAction.type === "deactivate" && !canDeactivateUser)
+    ) {
+      showError(new Error("You do not have permission to change this user status."), "User status changes are not permitted.");
+      setStatusAction(null);
       return;
     }
 
@@ -250,11 +323,11 @@ export function UserManagementPage() {
             ? "Manage platform and tenant users, assign governed roles, and enforce account lifecycle states across the SaaS portfolio."
             : "Manage your tenant’s administrators and operators while keeping role assignment inside tenant-safe boundaries."
         }
-        primaryAction={{ label: "Create User", onClick: () => {
+        primaryAction={canCreateUser ? { label: "Create User", onClick: () => {
             setSelectedUser(null);
             setInitialDraft(null);
             setDialogOpen(true);
-          } }}
+          } } : undefined}
       >
 
       <AdminFilterBar>
@@ -351,7 +424,7 @@ export function UserManagementPage() {
                       </TableCell>
                       <TableCell>{formatDateTime(item.updatedAt)}</TableCell>
                       <TableCell align="right">
-                        <TableActionButton
+                        {canUpdateUser ? <TableActionButton
                           title="Edit user"
                           onClick={() => {
                             setSelectedUser(item);
@@ -359,8 +432,8 @@ export function UserManagementPage() {
                           }}
                         >
                           <EditRoundedIcon />
-                        </TableActionButton>
-                        {item.status !== "ACTIVE" ? (
+                        </TableActionButton> : null}
+                        {canActivateUser && item.status !== "ACTIVE" ? (
                           <TableActionButton
                             title="Activate user"
                             onClick={() =>
@@ -370,8 +443,8 @@ export function UserManagementPage() {
                             <PersonAddRoundedIcon />
                           </TableActionButton>
                         ) : null}
-                        {item.status === "ACTIVE" ||
-                        item.status === "INVITED" ? (
+                        {canSuspendUser &&
+                        (item.status === "ACTIVE" || item.status === "INVITED") ? (
                           <TableActionButton
                             title="Suspend user"
                             onClick={() =>
@@ -381,7 +454,7 @@ export function UserManagementPage() {
                             <PauseCircleRoundedIcon />
                           </TableActionButton>
                         ) : null}
-                        {item.status !== "DEACTIVATED" ? (
+                        {canDeactivateUser && item.status !== "DEACTIVATED" ? (
                           <TableActionButton
                             title="Deactivate user"
                             onClick={() =>
@@ -392,6 +465,14 @@ export function UserManagementPage() {
                             }
                           >
                             <PersonOffRoundedIcon />
+                          </TableActionButton>
+                        ) : null}
+                        {canViewRoles ? (
+                          <TableActionButton
+                            title="Manage user roles and permissions"
+                            onClick={() => setAccessUser(item)}
+                          >
+                            <ManageAccountsRoundedIcon />
                           </TableActionButton>
                         ) : null}
                       </TableCell>
@@ -405,6 +486,7 @@ export function UserManagementPage() {
         open={dialogOpen}
         scope={scope}
         roles={roles}
+        canAssignRoles={canBootstrapUserRole && !selectedUser}
         user={selectedUser}
         loading={saving}
         onClose={() => {
@@ -414,8 +496,26 @@ export function UserManagementPage() {
         }}
         initialDraft={initialDraft}
         onSubmit={handleSubmit}
-        onResetPassword={selectedUser ? handleResetPassword : undefined}
+        onResetPassword={selectedUser && canResetPassword ? handleResetPassword : undefined}
       />
+
+      {canViewRoles ? (
+        <UserRoleAccessDialog
+          open={Boolean(accessUser)}
+          user={accessUser}
+          scope={scope}
+          availableRoles={managedRoles}
+          canViewRoles={canViewRoles}
+          canAssignRoles={canAssignRoles}
+          canRevokeRoles={canRevokeRoles}
+          canViewAudit={canViewRoleAudit}
+          onClose={() => setAccessUser(null)}
+          onChanged={() => {
+            void loadUsers();
+            void loadRoles();
+          }}
+        />
+      ) : null}
 
       <ConfirmDialog
         open={Boolean(statusAction)}
