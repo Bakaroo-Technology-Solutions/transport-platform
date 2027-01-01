@@ -20,12 +20,15 @@ public class SubscriptionAutomaticCollectionService {
   }
 
   @Transactional(propagation = Propagation.NOT_SUPPORTED)
-  public Invoice collect(long id) { return execute(id, false); }
+  public Invoice collect(long id) { return execute(id, false, false); }
 
   @Transactional(propagation = Propagation.NOT_SUPPORTED)
-  public Invoice reconcile(long id) { return execute(id, true); }
+  public Invoice collectScheduled(long id) { return execute(id, false, true); }
 
-  private Invoice execute(long id, boolean reconciliationOnly) {
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  public Invoice reconcile(long id) { return execute(id, true, false); }
+
+  private Invoice execute(long id, boolean reconciliationOnly, boolean scheduled) {
     Invoice current = billing.invoice(id, null);
     if (current.status().equals("PAID") || !current.collectionMode().equals("AUTOMATIC")) return current;
     String original = billing.collectionProvider(id);
@@ -35,7 +38,7 @@ public class SubscriptionAutomaticCollectionService {
         original == null ? "Configure exactly one automatic payment provider before collecting funds."
           : "The original payment provider is unavailable. Contact support to reconcile this invoice.");
     var provider=candidates.getFirst();
-    var attempt=billing.beginAutomaticCollection(id,provider.providerId(),reconciliationOnly);
+    var attempt=billing.beginAutomaticCollection(id,provider.providerId(),reconciliationOnly,scheduled);
     var invoice=attempt.invoice();
     if(invoice.status().equals("PAID") || !invoice.collectionMode().equals("AUTOMATIC") || invoice.collectionState().equals("NOT_ATTEMPTED")) return invoice;
     try {

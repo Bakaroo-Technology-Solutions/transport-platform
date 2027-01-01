@@ -37,7 +37,7 @@ class TripFinancialGuardsTest {
     var service =
         new RideService(
             rides, access, null, null, null, null, null, null, null, null, null, earnings,
-            evidence);
+            evidence, mock(com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService.class));
     org.springframework.test.util.ReflectionTestUtils.setField(service, "dispatchTenants", tenants());
     assertThatThrownBy(() -> service.completeCompanyRide(1L)).isInstanceOf(ApiException.class);
     verifyNoInteractions(earnings);
@@ -82,6 +82,7 @@ class TripFinancialGuardsTest {
             mock(DriverRepository.class),
             mock(RideRepository.class),
             mock(AuditLogService.class),
+            mock(com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService.class),
             evidence);
     org.springframework.test.util.ReflectionTestUtils.setField(service,"financialLocks",mock(com.transportplatform.tms.common.concurrency.WorkflowLockService.class));
     assertThatThrownBy(() -> service.createForCompletedRide(r)).isInstanceOf(ApiException.class);

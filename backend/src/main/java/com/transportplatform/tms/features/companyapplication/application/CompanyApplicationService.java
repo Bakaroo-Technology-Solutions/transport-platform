@@ -15,6 +15,8 @@ import com.transportplatform.tms.features.companyapplication.domain.CompanyAppli
 import com.transportplatform.tms.features.companyapplication.domain.CompanyApplicationReviewEvent;
 import com.transportplatform.tms.features.companyapplication.domain.CompanyApplicationReviewEventRepository;
 import com.transportplatform.tms.features.companyapplication.domain.CompanyApplicationStatus;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import java.time.YearMonth;
 import org.hibernate.exception.LockAcquisitionException;
 import org.springframework.data.domain.PageRequest;
@@ -38,13 +40,15 @@ public class CompanyApplicationService {
     private final CompanyApplicationApprovalService approvalService;
     private final AuditLogService auditLogService;
     private final ApplicationEmailVerificationService emailVerification;
+    private final TransactionalStaffAuthorizationService transactionalAuthorization;
 
     public CompanyApplicationService(CompanyApplicationRepository companyApplicationRepository,
             CompanyApplicationReviewEventRepository reviewEventRepository,
             CompanyApplicationMapper companyApplicationMapper,
             CompanyApplicationNotificationPort notificationPort,
             CompanyApplicationApprovalService approvalService,
-            AuditLogService auditLogService, ApplicationEmailVerificationService emailVerification) {
+            AuditLogService auditLogService, ApplicationEmailVerificationService emailVerification,
+            TransactionalStaffAuthorizationService transactionalAuthorization) {
         this.companyApplicationRepository = companyApplicationRepository;
         this.reviewEventRepository = reviewEventRepository;
         this.companyApplicationMapper = companyApplicationMapper;
@@ -52,6 +56,7 @@ public class CompanyApplicationService {
         this.approvalService = approvalService;
         this.auditLogService = auditLogService;
         this.emailVerification = emailVerification;
+        this.transactionalAuthorization = transactionalAuthorization;
     }
 
     @Transactional
@@ -113,6 +118,7 @@ public class CompanyApplicationService {
             maxAttempts = 3,
             backoff = @Backoff(delay = 200, multiplier = 2.0))
     public CompanyApplicationResponse moveToUnderReview(Long applicationId, CompanyApplicationReviewRequest request) {
+        requirePlatformPermission(TransportPermission.COMPANY_APPLICATION_REVIEW);
         CompanyApplication application = findApplicationForUpdate(applicationId);
         requireVerifiedEmail(application);
         CompanyApplicationStatusWorkflow.ensureCanMoveToUnderReview(application.getStatus());
@@ -149,6 +155,7 @@ public class CompanyApplicationService {
             maxAttempts = 3,
             backoff = @Backoff(delay = 200, multiplier = 2.0))
     public CompanyApplicationResponse approve(Long applicationId, CompanyApplicationReviewRequest request) {
+        requirePlatformPermission(TransportPermission.COMPANY_APPLICATION_APPROVE);
         CompanyApplication application = findApplicationForUpdate(applicationId);
         requireVerifiedEmail(application);
         CompanyApplicationStatusWorkflow.ensureCanApprove(application.getStatus());
@@ -196,6 +203,7 @@ public class CompanyApplicationService {
             maxAttempts = 3,
             backoff = @Backoff(delay = 200, multiplier = 2.0))
     public CompanyApplicationResponse reject(Long applicationId, CompanyApplicationReviewRequest request) {
+        requirePlatformPermission(TransportPermission.COMPANY_APPLICATION_REJECT);
         CompanyApplication application = findApplicationForUpdate(applicationId);
         CompanyApplicationStatusWorkflow.ensureCanReject(application.getStatus(), request.rejectionReason());
         CompanyApplicationStatus previousStatus = application.getStatus();
@@ -219,6 +227,14 @@ public class CompanyApplicationService {
         notificationPort.applicationRejected(saved);
         return companyApplicationMapper.toResponse(saved,
                 reviewEventRepository.findByCompanyApplicationIdOrderByCreatedAtAsc(applicationId));
+    }
+
+    private void requirePlatformPermission(TransportPermission permission) {
+        var user = transactionalAuthorization.requirePermission(permission);
+        if (user.tenantId() != null) {
+            throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
+                    "Platform company-application permissions are required.");
+        }
     }
 
     private CompanyApplication findApplication(Long applicationId) {

@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.security.AuthenticatedUser;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.rider.domain.RiderRepository;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -15,15 +16,12 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 class RiderAccessServiceTest {
 
     @Test
-    void onlyTenantAdminsCanChangeMedicaidEligibility() {
+    void requiresRiderUpdatePermissionToChangeMedicaidEligibility() {
         var currentUser = mock(CurrentAuthenticatedUserService.class);
         var access = new RiderAccessService(currentUser, mock(RiderRepository.class));
-        when(currentUser.requireCurrentUser()).thenReturn(user("ROLE_DISPATCHER"));
-
-        assertThrows(ApiException.class, access::requireTenantAdmin);
-
-        when(currentUser.requireCurrentUser()).thenReturn(user("ROLE_TENANT_ADMIN"));
+        when(currentUser.requirePermission(TransportPermission.RIDER_UPDATE)).thenReturn(user("ROLE_DISPATCHER"));
         access.requireTenantAdmin();
+        org.mockito.Mockito.verify(currentUser).requirePermission(TransportPermission.RIDER_UPDATE);
     }
 
     private AuthenticatedUser user(String role) {

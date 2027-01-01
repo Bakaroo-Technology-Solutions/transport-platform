@@ -15,6 +15,7 @@ import com.transportplatform.tms.features.rider.domain.RiderRepository;
 import java.util.Collection;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,11 +51,14 @@ public class PortalAccessService {
         if (user.id() == null || user.tenantId() == null || user.tenantId().isBlank()) {
             throw forbidden("A tenant-scoped portal account is required for this operation.");
         }
-        boolean hasAllowedRole = user.getAuthorities().stream()
+        Set<String> identityRoles = user.getAuthorities().stream()
                 .map(authority -> authority.getAuthority())
-                .anyMatch(authority -> allowedRoles.stream().map(Enum::name).anyMatch(authority::equals));
+                .filter(authority -> authority.startsWith("ROLE_"))
+                .collect(Collectors.toSet());
+        boolean hasAllowedRole = identityRoles.size() == 1
+                && allowedRoles.stream().map(Enum::name).anyMatch(identityRoles::contains);
         if (!hasAllowedRole) {
-            throw forbidden("This portal operation is not available for the current account role.");
+            throw forbidden("A portal account must have exactly one matching portal identity role.");
         }
         PortalUserScope scope = portalUserScopeRepository.findByAppUserId(user.id())
                 .orElseThrow(() -> forbidden("The current portal account is not linked to a scoped portal identity."));

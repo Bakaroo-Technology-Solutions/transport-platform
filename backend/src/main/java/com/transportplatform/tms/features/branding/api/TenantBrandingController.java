@@ -14,18 +14,18 @@ public class TenantBrandingController {
     private final TenantBrandingService themes;
     public TenantBrandingController(TenantBrandingService themes) { this.themes = themes; }
     @GetMapping("/company/branding-theme")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_COMPANY_SETTINGS_VIEW')")
     public ApiResponse<TenantBrandingService.ThemeState> getOwn() { return ApiResponse.success(themes.get(themes.currentTenantId())); }
     @PutMapping("/company/branding-theme")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_COMPANY_SETTINGS_UPDATE')")
     public ApiResponse<TenantBrandingService.ThemeState> applyOwn(@Valid @RequestBody ThemeSelection selection) {
         return ApiResponse.success(themes.apply(themes.currentTenantId(), selection.themeCode()));
     }
     @GetMapping("/platform/tenants/{tenantId}/branding-theme")
-    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_PLATFORM_TENANT_VIEW')")
     public ApiResponse<TenantBrandingService.ThemeState> get(@PathVariable String tenantId) { return ApiResponse.success(themes.get(tenantId)); }
     @PutMapping("/platform/tenants/{tenantId}/branding-theme")
-    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_PLATFORM_TENANT_UPDATE')")
     public ApiResponse<TenantBrandingService.ThemeState> apply(@PathVariable String tenantId, @Valid @RequestBody ThemeSelection selection) {
         return ApiResponse.success(themes.apply(tenantId, selection.themeCode()));
     }

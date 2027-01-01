@@ -110,14 +110,15 @@ export function usePushNotifications({ enabled = true }: { enabled?: boolean } =
   const client = useQueryClient();
   const router = useRouter();
   const handled = useRef(new Set<string>());
-  const { session } = useAuth();
+  const { session, hasPermission } = useAuth();
   const notificationListener = useRef<Notifications.EventSubscription | null>(null);
   const responseListener = useRef<Notifications.EventSubscription | null>(null);
 
   useEffect(() => {
     let active = true;
     const group = mobileRoleGroup(session);
-    const portalUser = enabled && !!group && !session?.identity.mustChangePassword && !session?.identity.mfaEnrollmentRequired;
+    const portalUser = enabled && !!group && hasPermission('NOTIFICATION_DEVICE_REGISTER')
+      && !session?.identity.mustChangePassword && !session?.identity.mfaEnrollmentRequired;
     if (!portalUser) { foregroundOwner = null; return; }
     const owner = session!.identity;
     foregroundOwner = owner;
@@ -180,7 +181,7 @@ export function usePushNotifications({ enabled = true }: { enabled?: boolean } =
       notificationListener.current?.remove();
       responseListener.current?.remove();
     };
-  }, [enabled, router, session]);
+  }, [enabled, hasPermission, router, session]);
 }
 
 export async function unregisterCurrentPushToken() {

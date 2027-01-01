@@ -11,9 +11,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { RecordHistoryPanel } from "./RecordHistoryPanel";
 import { auditLogsApi } from "../../features/audit/api/auditLogsApi";
 import { ridesApi } from "../../features/rides/api/ridesApi";
-const auth = vi.hoisted(() => ({ roles: ["ROLE_TENANT_ADMIN"] }));
+const auth = vi.hoisted(() => ({
+  roles: ["ROLE_TENANT_ADMIN"],
+  permissions: ["RIDE_VIEW", "AUDIT_LOG_VIEW"],
+}));
 vi.mock("../../features/auth/context/AuthContext", () => ({
-  useAuth: () => ({ session: { identity: { roles: auth.roles } } }),
+  useAuth: () => ({
+    session: { identity: { roles: auth.roles, effectivePermissions: auth.permissions } },
+  }),
 }));
 vi.mock("../../features/audit/api/auditLogsApi", () => ({
   auditLogsApi: { search: vi.fn() },
@@ -36,6 +41,7 @@ const event = {
 beforeEach(() => {
   vi.clearAllMocks();
   auth.roles = ["ROLE_TENANT_ADMIN"];
+  auth.permissions = ["RIDE_VIEW", "AUDIT_LOG_VIEW"];
   vi.mocked(auditLogsApi.search).mockResolvedValue({
     items: [event],
     totalElements: 35,
@@ -97,6 +103,7 @@ it("loads exact record history, paginates both lists, and exposes before/after c
 });
 it("lets dispatchers see trips without requesting restricted audit logs", async () => {
   auth.roles = ["ROLE_DISPATCHER"];
+  auth.permissions = ["RIDE_VIEW"];
   await act(async () => {
     render(
       <MemoryRouter>

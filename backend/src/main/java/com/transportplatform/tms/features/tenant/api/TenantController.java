@@ -21,7 +21,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/platform/tenants")
-@PreAuthorize("hasRole('PLATFORM_ADMIN')")
 public class TenantController {
 
     private final TenantService tenantService;
@@ -31,6 +30,7 @@ public class TenantController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAuthority('PERMISSION_PLATFORM_TENANT_VIEW') and authentication.principal.tenantId() == null")
     public ApiResponse<PageResponse<TenantResponse>> search(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) TenantStatus status,
@@ -40,28 +40,33 @@ public class TenantController {
     }
 
     @GetMapping("/{tenantId}")
+    @PreAuthorize("hasAuthority('PERMISSION_PLATFORM_TENANT_VIEW') and authentication.principal.tenantId() == null")
     public ApiResponse<TenantResponse> getById(@PathVariable String tenantId) {
         return ApiResponse.success(tenantService.getById(tenantId));
     }
 
     @PostMapping
+    @PreAuthorize("hasAuthority('PERMISSION_PLATFORM_TENANT_CREATE') and authentication.principal.tenantId() == null")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<TenantResponse> create(@Valid @RequestBody TenantUpsertRequest request) {
         return ApiResponse.success(tenantService.create(request));
     }
 
     @PutMapping("/{tenantId}")
+    @PreAuthorize("hasAuthority('PERMISSION_PLATFORM_TENANT_UPDATE') and authentication.principal.tenantId() == null")
     public ApiResponse<TenantResponse> update(@PathVariable String tenantId,
             @Valid @RequestBody TenantUpsertRequest request) {
         return ApiResponse.success(tenantService.update(tenantId, request));
     }
 
     @PostMapping("/{tenantId}/activate")
+    @PreAuthorize("hasAuthority('PERMISSION_PLATFORM_TENANT_REACTIVATE') and authentication.principal.tenantId() == null")
     public ApiResponse<TenantResponse> activate(@PathVariable String tenantId) {
         return ApiResponse.success(tenantService.activate(tenantId));
     }
 
     @PostMapping("/{tenantId}/suspend")
+    @PreAuthorize("hasAuthority('PERMISSION_PLATFORM_TENANT_SUSPEND') and authentication.principal.tenantId() == null")
     public ApiResponse<TenantResponse> suspend(@PathVariable String tenantId) {
         return ApiResponse.success(tenantService.suspend(tenantId));
     }

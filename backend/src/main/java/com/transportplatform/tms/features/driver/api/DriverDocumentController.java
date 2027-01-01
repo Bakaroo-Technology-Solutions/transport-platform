@@ -37,7 +37,7 @@ public class DriverDocumentController {
     }
 
     @GetMapping("/company/drivers/{driverId}/documents")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_DRIVER_DOCUMENT_VIEW')")
     public ApiResponse<PageResponse<DriverDocumentResponse>> searchCompanyDriverDocuments(
             @PathVariable Long driverId,
             @RequestParam(required = false) DriverDocumentType documentType,
@@ -55,19 +55,19 @@ public class DriverDocumentController {
     }
 
     @GetMapping("/company/drivers/{driverId}/documents/all")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_DRIVER_DOCUMENT_VIEW')")
     public ApiResponse<List<DriverDocumentResponse>> listCompanyDriverDocuments(@PathVariable Long driverId) {
         return ApiResponse.success(driverDocumentService.listCompanyDriverDocuments(driverId));
     }
 
     @GetMapping("/company/driver-documents/{documentId}")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_DRIVER_DOCUMENT_VIEW')")
     public ApiResponse<DriverDocumentResponse> getCompanyDriverDocument(@PathVariable Long documentId) {
         return ApiResponse.success(driverDocumentService.getCompanyDriverDocument(documentId));
     }
 
     @GetMapping("/company/driver-documents/{documentId}/content")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_DRIVER_DOCUMENT_VIEW')")
     public ResponseEntity<org.springframework.core.io.Resource> downloadCompanyDriverDocument(
             @PathVariable Long documentId) {
         var stored = driverDocumentService.loadCompanyDriverDocumentFile(documentId);
@@ -86,7 +86,7 @@ public class DriverDocumentController {
     }
 
     @PostMapping("/company/drivers/{driverId}/documents")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_DRIVER_DOCUMENT_CREATE')")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<DriverDocumentResponse> createCompanyDriverDocument(@PathVariable Long driverId,
             @Valid @RequestBody DriverDocumentUpsertRequest request) {
@@ -94,7 +94,7 @@ public class DriverDocumentController {
     }
 
     @PostMapping(value = "/company/drivers/{driverId}/documents/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_DRIVER_DOCUMENT_UPLOAD')")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<DriverDocumentResponse> uploadCompanyDriverDocument(
             @PathVariable Long driverId,
@@ -110,34 +110,34 @@ public class DriverDocumentController {
     }
 
     @PutMapping("/company/driver-documents/{documentId}")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_DRIVER_DOCUMENT_UPDATE')")
     public ApiResponse<DriverDocumentResponse> updateCompanyDriverDocument(@PathVariable Long documentId,
             @Valid @RequestBody DriverDocumentUpsertRequest request) {
         return ApiResponse.success(driverDocumentService.updateCompanyDriverDocument(documentId, request));
     }
 
     @PostMapping("/company/driver-documents/{documentId}/verify")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_DRIVER_DOCUMENT_REVIEW')")
     public ApiResponse<DriverDocumentResponse> verifyCompanyDriverDocument(@PathVariable Long documentId,
             @Valid @RequestBody DriverDocumentReviewRequest request) {
         return ApiResponse.success(driverDocumentService.verifyCompanyDriverDocument(documentId, request));
     }
 
     @PostMapping("/company/driver-documents/{documentId}/reject")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_DRIVER_DOCUMENT_REVIEW')")
     public ApiResponse<DriverDocumentResponse> rejectCompanyDriverDocument(@PathVariable Long documentId,
             @Valid @RequestBody DriverDocumentReviewRequest request) {
         return ApiResponse.success(driverDocumentService.rejectCompanyDriverDocument(documentId, request));
     }
 
     @PostMapping("/company/driver-documents/{documentId}/activate")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_DRIVER_DOCUMENT_ACTIVATE')")
     public ApiResponse<DriverDocumentResponse> activateCompanyDriverDocument(@PathVariable Long documentId) {
         return ApiResponse.success(driverDocumentService.activateCompanyDriverDocument(documentId));
     }
 
     @PostMapping("/company/driver-documents/{documentId}/archive")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER', 'COMPLIANCE_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_DRIVER_DOCUMENT_ARCHIVE')")
     public ApiResponse<DriverDocumentResponse> archiveCompanyDriverDocument(@PathVariable Long documentId) {
         return ApiResponse.success(driverDocumentService.archiveCompanyDriverDocument(documentId));
     }

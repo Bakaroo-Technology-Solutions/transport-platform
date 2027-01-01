@@ -33,6 +33,7 @@ public class PortalBillingDetailsController {
         this.access=access;this.invoices=invoices;this.lines=lines;this.payments=payments;
     }
     @GetMapping("/portal/rider/invoices/{id}")
+    @PreAuthorize("(hasRole('RIDER') and hasAuthority('PERMISSION_RIDER_PORTAL_BILLING_VIEW')) or (hasRole('GUARDIAN') and hasAuthority('PERMISSION_GUARDIAN_PORTAL_BILLING_VIEW'))")
     public ApiResponse<InvoiceDetail> invoice(@PathVariable Long id) {
         var scope=access.resolveCurrentScope();
         var invoice=invoices.findByIdAndTenantId(id,scope.user().tenantId()).orElseThrow(this::missing);
@@ -42,6 +43,7 @@ public class PortalBillingDetailsController {
         return ApiResponse.success(new InvoiceDetail(invoice.getId(),invoice.getInvoiceNumber(),invoice.getInvoiceDate(),invoice.getDueDate(),invoice.getSubtotal(),invoice.getTaxAmount(),invoice.getDiscountAmount(),invoice.getTotalAmount(),invoice.getAmountPaid(),invoice.getBalanceDue(),invoice.getCurrency(),com.transportplatform.tms.features.billing.application.InvoiceStatusWorkflow.resolveEffectiveStatus(invoice,tenantTime.today(scope.user().tenantId())),items));
     }
     @GetMapping("/portal/rider/payments/{id}/receipt")
+    @PreAuthorize("(hasRole('RIDER') and hasAuthority('PERMISSION_RIDER_PORTAL_BILLING_VIEW')) or (hasRole('GUARDIAN') and hasAuthority('PERMISSION_GUARDIAN_PORTAL_BILLING_VIEW'))")
     public ApiResponse<Receipt> receipt(@PathVariable Long id) {
         var scope=access.resolveCurrentScope();
         var payment=payments.findByIdAndTenantId(id,scope.user().tenantId()).orElseThrow(this::missing);

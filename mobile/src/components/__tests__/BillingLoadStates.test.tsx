@@ -5,6 +5,8 @@ import RiderBillingPage from '../../../app/(rider)/billing';
 
 const mockRefetch = jest.fn();
 let mockResults: Record<string, { data?: unknown; isError?: boolean }>;
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }) }));
+jest.mock('@auth/AuthContext', () => ({ useAuth: () => ({ hasPermission: () => true }) }));
 jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ removeQueries: jest.fn() }),
   useQuery: ({ queryKey }: { queryKey: string[] }) => ({
     isLoading: false, isError: false, refetch: mockRefetch,

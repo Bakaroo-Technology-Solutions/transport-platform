@@ -31,7 +31,7 @@ public class ContractManagementController {
     }
 
     @GetMapping("/company/contracts")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_CONTRACT_VIEW')")
     public ApiResponse<PageResponse<ContractResponse>> searchCompanyContracts(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) ContractStatus status,
@@ -53,45 +53,45 @@ public class ContractManagementController {
     }
 
     @GetMapping("/company/contracts/{contractId}")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_CONTRACT_VIEW')")
     public ApiResponse<ContractResponse> getCompanyContract(@PathVariable Long contractId) {
         return ApiResponse.success(contractService.getCompanyContract(contractId));
     }
 
     @PostMapping("/company/contracts")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_CONTRACT_CREATE')")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<ContractResponse> createCompanyContract(@Valid @RequestBody ContractUpsertRequest request) {
         return ApiResponse.success(contractService.createCompanyContract(request));
     }
 
     @PutMapping("/company/contracts/{contractId}")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_CONTRACT_UPDATE')")
     public ApiResponse<ContractResponse> updateCompanyContract(@PathVariable Long contractId,
             @Valid @RequestBody ContractUpsertRequest request) {
         return ApiResponse.success(contractService.updateCompanyContract(contractId, request));
     }
 
     @PostMapping("/company/contracts/{contractId}/activate")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_CONTRACT_APPROVE')")
     public ApiResponse<ContractResponse> activateCompanyContract(@PathVariable Long contractId) {
         return ApiResponse.success(contractService.activateCompanyContract(contractId));
     }
 
     @PostMapping("/company/contracts/{contractId}/suspend")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_CONTRACT_UPDATE')")
     public ApiResponse<ContractResponse> suspendCompanyContract(@PathVariable Long contractId) {
         return ApiResponse.success(contractService.suspendCompanyContract(contractId));
     }
 
     @PostMapping("/company/contracts/{contractId}/terminate")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_CONTRACT_TERMINATE')")
     public ApiResponse<ContractResponse> terminateCompanyContract(@PathVariable Long contractId) {
         return ApiResponse.success(contractService.terminateCompanyContract(contractId));
     }
 
     @PostMapping("/company/contracts/{contractId}/deactivate")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_CONTRACT_UPDATE')")
     public ApiResponse<ContractResponse> deactivateCompanyContract(@PathVariable Long contractId) {
         return ApiResponse.success(contractService.deactivateCompanyContract(contractId));
     }

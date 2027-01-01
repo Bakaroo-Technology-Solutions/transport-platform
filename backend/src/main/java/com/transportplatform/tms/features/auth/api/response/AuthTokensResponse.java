@@ -19,10 +19,12 @@ public record AuthTokensResponse(
             boolean mustChangePassword,
             boolean mfaEnrollmentRequired,
             boolean subscriptionRecovery,
-            Set<String> roles) {
+            Set<String> roles,
+            Set<String> effectivePermissions) {
         public AuthenticatedUserResponse(Long id, String email, String firstName, String lastName, String tenantId,
                 String status, boolean mustChangePassword, boolean mfaEnrollmentRequired, Set<String> roles) {
-            this(id, email, firstName, lastName, tenantId, status, mustChangePassword, mfaEnrollmentRequired, false, roles);
+            this(id, email, firstName, lastName, tenantId, status, mustChangePassword, mfaEnrollmentRequired, false,
+                    roles, Set.of());
         }
     }
 }

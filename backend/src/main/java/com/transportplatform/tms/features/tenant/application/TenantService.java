@@ -8,6 +8,8 @@ import com.transportplatform.tms.features.audit.application.AuditLogService;
 import com.transportplatform.tms.features.auth.application.AuthSessionService;
 import com.transportplatform.tms.features.tenant.api.request.TenantUpsertRequest;
 import com.transportplatform.tms.features.subscriptionbilling.application.SubscriptionProvisioningService;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.tenant.api.response.TenantResponse;
 import com.transportplatform.tms.features.tenant.domain.Tenant;
 import com.transportplatform.tms.features.tenant.domain.TenantRepository;
@@ -28,16 +30,19 @@ public class TenantService {
     private final AuditLogService auditLogService;
     private final TenantResourceProvisioningService tenantResourceProvisioningService;
     private final AuthSessionService authSessionService;
+    private final TransactionalStaffAuthorizationService transactionalAuthorization;
 
     public TenantService(TenantRepository tenantRepository, TenantMapper tenantMapper,
             AuditLogService auditLogService, TenantResourceProvisioningService tenantResourceProvisioningService,
-            AuthSessionService authSessionService, SubscriptionProvisioningService subscriptions) {
+            AuthSessionService authSessionService, SubscriptionProvisioningService subscriptions,
+            TransactionalStaffAuthorizationService transactionalAuthorization) {
         this.subscriptions = subscriptions;
         this.tenantRepository = tenantRepository;
         this.tenantMapper = tenantMapper;
         this.auditLogService = auditLogService;
         this.tenantResourceProvisioningService = tenantResourceProvisioningService;
         this.authSessionService = authSessionService;
+        this.transactionalAuthorization = transactionalAuthorization;
     }
 
     @Transactional(readOnly = true)
@@ -55,6 +60,7 @@ public class TenantService {
 
     @Transactional
     public TenantResponse create(TenantUpsertRequest request) {
+        requirePlatformPermission(TransportPermission.PLATFORM_TENANT_CREATE);
         validateUniqueness(request, null);
         Tenant tenant = new Tenant();
         tenant.setId(UUID.randomUUID().toString());
@@ -78,6 +84,7 @@ public class TenantService {
 
     @Transactional
     public TenantResponse update(String tenantId, TenantUpsertRequest request) {
+        requirePlatformPermission(TransportPermission.PLATFORM_TENANT_UPDATE);
         Tenant tenant = findTenant(tenantId);
         var oldSnapshot = snapshot(tenant);
         validateUniqueness(request, tenantId);
@@ -98,6 +105,7 @@ public class TenantService {
 
     @Transactional
     public TenantResponse activate(String tenantId) {
+        requirePlatformPermission(TransportPermission.PLATFORM_TENANT_REACTIVATE);
         Tenant tenant = findTenant(tenantId);
         TenantStatusWorkflow.ensureCanActivate(tenant.getStatus());
         tenantResourceProvisioningService.ensureReadyForActivation(tenant.getId());
@@ -119,6 +127,7 @@ public class TenantService {
 
     @Transactional
     public TenantResponse suspend(String tenantId) {
+        requirePlatformPermission(TransportPermission.PLATFORM_TENANT_SUSPEND);
         Tenant tenant = findTenant(tenantId);
         TenantStatusWorkflow.ensureCanSuspend(tenant.getStatus());
         var oldSnapshot = snapshot(tenant);
@@ -152,6 +161,13 @@ public class TenantService {
                         ErrorCode.RESOURCE_NOT_FOUND,
                         HttpStatus.NOT_FOUND,
                         "Tenant was not found."));
+    }
+
+    private void requirePlatformPermission(TransportPermission permission) {
+        if (transactionalAuthorization.requirePermission(permission).tenantId() != null) {
+            throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
+                    "A platform tenant-management permission is required.");
+        }
     }
 
     private void validateUniqueness(TenantUpsertRequest request, String tenantId) {

@@ -25,7 +25,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/platform/feature-flags")
-@PreAuthorize("hasRole('PLATFORM_ADMIN')")
 public class PlatformFeatureFlagController {
 
     private final FeatureFlagService featureFlagService;
@@ -35,6 +34,7 @@ public class PlatformFeatureFlagController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAuthority('PERMISSION_FEATURE_FLAG_VIEW') and authentication.principal.tenantId() == null")
     public ApiResponse<PageResponse<FeatureFlagSummaryResponse>> search(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) FeatureFlagStatus status,
@@ -48,33 +48,39 @@ public class PlatformFeatureFlagController {
     }
 
     @GetMapping("/{featureFlagId}")
+    @PreAuthorize("hasAuthority('PERMISSION_FEATURE_FLAG_VIEW') and authentication.principal.tenantId() == null")
     public ApiResponse<FeatureFlagDetailResponse> getById(@PathVariable Long featureFlagId) {
         return ApiResponse.success(featureFlagService.getById(featureFlagId));
     }
 
     @PostMapping
+    @PreAuthorize("hasAuthority('PERMISSION_FEATURE_FLAG_CREATE') and authentication.principal.tenantId() == null")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<FeatureFlagDetailResponse> create(@Valid @RequestBody FeatureFlagUpsertRequest request) {
         return ApiResponse.success(featureFlagService.create(request));
     }
 
     @PutMapping("/{featureFlagId}")
+    @PreAuthorize("hasAuthority('PERMISSION_FEATURE_FLAG_UPDATE') and authentication.principal.tenantId() == null")
     public ApiResponse<FeatureFlagDetailResponse> update(@PathVariable Long featureFlagId,
             @Valid @RequestBody FeatureFlagUpsertRequest request) {
         return ApiResponse.success(featureFlagService.update(featureFlagId, request));
     }
 
     @PostMapping("/{featureFlagId}/activate")
+    @PreAuthorize("hasAuthority('PERMISSION_FEATURE_FLAG_ACTIVATE') and authentication.principal.tenantId() == null")
     public ApiResponse<FeatureFlagDetailResponse> activate(@PathVariable Long featureFlagId) {
         return ApiResponse.success(featureFlagService.activate(featureFlagId));
     }
 
     @PostMapping("/{featureFlagId}/deactivate")
+    @PreAuthorize("hasAuthority('PERMISSION_FEATURE_FLAG_DEACTIVATE') and authentication.principal.tenantId() == null")
     public ApiResponse<FeatureFlagDetailResponse> deactivate(@PathVariable Long featureFlagId) {
         return ApiResponse.success(featureFlagService.deactivate(featureFlagId));
     }
 
     @PutMapping("/{featureFlagId}/tenant-overrides")
+    @PreAuthorize("hasAuthority('PERMISSION_FEATURE_FLAG_SET_TENANT_OVERRIDE') and authentication.principal.tenantId() == null")
     public ApiResponse<TenantFeatureOverrideResponse> upsertTenantOverride(@PathVariable Long featureFlagId,
             @Valid @RequestBody TenantFeatureOverrideUpsertRequest request) {
         return ApiResponse.success(featureFlagService.upsertTenantOverride(featureFlagId, request));

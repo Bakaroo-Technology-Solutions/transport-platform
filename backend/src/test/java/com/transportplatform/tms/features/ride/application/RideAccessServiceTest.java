@@ -16,7 +16,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.security.AuthenticatedUser;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
-import com.transportplatform.tms.features.auth.domain.RoleName;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.ride.domain.RecurringRideScheduleRepository;
 import com.transportplatform.tms.features.ride.domain.RideRepository;
 
@@ -38,7 +38,8 @@ class RideAccessServiceTest {
                 currentAuthenticatedUserService,
                 rideRepository,
                 recurringRideScheduleRepository);
-        when(currentAuthenticatedUserService.requireCurrentUser()).thenReturn(companyAdmin("tenant-a"));
+        when(currentAuthenticatedUserService.requirePermission(TransportPermission.RIDE_VIEW))
+                .thenReturn(companyAdmin("tenant-a"));
         when(rideRepository.findByIdAndTenantId(77L, "tenant-a")).thenReturn(Optional.empty());
 
         ApiException exception = assertThrows(ApiException.class, () -> service.findRideForCompanyScope(77L));
@@ -53,7 +54,8 @@ class RideAccessServiceTest {
                 currentAuthenticatedUserService,
                 rideRepository,
                 recurringRideScheduleRepository);
-        when(currentAuthenticatedUserService.requireCurrentUser()).thenReturn(dispatcher("tenant-a"));
+        when(currentAuthenticatedUserService.requirePermission(TransportPermission.RIDE_VIEW))
+                .thenReturn(dispatcher("tenant-a"));
 
         assertEquals("tenant-a", service.requireCompanyTenantId());
     }
@@ -69,7 +71,7 @@ class RideAccessServiceTest {
                 true,
                 true,
                 false,
-                List.of(new SimpleGrantedAuthority(RoleName.ROLE_TENANT_ADMIN.name())));
+                List.of(new SimpleGrantedAuthority("ROLE_TENANT_ADMIN")));
     }
 
     private AuthenticatedUser dispatcher(String tenantId) {
@@ -83,6 +85,6 @@ class RideAccessServiceTest {
                 true,
                 true,
                 false,
-                List.of(new SimpleGrantedAuthority(RoleName.ROLE_DISPATCHER.name())));
+                List.of(new SimpleGrantedAuthority("ROLE_DISPATCHER")));
     }
 }

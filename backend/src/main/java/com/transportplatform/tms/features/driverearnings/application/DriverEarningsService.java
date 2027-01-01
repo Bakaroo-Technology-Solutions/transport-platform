@@ -6,7 +6,8 @@ import com.transportplatform.tms.common.security.AuthenticatedUser;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
 import com.transportplatform.tms.features.audit.application.AuditLogCommand;
 import com.transportplatform.tms.features.audit.application.AuditLogService;
-import com.transportplatform.tms.features.auth.domain.RoleName;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
 import com.transportplatform.tms.features.billing.domain.ChargeSourceType;
 import com.transportplatform.tms.features.billing.domain.Invoice;
 import com.transportplatform.tms.features.billing.domain.InvoiceLineItem;
@@ -49,8 +50,8 @@ public class DriverEarningsService {
 
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public DriverEarningsEntryResponse recalculate(Long id) {
-        financialLocks.lock(requireAdminTenant(), "FINANCE", 0);
-        String tenant = requireAdminTenant();
+        String tenant = requireAdminTenantForWrite(TransportPermission.DRIVER_EARNINGS_RECALCULATE);
+        financialLocks.lock(tenant, "FINANCE", 0);
         var entry = findEntryForTenant(id, tenant);
         if (entry.getEntryType() != DriverEarningsEntryType.EARNED)
             throw invalidState("Only ride earnings have an invoice basis.");
@@ -69,6 +70,7 @@ public class DriverEarningsService {
     private final DriverRepository drivers;
     private final RideRepository rides;
     private final AuditLogService audit;
+    private final TransactionalStaffAuthorizationService transactionalAuthorization;
 
     public DriverEarningsService(
             DriverEarningsLedgerRepository ledger,
@@ -79,6 +81,7 @@ public class DriverEarningsService {
             DriverRepository drivers,
             RideRepository rides,
             AuditLogService audit,
+            TransactionalStaffAuthorizationService transactionalAuthorization,
             com.transportplatform.tms.features.tripevidence.application.TripEvidenceService
                     evidence) {
         this.evidence = evidence;
@@ -90,6 +93,7 @@ public class DriverEarningsService {
         this.drivers = drivers;
         this.rides = rides;
         this.audit = audit;
+        this.transactionalAuthorization = transactionalAuthorization;
     }
 
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
@@ -184,7 +188,7 @@ public class DriverEarningsService {
 
     @Transactional(readOnly = true)
     public List<DriverEarningsEntryResponse> listAdmin() {
-        String tenantId = requireAdminTenant();
+        String tenantId = requireAdminTenant(TransportPermission.DRIVER_EARNINGS_VIEW);
         return ledger.findAllByTenantIdOrderByCreatedAtDesc(tenantId).stream()
                 .map(entry -> map(entry, true))
                 .toList();
@@ -192,8 +196,8 @@ public class DriverEarningsService {
 
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public BigDecimal updateRate(DriverEarningsRateRequest request) {
-        financialLocks.lock(requireAdminTenant(), "FINANCE", 0);
-        String tenantId = requireAdminTenant();
+        String tenantId = requireAdminTenantForWrite(TransportPermission.DRIVER_EARNINGS_RATE_UPDATE);
+        financialLocks.lock(tenantId, "FINANCE", 0);
         TenantSettings tenantSettings =
                 settings.findById(tenantId)
                         .orElseThrow(
@@ -221,7 +225,7 @@ public class DriverEarningsService {
 
     @Transactional(readOnly = true)
     public BigDecimal getRate() {
-        return settings.findById(requireAdminTenant())
+        return settings.findById(requireAdminTenant(TransportPermission.DRIVER_EARNINGS_VIEW))
                 .map(TenantSettings::getDriverEarningsRate)
                 .orElse(null);
     }
@@ -229,8 +233,8 @@ public class DriverEarningsService {
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public DriverEarningsEntryResponse updateEntry(
             Long entryId, DriverEarningsReviewRequest request) {
-        financialLocks.lock(requireAdminTenant(), "FINANCE", 0);
-        String tenantId = requireAdminTenant();
+        String tenantId = requireAdminTenantForWrite(TransportPermission.DRIVER_EARNINGS_ADJUST);
+        financialLocks.lock(tenantId, "FINANCE", 0);
         DriverEarningsLedger entry = findEntryForTenant(entryId, tenantId);
         if (entry.getStatus() == DriverEarningsStatus.APPROVED) {
             throw invalidState(
@@ -253,8 +257,8 @@ public class DriverEarningsService {
 
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public DriverEarningsEntryResponse approve(Long entryId) {
-        financialLocks.lock(requireAdminTenant(), "FINANCE", 0);
-        String tenantId = requireAdminTenant();
+        String tenantId = requireAdminTenantForWrite(TransportPermission.DRIVER_EARNINGS_APPROVE);
+        financialLocks.lock(tenantId, "FINANCE", 0);
         DriverEarningsLedger entry = findEntryForTenant(entryId, tenantId);
         if (entry.getStatus() != DriverEarningsStatus.PENDING_REVIEW || entry.getAmount() == null) {
             throw invalidState("Only calculated earnings awaiting review can be approved.");
@@ -292,14 +296,13 @@ public class DriverEarningsService {
 
     @Transactional(isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public DriverEarningsEntryResponse adjust(DriverEarningsAdjustmentRequest request, String key) {
-        String tenant = requireAdminTenant();
-        long id = requests.execute(tenant, key, "EARNINGS_ADJUSTMENT", request, () -> createAdjustment(request).id());
+        String tenant = requireAdminTenantForWrite(TransportPermission.DRIVER_EARNINGS_ADJUST);
+        long id = requests.execute(tenant, key, "EARNINGS_ADJUSTMENT", request, () -> createAdjustment(request, tenant).id());
         return map(findEntryForTenant(id, tenant), true);
     }
 
-    private DriverEarningsEntryResponse createAdjustment(DriverEarningsAdjustmentRequest request) {
-        financialLocks.lock(requireAdminTenant(), "FINANCE", 0);
-        String tenantId = requireAdminTenant();
+    private DriverEarningsEntryResponse createAdjustment(DriverEarningsAdjustmentRequest request, String tenantId) {
+        financialLocks.lock(tenantId, "FINANCE", 0);
         if (request.amount().setScale(2, RoundingMode.HALF_UP).signum() == 0) {
             throw new ApiException(
                     ErrorCode.VALIDATION_FAILED,
@@ -480,19 +483,25 @@ public class DriverEarningsService {
         return new ApiException(ErrorCode.INVALID_STATUS_TRANSITION, HttpStatus.CONFLICT, message);
     }
 
-    private String requireAdminTenant() {
+    private String requireAdminTenant(TransportPermission permission) {
         AuthenticatedUser user = currentUser.requireCurrentUser();
-        if (user.tenantId() == null
-                || user.getAuthorities().stream()
-                        .noneMatch(
-                                authority ->
-                                        authority
-                                                .getAuthority()
-                                                .equals(RoleName.ROLE_TENANT_ADMIN.name()))) {
+        if (user.tenantId() == null || user.getAuthorities().stream()
+                .noneMatch(authority -> authority.getAuthority().equals("PERMISSION_" + permission.name()))) {
             throw new ApiException(
                     ErrorCode.FORBIDDEN,
                     HttpStatus.FORBIDDEN,
-                    "A tenant administrator account is required.");
+                    "The required driver earnings permission is not assigned.");
+        }
+        return user.tenantId();
+    }
+
+    private String requireAdminTenantForWrite(TransportPermission permission) {
+        AuthenticatedUser user = transactionalAuthorization.requirePermission(permission);
+        if (user.tenantId() == null) {
+            throw new ApiException(
+                    ErrorCode.FORBIDDEN,
+                    HttpStatus.FORBIDDEN,
+                    "A tenant-scoped account is required for driver earnings operations.");
         }
         return user.tenantId();
     }

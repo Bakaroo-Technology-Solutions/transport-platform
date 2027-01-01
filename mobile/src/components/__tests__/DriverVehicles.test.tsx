@@ -2,6 +2,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react-native';
 import { DriverVehicles } from '../DriverVehicles';
 jest.mock('@expo/vector-icons',()=>({MaterialCommunityIcons:'Icon'}));
+jest.mock('@auth/AuthContext',()=>({useAuth:()=>({hasPermission:(permission:string)=>permission==='DRIVER_PORTAL_VEHICLE_VIEW'})}));
 jest.mock('@api/driverPortalApi',()=>({driverPortalApi:{getVehicles:jest.fn()}}));
 let mockRows:unknown[]=[];
 jest.mock('@tanstack/react-query',()=>({ useQueryClient: () => ({ removeQueries: jest.fn() }),useQuery:()=>({data:mockRows,isLoading:false,isError:false,isRefetching:false,refetch:jest.fn()})}));

@@ -14,6 +14,8 @@ import com.transportplatform.tms.features.organization.domain.ServiceType;
 import com.transportplatform.tms.features.notification.application.NotificationEventService;
 import com.transportplatform.tms.features.location.domain.DriverLocationSnapshot;
 import com.transportplatform.tms.features.location.domain.DriverLocationSnapshotRepository;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.ride.application.RideAccessService;
 import com.transportplatform.tms.features.ride.application.RideStatusWorkflow;
 import com.transportplatform.tms.features.ride.domain.Ride;
@@ -73,6 +75,7 @@ public class DispatchService {
         private final RideEventService rideEventService;
         private final AuditLogService auditLogService;
         private final NotificationEventService notificationEventService;
+        private final TransactionalStaffAuthorizationService transactionalAuthorizationService;
 
         public DispatchService(com.transportplatform.tms.features.tenant.domain.TenantRepository tenantRepository,
                         com.transportplatform.tms.features.settings.domain.TenantSettingsRepository settingsRepository,
@@ -85,7 +88,8 @@ public class DispatchService {
                         DispatchMapper dispatchMapper,
                         RideEventService rideEventService,
                         AuditLogService auditLogService,
-                        NotificationEventService notificationEventService) {
+                        NotificationEventService notificationEventService,
+                        TransactionalStaffAuthorizationService transactionalAuthorizationService) {
                 this.tenantRepository = tenantRepository;
                 this.settingsRepository = settingsRepository;
                 this.clock = clock;
@@ -99,6 +103,7 @@ public class DispatchService {
                 this.rideEventService = rideEventService;
                 this.auditLogService = auditLogService;
                 this.notificationEventService = notificationEventService;
+                this.transactionalAuthorizationService = transactionalAuthorizationService;
         }
 
         @Transactional(readOnly = true)
@@ -286,6 +291,7 @@ public class DispatchService {
 
         @Transactional
         public void assignRideDriver(Long rideId, Long driverId) {
+                transactionalAuthorizationService.requirePermission(TransportPermission.DISPATCH_ASSIGN);
                 lockDispatch();
                 Ride ride = rideAccessService.findRideForCompanyScope(rideId);
                 RideStatusWorkflow.ensureCanAssignResources(ride.getStatus());
@@ -313,6 +319,7 @@ public class DispatchService {
 
         @Transactional
         public void assignRideVehicle(Long rideId, Long vehicleId) {
+                transactionalAuthorizationService.requirePermission(TransportPermission.DISPATCH_ASSIGN);
                 lockDispatch();
                 Ride ride = rideAccessService.findRideForCompanyScope(rideId);
                 RideStatusWorkflow.ensureCanAssignResources(ride.getStatus());
@@ -340,6 +347,7 @@ public class DispatchService {
 
         @Transactional
         public void assignRideResources(Long rideId, Long driverId, Long vehicleId) {
+                transactionalAuthorizationService.requirePermission(TransportPermission.DISPATCH_ASSIGN);
                 if (driverId == null && vehicleId == null) {
                         throw new ApiException(ErrorCode.VALIDATION_FAILED, HttpStatus.BAD_REQUEST,
                                         "At least one ride resource must be provided.");
@@ -354,6 +362,7 @@ public class DispatchService {
 
         @Transactional
         public void unassignRideDriver(Long rideId) {
+                transactionalAuthorizationService.requirePermission(TransportPermission.DISPATCH_REASSIGN);
                 lockDispatch();
                 Ride ride = rideAccessService.findRideForCompanyScope(rideId);
                 RideStatusWorkflow.ensureCanUnassignResources(ride.getStatus());
@@ -381,6 +390,7 @@ public class DispatchService {
 
         @Transactional
         public void unassignRideVehicle(Long rideId) {
+                transactionalAuthorizationService.requirePermission(TransportPermission.DISPATCH_REASSIGN);
                 lockDispatch();
                 Ride ride = rideAccessService.findRideForCompanyScope(rideId);
                 RideStatusWorkflow.ensureCanUnassignResources(ride.getStatus());
@@ -418,6 +428,7 @@ public class DispatchService {
 
         @Transactional
         public void replaceRideResources(Long rideId, Long driverId, Long vehicleId, Long expectedVersion) {
+                transactionalAuthorizationService.requirePermission(TransportPermission.DISPATCH_REASSIGN);
                 lockDispatch();
                 Ride ride = rideAccessService.findRideForCompanyScope(rideId);
                 if (!java.util.Objects.equals(ride.getVersion(), expectedVersion)) {

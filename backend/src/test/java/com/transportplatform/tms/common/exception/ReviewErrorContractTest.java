@@ -28,7 +28,8 @@ class ReviewErrorContractTest {
     @Test void invalidExportDateHasAnActionableFieldError() {
         var current=mock(CurrentAuthenticatedUserService.class);
         when(current.requireCurrentUser()).thenReturn(new AuthenticatedUser(1L,"tenant","a@example.test","A","User","",true,true,false,List.of()));
-        var service=new ReportExportService(null,null,current,null,null,null,Clock.systemUTC());
+        var service=new ReportExportService(null,null,current,null,null,null,
+                mock(com.transportplatform.tms.features.role.application.EffectivePermissionService.class),Clock.systemUTC());
         var error=assertThrows(ApiException.class,()->service.create(new ReportExportService.Request(ReportType.RIDE,Map.of("fromDate","2026-99-99","toDate","2026-11-21"))));
         assertEquals(400,error.getStatus().value());
         assertTrue(error.getDetails().toString().contains("YYYY-MM-DD"));

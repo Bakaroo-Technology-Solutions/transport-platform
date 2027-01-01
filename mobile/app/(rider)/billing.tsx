@@ -14,6 +14,7 @@ import React from 'react';
 import { Alert, StyleSheet, Share, ScrollView, View, Text, useWindowDimensions } from 'react-native';
 
 import { riderPortalApi } from '@api/riderPortalApi';
+import { useAuth } from '@auth/AuthContext';
 import { AppBadge, AppCard, AppButton } from '@components/ui';
 import { LoadingState } from '@components/LoadingState';
 import { EmptyState } from '@components/EmptyState';
@@ -23,10 +24,12 @@ import { formatDate } from '@utils/formatDate';
 
 export default function RiderBillingPage() {
   const styles = useThemedStyles(createStyles);
+  const { hasPermission } = useAuth();
+  const canViewBilling = hasPermission('RIDER_PORTAL_BILLING_VIEW');
   const [selectedInvoice, setSelectedInvoice] = React.useState<number | null>(null);
   const [selectedPayment, setSelectedPayment] = React.useState<number | null>(null);
-  const detail = useQuery({ queryKey: ['invoice-detail', selectedInvoice], queryFn: ({ signal }) => riderPortalApi.invoiceDetail(selectedInvoice!, signal), enabled: selectedInvoice != null });
-  const receipt = useQuery({ queryKey: ['payment-receipt', selectedPayment], queryFn: ({ signal }) => riderPortalApi.paymentReceipt(selectedPayment!, signal), enabled: selectedPayment != null });
+  const detail = useQuery({ queryKey: ['invoice-detail', selectedInvoice], queryFn: ({ signal }) => riderPortalApi.invoiceDetail(selectedInvoice!, signal), enabled: canViewBilling && selectedInvoice != null });
+  const receipt = useQuery({ queryKey: ['payment-receipt', selectedPayment], queryFn: ({ signal }) => riderPortalApi.paymentReceipt(selectedPayment!, signal), enabled: canViewBilling && selectedPayment != null });
   const [invoicePage, setInvoicePage] = React.useState(0);
   const [paymentPage, setPaymentPage] = React.useState(0);
   const { width } = useWindowDimensions();
@@ -35,11 +38,13 @@ export default function RiderBillingPage() {
     useQuery({
       queryKey: ['rider-invoices', invoicePage],
       queryFn: ({ signal }) => riderPortalApi.searchInvoices({ size: 20, page: invoicePage }, signal),
+      enabled: canViewBilling,
     });
 
   const { data: pay, isLoading: payLoading, isError: payError, refetch: refetchPay } = useQuery({
     queryKey: ['rider-payments', paymentPage],
     queryFn: ({ signal }) => riderPortalApi.searchPayments({ size: 20, page: paymentPage }, signal),
+    enabled: canViewBilling,
   });
 
 

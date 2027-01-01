@@ -2,6 +2,7 @@ import { apiClient } from './client';
 import { riderPortalApi } from './riderPortalApi';
 import { driverPortalApi } from './driverPortalApi';
 import { tripEvidenceApi } from './tripEvidenceApi';
+import { tokens } from './responseValidation';
 import type { AxiosAdapter } from 'axios';
 import axios from 'axios';
 
@@ -40,4 +41,21 @@ it('does not dispatch a cancelled read request', async () => {
   const error = await driverPortalApi.getRide(1, controller.signal).catch(cause => cause);
   expect(axios.isCancel(error)).toBe(true);
   expect(adapter).not.toHaveBeenCalled();
+});
+it('rejects auth responses that omit authoritative effective permissions', () => {
+  const response = {
+    accessToken: 'access', refreshToken: 'refresh', tokenType: 'Bearer', expiresInSeconds: 900,
+    user: {
+      id: 1,
+      email: 'rider@example.test',
+      firstName: 'Taylor',
+      lastName: 'Reed',
+      tenantId: 'tenant-a',
+      status: 'ACTIVE',
+      roles: ['ROLE_RIDER'],
+      mustChangePassword: false,
+    },
+  };
+  expect(tokens(response)).toBe(false);
+  expect(tokens({ ...response, user: { ...response.user, effectivePermissions: ['RIDER_PORTAL_TRIP_VIEW'] } })).toBe(true);
 });

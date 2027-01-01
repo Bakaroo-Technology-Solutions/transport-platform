@@ -37,7 +37,7 @@ public class DispatchManagementController {
     }
 
     @GetMapping("/company/dispatch/rides")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_DISPATCH_BOARD_VIEW')")
     public ApiResponse<PageResponse<DispatchRideSummaryResponse>> searchCompanyDispatchBoard(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(defaultValue = "ALL") DispatchRideView view,
@@ -69,7 +69,7 @@ public class DispatchManagementController {
     }
 
     @GetMapping("/company/dispatch/summary")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_DISPATCH_BOARD_VIEW')")
     public ApiResponse<DispatchBoardSummaryResponse> getCompanyDispatchBoardSummary(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) RideStatus status,
@@ -91,7 +91,7 @@ public class DispatchManagementController {
     }
 
     @GetMapping("/company/dispatch/map")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_DISPATCH_BOARD_VIEW')")
     public ApiResponse<java.util.List<DispatchRideMapResponse>> getCompanyDispatchMap(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) RideStatus status,
@@ -118,7 +118,7 @@ public class DispatchManagementController {
         java.util.List<@Valid BulkItem> rides, Long driverId, Long vehicleId, boolean preview) {}
     public record BulkResult(Long rideId, boolean success, String message) {}
     @PostMapping("/company/dispatch/bulk-resources")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_DISPATCH_ASSIGN')")
     public ApiResponse<java.util.List<BulkResult>> bulkResources(@Valid @RequestBody BulkRequest request) {
         var results=new java.util.ArrayList<BulkResult>();
         for(var item:request.rides()) {
@@ -136,7 +136,7 @@ public class DispatchManagementController {
     }
 
     @org.springframework.web.bind.annotation.PutMapping("/company/rides/{rideId}/resources")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_DISPATCH_REASSIGN')")
     public ApiResponse<RideResponse> replaceResources(@PathVariable Long rideId,
             @Valid @RequestBody com.transportplatform.tms.features.dispatch.api.request.ReplaceRideResourcesRequest request) {
         dispatchService.replaceRideResources(rideId, request.driverId(), request.vehicleId(), request.expectedVersion());
@@ -144,7 +144,7 @@ public class DispatchManagementController {
     }
 
     @PostMapping("/company/rides/{rideId}/assign-driver")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_DISPATCH_ASSIGN')")
     public ApiResponse<RideResponse> assignCompanyRideDriver(@PathVariable Long rideId,
             @Valid @RequestBody AssignRideDriverRequest request) {
         dispatchService.assignRideDriver(rideId, request.driverId());
@@ -152,7 +152,7 @@ public class DispatchManagementController {
     }
 
     @PostMapping("/company/rides/{rideId}/assign-vehicle")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_DISPATCH_ASSIGN')")
     public ApiResponse<RideResponse> assignCompanyRideVehicle(@PathVariable Long rideId,
             @Valid @RequestBody AssignRideVehicleRequest request) {
         dispatchService.assignRideVehicle(rideId, request.vehicleId());
@@ -160,7 +160,7 @@ public class DispatchManagementController {
     }
 
     @PostMapping("/company/rides/{rideId}/assign-resources")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_DISPATCH_ASSIGN')")
     public ApiResponse<RideResponse> assignCompanyRideResources(@PathVariable Long rideId,
             @Valid @RequestBody AssignRideResourcesRequest request) {
         dispatchService.assignRideResources(rideId, request.driverId(), request.vehicleId());
@@ -168,14 +168,14 @@ public class DispatchManagementController {
     }
 
     @PostMapping("/company/rides/{rideId}/unassign-driver")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_DISPATCH_REASSIGN')")
     public ApiResponse<RideResponse> unassignCompanyRideDriver(@PathVariable Long rideId) {
         dispatchService.unassignRideDriver(rideId);
         return ApiResponse.success(rideService.getCompanyRide(rideId));
     }
 
     @PostMapping("/company/rides/{rideId}/unassign-vehicle")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_DISPATCH_REASSIGN')")
     public ApiResponse<RideResponse> unassignCompanyRideVehicle(@PathVariable Long rideId) {
         dispatchService.unassignRideVehicle(rideId);
         return ApiResponse.success(rideService.getCompanyRide(rideId));

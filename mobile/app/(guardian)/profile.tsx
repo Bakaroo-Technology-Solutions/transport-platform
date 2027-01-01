@@ -13,12 +13,15 @@ import React from 'react';
 import { StyleSheet, ScrollView, Text, useWindowDimensions } from 'react-native';
 
 import { riderPortalApi } from '@api/riderPortalApi';
+import { useAuth } from '@auth/AuthContext';
 import { LoadingState } from '@components/LoadingState';
 import { EmptyState } from '@components/EmptyState';
 import { AppCard } from '@components/ui';
 import { Spacing, Typography } from '@theme/tokens';
 
 export default function GuardianProfilePage() {
+  const { hasPermission } = useAuth();
+  const canViewProfile = hasPermission('GUARDIAN_PORTAL_TRIP_VIEW');
   const styles = useThemedStyles(createStyles);
 	const { width } = useWindowDimensions();
 	const isCompact = width < 380;
@@ -31,6 +34,7 @@ export default function GuardianProfilePage() {
 	} = useQuery({
 		queryKey: ['guardian-profile'],
 		queryFn: ({ signal }) => riderPortalApi.getProfile(signal),
+		enabled: canViewProfile,
 	});
 
 	if (isLoading) return <LoadingState />;

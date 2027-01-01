@@ -23,6 +23,7 @@ import { StyleSheet, View, Text, Alert } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { riderPortalApi } from '@api/riderPortalApi';
+import { useAuth } from '@auth/AuthContext';
 import { AppBadge, AppButton, AppInput } from '@components/ui';
 import { LoadingState } from '@components/LoadingState';
 import { Spacing, Typography } from '@theme/tokens';
@@ -39,6 +40,9 @@ export default function RiderRideDetailPage() {
   const validRideId = typeof rideId === 'string' && /^[1-9]\d*$/.test(rideId) && Number.isSafeInteger(Number(rideId));
   const router = useRouter();
   const qc = useQueryClient();
+  const { hasPermission } = useAuth();
+  const canViewTrips = hasPermission('RIDER_PORTAL_TRIP_VIEW');
+  const canCancelRide = hasPermission('RIDER_PORTAL_BOOKING_CANCEL');
   const [reason, setReason] = React.useState('');
   useUnsavedChanges(Boolean(reason.trim()));
 
@@ -46,20 +50,20 @@ export default function RiderRideDetailPage() {
     queryKey: ['rider-ride', rideId],
     ...foregroundTripRefreshOptions,
     queryFn: ({ signal }) => riderPortalApi.getRide(Number(rideId), signal),
-    enabled: screenVisible && validRideId,
+    enabled: screenVisible && validRideId && canViewTrips,
   });
 
   const trackingActive = !!ride && isTrackableTrip(ride.status) && trackingRequested;
   const location = useQuery({
     queryKey: ['rider-ride-location', rideId],
     queryFn: ({ signal }) => riderPortalApi.getRideLocationSnapshot(Number(rideId), signal),
-    enabled: screenVisible && trackingActive && !isError,
+    enabled: screenVisible && canViewTrips && trackingActive && !isError,
     ...foregroundTripRefreshOptions,
   });
   const history = useQuery({
     queryKey: ['rider-ride-location-history', rideId],
     queryFn: ({ signal }) => riderPortalApi.getRideLocationHistory(Number(rideId), signal),
-    enabled: screenVisible && trackingActive && !isError,
+    enabled: screenVisible && canViewTrips && trackingActive && !isError,
     ...foregroundTripRefreshOptions,
   });
 
@@ -72,7 +76,10 @@ export default function RiderRideDetailPage() {
   }
 
   const { mutate: cancel, isPending } = useMutation({
-    mutationFn: () => riderPortalApi.cancelRide(Number(rideId), reason.trim()),
+    mutationFn: () => {
+      if (!hasPermission('RIDER_PORTAL_BOOKING_CANCEL')) throw new Error('You no longer have permission to cancel this trip.');
+      return riderPortalApi.cancelRide(Number(rideId), reason.trim());
+    },
     onSuccess: () => {
       setReason('');
       void qc.invalidateQueries();
@@ -92,7 +99,7 @@ export default function RiderRideDetailPage() {
   if (isLoading) return <LoadingState />;
   if (!ride || (isError && !canShowCachedResource(error))) return <RequestError error={error} onRetry={() => void refetch()} />;
 
-  const canCancel = CANCELLABLE.has(ride.status);
+  const canCancel = canCancelRide && CANCELLABLE.has(ride.status);
 
   const details = (
     <FormScrollView

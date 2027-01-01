@@ -119,7 +119,8 @@ class RideRepositoryMySqlIntegrationTest {
             org.mockito.Mockito.mock(com.transportplatform.tms.features.dispatch.application.DispatchMapper.class),
             org.mockito.Mockito.mock(com.transportplatform.tms.features.rideevent.application.RideEventService.class),
             org.mockito.Mockito.mock(com.transportplatform.tms.features.audit.application.AuditLogService.class),
-            org.mockito.Mockito.mock(com.transportplatform.tms.features.notification.application.NotificationEventService.class));
+            org.mockito.Mockito.mock(com.transportplatform.tms.features.notification.application.NotificationEventService.class),
+            org.mockito.Mockito.mock(com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService.class));
         var start=new java.util.concurrent.CountDownLatch(1);
         try(var executor=java.util.concurrent.Executors.newFixedThreadPool(2)) {
             var futures=new java.util.ArrayList<java.util.concurrent.Future<Boolean>>();

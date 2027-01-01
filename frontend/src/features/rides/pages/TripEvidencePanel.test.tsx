@@ -40,7 +40,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 it("requires both verified stop coordinates and sends their numeric values", async () => {
-  render(<TripEvidencePanel rideId={12} status="ASSIGNED" />);
+  render(<TripEvidencePanel rideId={12} status="ASSIGNED" canEditStops />);
   await screen.findByRole("button", { name: "Verify booked stop coordinates" });
   for (const [label, value] of [
     ["Pickup latitude", "42"],
@@ -152,13 +152,13 @@ it("does not carry verified coordinates into another ride", async () => {
       },
     },
   });
-  const view = render(<TripEvidencePanel rideId={12} status="ASSIGNED" />);
+  const view = render(<TripEvidencePanel rideId={12} status="ASSIGNED" canEditStops />);
   await waitFor(() =>
     expect(
       (screen.getByLabelText(/Pickup latitude/) as HTMLInputElement).value,
     ).toBe("42"),
   );
-  view.rerender(<TripEvidencePanel rideId={13} status="ASSIGNED" />);
+  view.rerender(<TripEvidencePanel rideId={13} status="ASSIGNED" canEditStops />);
   await waitFor(() =>
     expect(
       (screen.getByLabelText(/Pickup latitude/) as HTMLInputElement).value,

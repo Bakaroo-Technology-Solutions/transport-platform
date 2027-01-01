@@ -19,6 +19,7 @@ import { StyleSheet, ScrollView, View, Text } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { riderPortalApi } from '@api/riderPortalApi';
+import { useAuth } from '@auth/AuthContext';
 import { TripTrackingCard } from '@components/TripTrackingCard';
 import { AppBadge, AppButton, AppCard } from '@components/ui';
 import { LoadingState } from '@components/LoadingState';
@@ -27,6 +28,9 @@ import { formatShortDateTime } from '@utils/formatDate';
 
 export default function GuardianRideDetailPage() {
   const styles = useThemedStyles(createStyles);
+  const { hasPermission } = useAuth();
+  const canViewTrips = hasPermission('GUARDIAN_PORTAL_TRIP_VIEW');
+  const canViewLinkedRiders = hasPermission('GUARDIAN_PORTAL_LINKED_RIDER_VIEW');
   const screenVisible = useTripScreenVisible();
 	const router = useRouter();
 	const { rideId, track } = useLocalSearchParams<{ rideId: string; track?: string }>();
@@ -38,7 +42,7 @@ export default function GuardianRideDetailPage() {
 		queryKey: ['guardian-ride-detail', rideId],
     ...foregroundTripRefreshOptions,
 		queryFn: ({ signal }) => riderPortalApi.getRide(Number(rideId), signal),
-		enabled: screenVisible && validRideId,
+		enabled: screenVisible && validRideId && canViewTrips,
 	});
 
   const trackingActive = !!ride && isTrackableTrip(ride.status) && trackingRequested;
@@ -51,14 +55,14 @@ export default function GuardianRideDetailPage() {
 	} = useQuery({
 		queryKey: ['guardian-ride-location', rideId],
 		queryFn: ({ signal }) => riderPortalApi.getRideLocationSnapshot(Number(rideId), signal),
-		enabled: screenVisible && trackingActive && !isError,
+		enabled: screenVisible && canViewTrips && trackingActive && !isError,
     ...foregroundTripRefreshOptions,
 	});
 
   const { data: locationHistory, refetch: refetchHistory, isFetching: historyRefreshing, isError: historyError } = useQuery({
     queryKey: ['guardian-ride-location-history', rideId],
     queryFn: ({ signal }) => riderPortalApi.getRideLocationHistory(Number(rideId), signal),
-    enabled: screenVisible && trackingActive && !isError,
+    enabled: screenVisible && canViewTrips && trackingActive && !isError,
     ...foregroundTripRefreshOptions,
   });
 
@@ -117,7 +121,7 @@ export default function GuardianRideDetailPage() {
 					<AppButton label="Refresh" variant="outlined" onPress={() => void refreshTrip()} fullWidth />
 				</View>
 				<View style={styles.actionSlot}>
-					<AppButton label="Riders" onPress={() => router.push('/(guardian)/riders')} fullWidth />
+					{canViewLinkedRiders ? <AppButton label="Riders" onPress={() => router.push('/(guardian)/riders')} fullWidth /> : null}
 				</View>
 			</View>
             <Text style={styles.personText}>To change or cancel an assigned trip, contact your transport provider.</Text>

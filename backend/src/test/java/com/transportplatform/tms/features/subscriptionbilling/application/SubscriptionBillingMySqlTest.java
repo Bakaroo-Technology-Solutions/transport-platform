@@ -9,6 +9,8 @@ import com.transportplatform.tms.common.audit.JpaAuditConfig;
 import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.security.*;
 import com.transportplatform.tms.features.audit.application.AuditLogService;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.driver.domain.*;
 import com.transportplatform.tms.features.saas.domain.*;
 import com.transportplatform.tms.features.tenant.domain.*;
@@ -110,6 +112,7 @@ class SubscriptionBillingMySqlTest {
   @Autowired com.transportplatform.tms.features.saas.application.SubscriptionLifecycleService lifecycle;
   @MockitoBean com.transportplatform.tms.features.auth.application.AuthSessionService sessions;
   @MockitoBean SubscriptionPaymentCollector provider;
+  @MockitoBean TransactionalStaffAuthorizationService transactionalAuthorization;
   Tenant tenant;
   TenantSubscription subscription;
   Driver active;
@@ -139,6 +142,7 @@ class SubscriptionBillingMySqlTest {
     SecurityContextHolder.getContext()
         .setAuthentication(
             new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities()));
+    when(transactionalAuthorization.requirePermission(any())).thenReturn(user);
     String id = UUID.randomUUID().toString();
     Tenant t = new Tenant();
     t.setId(id);
@@ -172,6 +176,38 @@ class SubscriptionBillingMySqlTest {
     driver("S", DriverStatus.SUSPENDED);
     driver("T", DriverStatus.TERMINATED);
     clock.value = Instant.now().plusSeconds(3);
+  }
+
+  @Test
+  void revokedSubscriptionBillingPermissionStopsTheWriteBeforeDatabaseAccess() {
+    org.mockito.Mockito.doThrow(revokedPermission())
+        .when(transactionalAuthorization)
+        .requirePermission(TransportPermission.SUBSCRIPTION_BILLING_ACCOUNT_UPDATE);
+
+    assertThatThrownBy(() -> billing.configure(1L, null))
+        .isInstanceOf(ApiException.class);
+  }
+
+  @Test
+  void revokedPaymentAndAdjustmentPermissionsStopWritesBeforeDatabaseAccess() {
+    org.mockito.Mockito.doThrow(revokedPermission())
+        .when(transactionalAuthorization)
+        .requirePermission(TransportPermission.SUBSCRIPTION_BILLING_PAYMENT_RECORD);
+    assertThatThrownBy(() -> billing.recordManualPayment(1L, null))
+        .isInstanceOf(ApiException.class);
+
+    org.mockito.Mockito.doThrow(revokedPermission())
+        .when(transactionalAuthorization)
+        .requirePermission(TransportPermission.SUBSCRIPTION_BILLING_INVOICE_ADJUST);
+    assertThatThrownBy(() -> adjustments.adjust(1L, null, "stale-permission"))
+        .isInstanceOf(ApiException.class);
+  }
+
+  private ApiException revokedPermission() {
+    return new ApiException(
+        com.transportplatform.tms.common.exception.ErrorCode.FORBIDDEN,
+        org.springframework.http.HttpStatus.FORBIDDEN,
+        "The required permission is no longer assigned.");
   }
 
   @AfterEach

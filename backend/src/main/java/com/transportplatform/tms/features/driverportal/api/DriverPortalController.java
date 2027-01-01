@@ -56,27 +56,32 @@ public class DriverPortalController {
     }
 
     @GetMapping("/portal/driver/dashboard")
+    @PreAuthorize("hasRole('DRIVER') and hasAuthority('PERMISSION_DRIVER_PORTAL_ASSIGNMENT_VIEW')")
     public ApiResponse<DriverPortalDashboardResponse> getDashboard() {
         return ApiResponse.success(driverPortalService.getDashboard());
     }
 
     @GetMapping("/portal/driver/profile")
+    @PreAuthorize("hasRole('DRIVER') and hasAuthority('PERMISSION_DRIVER_PORTAL_ASSIGNMENT_VIEW')")
     public ApiResponse<DriverPortalProfileResponse> getProfile() {
         return ApiResponse.success(driverPortalService.getProfile());
     }
 
     @PutMapping("/portal/driver/profile")
+    @PreAuthorize("hasRole('DRIVER') and hasAuthority('PERMISSION_DRIVER_PORTAL_PROFILE_UPDATE')")
     public ApiResponse<DriverPortalProfileResponse> updateProfile(
             @Valid @RequestBody DriverPortalProfileUpdateRequest request) {
         return ApiResponse.success(driverPortalService.updateProfile(request));
     }
 
     @GetMapping("/portal/driver/compliance")
+    @PreAuthorize("hasRole('DRIVER') and hasAuthority('PERMISSION_DRIVER_PORTAL_COMPLIANCE_VIEW')")
     public ApiResponse<DriverPortalComplianceSummaryResponse> getComplianceSummary() {
         return ApiResponse.success(driverPortalService.getComplianceSummary());
     }
 
     @PostMapping(value = "/portal/driver/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('DRIVER') and hasAuthority('PERMISSION_DRIVER_PORTAL_COMPLIANCE_VIEW')")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<DriverPortalDocumentResponse> uploadDocument(
             @RequestParam DriverDocumentType documentType,
@@ -91,6 +96,7 @@ public class DriverPortalController {
     }
 
     @GetMapping("/portal/driver/rides")
+    @PreAuthorize("hasRole('DRIVER') and hasAuthority('PERMISSION_DRIVER_PORTAL_ASSIGNMENT_VIEW')")
     public ApiResponse<PageResponse<DriverPortalRideSummaryResponse>> searchMyRides(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) RideStatus status,
@@ -112,11 +118,13 @@ public class DriverPortalController {
     }
 
     @GetMapping("/portal/driver/rides/{rideId}")
+    @PreAuthorize("hasRole('DRIVER') and hasAuthority('PERMISSION_DRIVER_PORTAL_ASSIGNMENT_VIEW')")
     public ApiResponse<DriverPortalRideDetailResponse> getMyRide(@PathVariable Long rideId) {
         return ApiResponse.success(driverPortalService.getMyRide(rideId));
     }
 
     @PostMapping("/portal/driver/rides/{rideId}/actions/driver-en-route")
+    @PreAuthorize("hasRole('DRIVER') and hasAuthority('PERMISSION_DRIVER_PORTAL_RIDE_STATUS_UPDATE')")
     public ApiResponse<DriverPortalRideDetailResponse> markRideDriverEnRoute(@PathVariable Long rideId,
             @RequestHeader(value = "Idempotency-Key", required = true) String key,
             @RequestHeader(value = "X-Expected-Ride-Status", required = false) String expectedStatus) {
@@ -124,6 +132,7 @@ public class DriverPortalController {
     }
 
     @PostMapping("/portal/driver/rides/{rideId}/actions/arrived")
+    @PreAuthorize("hasRole('DRIVER') and hasAuthority('PERMISSION_DRIVER_PORTAL_RIDE_STATUS_UPDATE')")
     public ApiResponse<DriverPortalRideDetailResponse> markRideArrived(@PathVariable Long rideId,
             @RequestHeader(value = "Idempotency-Key", required = true) String key,
             @RequestHeader(value = "X-Expected-Ride-Status", required = false) String expectedStatus) {
@@ -131,6 +140,7 @@ public class DriverPortalController {
     }
 
     @PostMapping("/portal/driver/rides/{rideId}/actions/picked-up")
+    @PreAuthorize("hasRole('DRIVER') and hasAuthority('PERMISSION_DRIVER_PORTAL_RIDE_STATUS_UPDATE')")
     public ApiResponse<DriverPortalRideDetailResponse> markRidePickedUp(@PathVariable Long rideId,
             @RequestHeader(value = "Idempotency-Key", required = true) String key,
             @RequestHeader(value = "X-Expected-Ride-Status", required = false) String expectedStatus) {
@@ -138,6 +148,7 @@ public class DriverPortalController {
     }
 
     @PostMapping("/portal/driver/rides/{rideId}/actions/dropped-off")
+    @PreAuthorize("hasRole('DRIVER') and hasAuthority('PERMISSION_DRIVER_PORTAL_RIDE_STATUS_UPDATE')")
     public ApiResponse<DriverPortalRideDetailResponse> markRideDroppedOff(@PathVariable Long rideId,
             @RequestHeader(value = "Idempotency-Key", required = true) String key,
             @RequestHeader(value = "X-Expected-Ride-Status", required = false) String expectedStatus) {
@@ -145,6 +156,7 @@ public class DriverPortalController {
     }
 
     @PostMapping("/portal/driver/rides/{rideId}/actions/complete")
+    @PreAuthorize("hasRole('DRIVER') and hasAuthority('PERMISSION_DRIVER_PORTAL_RIDE_STATUS_UPDATE')")
     public ApiResponse<DriverPortalRideDetailResponse> completeRide(@PathVariable Long rideId,
             @RequestHeader(value = "Idempotency-Key", required = true) String key,
             @RequestHeader(value = "X-Expected-Ride-Status", required = false) String expectedStatus) {
@@ -152,6 +164,7 @@ public class DriverPortalController {
     }
 
     @PostMapping("/portal/driver/rides/{rideId}/actions/no-show")
+    @PreAuthorize("hasRole('DRIVER') and hasAuthority('PERMISSION_DRIVER_PORTAL_RIDE_STATUS_UPDATE')")
     public ApiResponse<DriverPortalRideDetailResponse> markRideNoShow(@PathVariable Long rideId,
             @RequestHeader(value = "Idempotency-Key", required = true) String key,
             @RequestHeader(value = "X-Expected-Ride-Status", required = false) String expectedStatus) {
@@ -159,6 +172,7 @@ public class DriverPortalController {
     }
 
     @PostMapping("/portal/driver/rides/{rideId}/actions/failed")
+    @PreAuthorize("hasRole('DRIVER') and hasAuthority('PERMISSION_DRIVER_PORTAL_RIDE_STATUS_UPDATE')")
     public ApiResponse<DriverPortalRideDetailResponse> markRideFailed(@PathVariable Long rideId,
             @RequestHeader(value = "Idempotency-Key", required = true) String key,
             @RequestHeader(value = "X-Expected-Ride-Status", required = false) String expectedStatus) {
@@ -166,22 +180,26 @@ public class DriverPortalController {
     }
 
     @GetMapping("/portal/driver/rides/{rideId}/location-history")
+    @PreAuthorize("hasRole('DRIVER') and hasAuthority('PERMISSION_DRIVER_PORTAL_ASSIGNMENT_VIEW')")
     public ApiResponse<java.util.List<DriverLocationSnapshotResponse>> getRideLocationHistory(@PathVariable Long rideId) {
         return ApiResponse.success(driverLocationSnapshotService.getDriverRideHistory(rideId));
     }
 
     @GetMapping("/portal/driver/rides/{rideId}/location-snapshot")
+    @PreAuthorize("hasRole('DRIVER') and hasAuthority('PERMISSION_DRIVER_PORTAL_ASSIGNMENT_VIEW')")
     public ApiResponse<DriverLocationSnapshotResponse> getRideLocationSnapshot(@PathVariable Long rideId) {
         return ApiResponse.success(driverLocationSnapshotService.getLatestDriverRideSnapshot(rideId));
     }
 
     @PostMapping("/portal/driver/rides/{rideId}/location-snapshots")
+    @PreAuthorize("hasRole('DRIVER') and hasAuthority('PERMISSION_DRIVER_PORTAL_RIDE_STATUS_UPDATE')")
     public ApiResponse<DriverLocationSnapshotResponse> captureRideLocationSnapshot(@PathVariable Long rideId,
             @Valid @RequestBody DriverLocationSnapshotRequest request) {
         return ApiResponse.success(driverLocationSnapshotService.captureDriverRideSnapshot(rideId, request));
     }
 
     @PostMapping("/portal/driver/rides/{rideId}/notes")
+    @PreAuthorize("hasRole('DRIVER') and hasAuthority('PERMISSION_DRIVER_PORTAL_RIDE_STATUS_UPDATE')")
     public ApiResponse<DriverPortalRideDetailResponse> addRideNote(
             @PathVariable Long rideId,
             @Valid @RequestBody DriverPortalRideNoteRequest request) {
@@ -189,6 +207,7 @@ public class DriverPortalController {
     }
 
     @GetMapping("/portal/driver/routes")
+    @PreAuthorize("hasRole('DRIVER') and hasAuthority('PERMISSION_DRIVER_PORTAL_ASSIGNMENT_VIEW')")
     public ApiResponse<PageResponse<DriverPortalRouteSummaryResponse>> searchMyRoutes(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) RouteStatus status,
@@ -210,6 +229,7 @@ public class DriverPortalController {
     }
 
     @GetMapping("/portal/driver/routes/{routeId}")
+    @PreAuthorize("hasRole('DRIVER') and hasAuthority('PERMISSION_DRIVER_PORTAL_ASSIGNMENT_VIEW')")
     public ApiResponse<DriverPortalRouteDetailResponse> getMyRoute(@PathVariable Long routeId) {
         return ApiResponse.success(driverPortalService.getMyRoute(routeId));
     }

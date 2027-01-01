@@ -18,19 +18,24 @@ export default function NotificationsScreen() {
   const styles = useThemedStyles(createStyles);
   const client = useQueryClient();
   const router = useRouter();
-  const { session } = useAuth();
+  const { session, hasPermission } = useAuth();
   const group = mobileRoleGroup(session);
+  const canView = hasPermission('NOTIFICATION_VIEW');
   const query = useInfiniteQuery({ queryKey: ['notifications'], initialPageParam: 0,
     queryFn: ({ pageParam , signal}) => notificationsApi.search({ page: pageParam, size: 20 }, signal),
+    enabled: canView,
     getNextPageParam: last => last.page+1 < last.totalPages ? last.page+1 : undefined });
-  const mark = useMutation({ mutationFn: (id: number | null) => id == null ? notificationsApi.markAllRead() : notificationsApi.markRead(id),
+  const mark = useMutation({ mutationFn: (id: number | null) => {
+    if (!hasPermission('NOTIFICATION_VIEW')) throw new Error('You no longer have permission to update alerts.');
+    return id == null ? notificationsApi.markAllRead() : notificationsApi.markRead(id);
+  },
     onSuccess: () => client.invalidateQueries(),
     onError: () => Alert.alert('Couldn’t update alerts', 'Check your connection and try again.') });
   if (query.isLoading) return <LoadingState />;
   if (query.isError && !query.data) return <RequestError error={query.error} onRetry={() => void query.refetch()} />;
   const items = query.data?.pages.flatMap(page => page.items) ?? [];
   return <View style={styles.screen}>
-    {items.some(item => item.readStatus === 'UNREAD') && <View style={styles.header}>
+    {canView && items.some(item => item.readStatus === 'UNREAD') && <View style={styles.header}>
       <AppButton label="Mark all read" variant="ghost" loading={mark.isPending} onPress={() => mark.mutate(null)} />
     </View>}
     <FlatList data={items} keyExtractor={item => String(item.id)} refreshControl={<ScreenRefreshControl onRefresh={() => query.refetch()} />}
@@ -39,7 +44,9 @@ export default function NotificationsScreen() {
         <View style={styles.metaRow}><Text style={styles.type}>{item.notificationType === 'RIDE_UPDATED' ? 'Trip update' : item.notificationType.toLowerCase().replace(/_/g, ' ').replace(/^./, letter => letter.toUpperCase())}</Text>{item.readStatus === 'UNREAD' ? <AppBadge status="UNREAD" label="New" /> : null}<Text style={styles.date}>{formatShortDateTime(item.sentAt ?? item.createdAt)}</Text></View>
         {!!item.title && <Text style={styles.subject}>{item.title}</Text>}
         <Text style={styles.body}>{item.message}</Text>
-        {group && item.relatedEntityType === 'RIDE' && Number.isSafeInteger(Number(item.relatedEntityId)) && Number(item.relatedEntityId) > 0 ? <AppButton label="View trip" variant="outlined" onPress={() => router.push(`/${group}/rides/${Number(item.relatedEntityId)}` as never)} /> : null}
+        {group && hasPermission(group === '(driver)' ? 'DRIVER_PORTAL_ASSIGNMENT_VIEW' : group === '(guardian)' ? 'GUARDIAN_PORTAL_TRIP_VIEW' : 'RIDER_PORTAL_TRIP_VIEW')
+          && item.relatedEntityType === 'RIDE' && Number.isSafeInteger(Number(item.relatedEntityId)) && Number(item.relatedEntityId) > 0
+          ? <AppButton label="View trip" variant="outlined" onPress={() => router.push(`/${group}/rides/${Number(item.relatedEntityId)}` as never)} /> : null}
         {item.readStatus === 'UNREAD' && <AppButton label="Mark as read" accessibilityLabel={`Mark ${item.title || 'alert'} as read`} variant="ghost" size="sm" disabled={mark.isPending} onPress={() => mark.mutate(item.id)} />}
       </AppCard>}
       ListEmptyComponent={<EmptyState icon="bell-outline" title="No alerts" description="Trip alerts and provider updates appear here." />}

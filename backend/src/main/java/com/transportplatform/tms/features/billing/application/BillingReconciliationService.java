@@ -1,6 +1,7 @@
 package com.transportplatform.tms.features.billing.application;
 
 import java.util.*;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,7 +13,7 @@ public class BillingReconciliationService {
     public BillingReconciliationService(BillingAccessService access,JdbcTemplate db) { this.access=access;this.db=db; }
     @Transactional(readOnly=true)
     public Map<String,List<Map<String,Object>>> report() {
-        String tenant=access.requireCompanyTenantId();
+        String tenant=access.requireCompanyTenantId(TransportPermission.PAYMENT_VIEW);
         var result=new LinkedHashMap<String,List<Map<String,Object>>>();
         result.put("invoice_totals",db.queryForList("""
             SELECT i.id AS invoice_id,i.invoice_number,i.subtotal,COALESCE(t.lines_total,0) AS expected_subtotal,i.total_amount,i.balance_due

@@ -148,6 +148,9 @@ class AuthFacadeTest {
     @Mock
     private MfaService mfa;
 
+    @Mock
+    private com.transportplatform.tms.features.role.application.EffectivePermissionService effectivePermissionService;
+
     @Mock private com.transportplatform.tms.features.saas.application.TenantEntitlementService entitlements;
     @InjectMocks
     private AuthFacade authFacade;

@@ -22,7 +22,8 @@ class DispatchReplacementTest {
         var validator=mock(DispatchAssignmentValidationService.class);
         var service=new DispatchService(tenants,mock(TenantSettingsRepository.class),Clock.systemUTC(),rides,
             mock(DriverLocationSnapshotRepository.class),mock(DriverRepository.class),mock(VehicleRepository.class),access,
-            validator,mock(DispatchMapper.class),mock(RideEventService.class),mock(AuditLogService.class),mock(NotificationEventService.class));
+            validator,mock(DispatchMapper.class),mock(RideEventService.class),mock(AuditLogService.class),mock(NotificationEventService.class),
+            mock(com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService.class));
         when(access.requireCompanyTenantId()).thenReturn("tenant-a");when(tenants.lockForDispatch("tenant-a")).thenReturn(Optional.of(new Tenant()));
         Ride ride=new Ride();ride.setTenantId("tenant-a");ride.setStatus(RideStatus.ASSIGNED);ride.setDriverId(12L);ride.setVehicleId(4L);
         // Audit snapshots require an identity; Mockito supplies it without reflection into JPA fields.
@@ -40,7 +41,8 @@ class DispatchReplacementTest {
         var events=mock(RideEventService.class);var audit=mock(AuditLogService.class);var notifications=mock(NotificationEventService.class);
         var service=new DispatchService(tenants,mock(TenantSettingsRepository.class),Clock.systemUTC(),rides,
             mock(DriverLocationSnapshotRepository.class),mock(DriverRepository.class),mock(VehicleRepository.class),access,
-            validator,mock(DispatchMapper.class),events,audit,notifications);
+            validator,mock(DispatchMapper.class),events,audit,notifications,
+            mock(com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService.class));
         when(access.requireCompanyTenantId()).thenReturn("tenant-a");when(tenants.lockForDispatch("tenant-a")).thenReturn(Optional.of(new Tenant()));
         Ride ride=spy(new Ride());ride.setTenantId("tenant-a");ride.setStatus(RideStatus.SCHEDULED);
         when(ride.getId()).thenReturn(1L);when(access.findRideForCompanyScope(1L)).thenReturn(ride);

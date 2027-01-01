@@ -29,7 +29,7 @@ public class GuardianManagementController {
     }
 
     @GetMapping("/company/guardians")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_GUARDIAN_VIEW')")
     public ApiResponse<PageResponse<GuardianResponse>> searchCompanyGuardians(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) GuardianStatus status,
@@ -51,39 +51,39 @@ public class GuardianManagementController {
     }
 
     @GetMapping("/company/guardians/{guardianId}")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_GUARDIAN_VIEW')")
     public ApiResponse<GuardianResponse> getCompanyGuardian(@PathVariable Long guardianId) {
         return ApiResponse.success(guardianService.getCompanyGuardian(guardianId));
     }
 
     @PostMapping("/company/guardians")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_GUARDIAN_CREATE')")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<GuardianResponse> createCompanyGuardian(@Valid @RequestBody GuardianUpsertRequest request) {
         return ApiResponse.success(guardianService.createCompanyGuardian(request));
     }
 
     @PutMapping("/company/guardians/{guardianId}")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_GUARDIAN_UPDATE')")
     public ApiResponse<GuardianResponse> updateCompanyGuardian(@PathVariable Long guardianId,
             @Valid @RequestBody GuardianUpsertRequest request) {
         return ApiResponse.success(guardianService.updateCompanyGuardian(guardianId, request));
     }
 
     @PostMapping("/company/guardians/{guardianId}/activate")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_GUARDIAN_UPDATE')")
     public ApiResponse<GuardianResponse> activateCompanyGuardian(@PathVariable Long guardianId) {
         return ApiResponse.success(guardianService.activateCompanyGuardian(guardianId));
     }
 
     @PostMapping("/company/guardians/{guardianId}/suspend")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_GUARDIAN_SUSPEND')")
     public ApiResponse<GuardianResponse> suspendCompanyGuardian(@PathVariable Long guardianId) {
         return ApiResponse.success(guardianService.suspendCompanyGuardian(guardianId));
     }
 
     @PostMapping("/company/guardians/{guardianId}/deactivate")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_GUARDIAN_UPDATE')")
     public ApiResponse<GuardianResponse> deactivateCompanyGuardian(@PathVariable Long guardianId) {
         return ApiResponse.success(guardianService.deactivateCompanyGuardian(guardianId));
     }

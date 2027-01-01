@@ -24,7 +24,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/platform/subscription-plans")
-@PreAuthorize("hasRole('PLATFORM_ADMIN')")
 public class PlatformSubscriptionPlanController {
 
     private final SubscriptionPlanService subscriptionPlanService;
@@ -34,6 +33,7 @@ public class PlatformSubscriptionPlanController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAuthority('PERMISSION_SUBSCRIPTION_PLAN_VIEW') and authentication.principal.tenantId() == null")
     public ApiResponse<PageResponse<SubscriptionPlanSummaryResponse>> search(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) SubscriptionPlanStatus status,
@@ -47,11 +47,13 @@ public class PlatformSubscriptionPlanController {
     }
 
     @GetMapping("/{subscriptionPlanId}")
+    @PreAuthorize("hasAuthority('PERMISSION_SUBSCRIPTION_PLAN_VIEW') and authentication.principal.tenantId() == null")
     public ApiResponse<SubscriptionPlanDetailResponse> getById(@PathVariable Long subscriptionPlanId) {
         return ApiResponse.success(subscriptionPlanService.getById(subscriptionPlanId));
     }
 
     @PostMapping
+    @PreAuthorize("hasAuthority('PERMISSION_SUBSCRIPTION_PLAN_CREATE') and authentication.principal.tenantId() == null")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<SubscriptionPlanDetailResponse> create(
             @Valid @RequestBody SubscriptionPlanUpsertRequest request) {
@@ -59,22 +61,26 @@ public class PlatformSubscriptionPlanController {
     }
 
     @PutMapping("/{subscriptionPlanId}")
+    @PreAuthorize("hasAuthority('PERMISSION_SUBSCRIPTION_PLAN_UPDATE') and authentication.principal.tenantId() == null")
     public ApiResponse<SubscriptionPlanDetailResponse> update(@PathVariable Long subscriptionPlanId,
             @Valid @RequestBody SubscriptionPlanUpsertRequest request) {
         return ApiResponse.success(subscriptionPlanService.update(subscriptionPlanId, request));
     }
 
     @PostMapping("/{subscriptionPlanId}/activate")
+    @PreAuthorize("hasAuthority('PERMISSION_SUBSCRIPTION_PLAN_ACTIVATE') and authentication.principal.tenantId() == null")
     public ApiResponse<SubscriptionPlanDetailResponse> activate(@PathVariable Long subscriptionPlanId) {
         return ApiResponse.success(subscriptionPlanService.activate(subscriptionPlanId));
     }
 
     @PostMapping("/{subscriptionPlanId}/deactivate")
+    @PreAuthorize("hasAuthority('PERMISSION_SUBSCRIPTION_PLAN_DEACTIVATE') and authentication.principal.tenantId() == null")
     public ApiResponse<SubscriptionPlanDetailResponse> deactivate(@PathVariable Long subscriptionPlanId) {
         return ApiResponse.success(subscriptionPlanService.deactivate(subscriptionPlanId));
     }
 
     @PostMapping("/{subscriptionPlanId}/retire")
+    @PreAuthorize("hasAuthority('PERMISSION_SUBSCRIPTION_PLAN_RETIRE') and authentication.principal.tenantId() == null")
     public ApiResponse<SubscriptionPlanDetailResponse> retire(@PathVariable Long subscriptionPlanId) {
         return ApiResponse.success(subscriptionPlanService.retire(subscriptionPlanId));
     }

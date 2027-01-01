@@ -13,6 +13,8 @@ import {
   foregroundTripRefreshOptions,
 } from "@hooks/useTripScreenVisible";
 import { useBrandingColors } from "@theme/BrandingContext";
+import { useAuth } from "@auth/AuthContext";
+import { mobileRoleGroup } from "@auth/access";
 export function TripDeliveryEvidence({
   rideId,
   status,
@@ -32,18 +34,28 @@ export function TripDeliveryEvidence({
   const colors = useBrandingColors(),
     visible = useTripScreenVisible(),
     qc = useQueryClient();
+  const { session, hasPermission } = useAuth();
+  const group = mobileRoleGroup(session);
+  const canView = driver ? hasPermission('DRIVER_PORTAL_ASSIGNMENT_VIEW')
+    : group === '(guardian)' ? hasPermission('GUARDIAN_PORTAL_TRIP_VIEW')
+      : group === '(rider)' && hasPermission('RIDER_PORTAL_TRIP_VIEW');
+  const canConfirm = !driver && (group === '(guardian)' ? hasPermission('GUARDIAN_PORTAL_ARRIVAL_CONFIRM')
+    : group === '(rider)' && hasPermission('RIDER_PORTAL_ARRIVAL_CONFIRM'));
   const query = useQuery({
     queryKey: ["trip-delivery-evidence", rideId, driver, status],
     queryFn: ({ signal }) => tripEvidenceApi.get(rideId, driver, signal),
-    enabled: visible && (driver || ["DROPPED_OFF", "COMPLETED"].includes(status)) && Number.isSafeInteger(rideId) && rideId > 0,
+    enabled: visible && canView && (driver || ["DROPPED_OFF", "COMPLETED"].includes(status)) && Number.isSafeInteger(rideId) && rideId > 0,
     ...foregroundTripRefreshOptions,
   });
   const refresh = usePullToRefresh(() => query.refetch());
   React.useEffect(() => {
-    onReadinessChange?.(!query.isError && query.data?.readyToComplete === true);
-  }, [query.isError, query.data?.readyToComplete, onReadinessChange]);
+    onReadinessChange?.(canView && !query.isError && query.data?.readyToComplete === true);
+  }, [canView, query.isError, query.data?.readyToComplete, onReadinessChange]);
   const confirmation = useMutation({
-    mutationFn: (id: number) => signature ? tripEvidenceApi.confirm(rideId, id, signature) : tripEvidenceApi.confirm(rideId, id),
+    mutationFn: (id: number) => {
+      if (!canConfirm) throw new Error('You no longer have permission to confirm this delivery.');
+      return signature ? tripEvidenceApi.confirm(rideId, id, signature) : tripEvidenceApi.confirm(rideId, id);
+    },
     onSuccess: () => {
       setSignature(undefined);
       setSigning(false);
@@ -60,7 +72,7 @@ export function TripDeliveryEvidence({
     setSignature(undefined);
     setSigning(false);
   }, [visible, dropoff?.id, evidence?.confirmation?.confirmedAt]);
-  if (!driver && !["DROPPED_OFF", "COMPLETED"].includes(status)) return null;
+  if (!canView || (!driver && !["DROPPED_OFF", "COMPLETED"].includes(status))) return null;
   return (
     <View
       style={{
@@ -110,7 +122,7 @@ export function TripDeliveryEvidence({
               Booked destination: {destination}
             </Text>
           ) : null}
-          {!driver && evidence?.canConfirm && dropoff && status === "DROPPED_OFF" ? (
+          {canConfirm && evidence?.canConfirm && dropoff && status === "DROPPED_OFF" ? (
             <View style={{ gap: 12 }}>
             <AppButton label={signature ? "Change signature" : "Add signature (optional)"} variant="ghost" disabled={confirmation.isPending} onPress={() => setSigning(true)} />
             {signature ? <AppButton label="Remove signature" variant="ghost" disabled={confirmation.isPending} onPress={() => setSignature(undefined)} /> : null}

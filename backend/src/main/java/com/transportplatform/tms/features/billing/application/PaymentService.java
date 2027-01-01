@@ -20,6 +20,7 @@ import com.transportplatform.tms.features.billing.domain.PaymentMethod;
 import com.transportplatform.tms.features.billing.domain.PaymentRepository;
 import com.transportplatform.tms.features.billing.domain.PaymentStatus;
 import com.transportplatform.tms.features.notification.application.NotificationEventService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -80,6 +81,7 @@ public class PaymentService {
             int size,
             String sortBy,
             Sort.Direction sortDirection) {
+        billingAccessService.requireCompanyTenantId(TransportPermission.PAYMENT_VIEW);
         String tenantId = billingAccessService.requireCompanyTenantId();
         LocalDate today = tenantTime.today(billingAccessService.requireCompanyTenantId());
         var pageable = PageRequest.of(page, size, Sort.by(sortDirection, resolveSortField(sortBy)));
@@ -92,6 +94,7 @@ public class PaymentService {
 
     @Transactional(readOnly = true)
     public PaymentDetailResponse getCompanyPayment(Long paymentId) {
+        billingAccessService.requireCompanyTenantId(TransportPermission.PAYMENT_VIEW);
         Payment payment = billingAccessService.findPaymentForCompanyScope(paymentId);
         return paymentMapper.toDetail(payment,
                 InvoiceStatusWorkflow.resolveEffectiveStatus(payment.getInvoice(), tenantTime.today(billingAccessService.requireCompanyTenantId())));
@@ -99,6 +102,7 @@ public class PaymentService {
 
     @Transactional(readOnly = true)
     public List<PaymentSummaryResponse> listCompanyInvoicePayments(Long invoiceId) {
+        billingAccessService.requireCompanyTenantId(TransportPermission.PAYMENT_VIEW);
         Invoice invoice = billingAccessService.findInvoiceForCompanyScope(invoiceId);
         LocalDate today = tenantTime.today(billingAccessService.requireCompanyTenantId());
         return paymentRepository
@@ -112,6 +116,7 @@ public class PaymentService {
 
     @Transactional(readOnly = true)
     public PaymentPreviewResponse previewCompanyPayment(PaymentPreviewRequest request) {
+        billingAccessService.requireCompanyTenantId(TransportPermission.PAYMENT_PREVIEW);
         Invoice invoice = billingAccessService.findInvoiceForCompanyScope(request.invoiceId());
         validateInvoiceAcceptsPayment(invoice, request.amount(), tenantTime.today(billingAccessService.requireCompanyTenantId()));
         BigDecimal resultingBalance = invoiceFinancialService.previewResultingBalance(invoice, request.amount());
@@ -127,6 +132,7 @@ public class PaymentService {
 
     @Transactional
     public PaymentDetailResponse createCompanyPayment(PaymentUpsertRequest request, String idempotencyKey) {
+        billingAccessService.requireCompanyTenantIdForWrite(TransportPermission.PAYMENT_RECORD);
         billingAccessService.lockFinancialWrites();
         if(request.paymentMethod()==com.transportplatform.tms.features.billing.domain.PaymentMethod.CREDIT_NOTE)throw validationFailure("Apply an issued credit note through the credit-note workflow.");
         String tenantId = billingAccessService.requireCompanyTenantId();
@@ -184,6 +190,7 @@ public class PaymentService {
 
     @Transactional
     public PaymentDetailResponse updateCompanyPayment(Long paymentId, PaymentUpsertRequest request) {
+        billingAccessService.requireCompanyTenantIdForWrite(TransportPermission.PAYMENT_UPDATE);
         billingAccessService.lockFinancialWrites();
         Payment payment = billingAccessService.findPaymentForCompanyScope(paymentId);
         PaymentStatusWorkflow.ensureCanUpdate(payment);
@@ -203,6 +210,7 @@ public class PaymentService {
 
     @Transactional
     public PaymentDetailResponse applyCompanyPayment(Long paymentId) {
+        billingAccessService.requireCompanyTenantIdForWrite(TransportPermission.PAYMENT_APPLY);
         billingAccessService.lockFinancialWrites();
         Payment payment = billingAccessService.findPaymentForCompanyScope(paymentId);
         PaymentStatusWorkflow.ensureCanApply(payment);
@@ -227,6 +235,7 @@ public class PaymentService {
 
     @Transactional
     public PaymentDetailResponse voidCompanyPayment(Long paymentId, PaymentVoidRequest request) {
+        billingAccessService.requireCompanyTenantIdForWrite(TransportPermission.PAYMENT_VOID);
         billingAccessService.lockFinancialWrites();
         Payment payment = billingAccessService.findPaymentForCompanyScope(paymentId);
         PaymentStatusWorkflow.ensureCanVoid(payment);

@@ -25,7 +25,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/platform/tenant-subscriptions")
-@PreAuthorize("hasRole('PLATFORM_ADMIN')")
 public class PlatformTenantSubscriptionController {
 
     private final TenantSubscriptionService tenantSubscriptionService;
@@ -35,6 +34,7 @@ public class PlatformTenantSubscriptionController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAuthority('PERMISSION_TENANT_SUBSCRIPTION_VIEW') and authentication.principal.tenantId() == null")
     public ApiResponse<PageResponse<TenantSubscriptionSummaryResponse>> search(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) TenantSubscriptionStatus status,
@@ -49,21 +49,25 @@ public class PlatformTenantSubscriptionController {
     }
 
     @GetMapping("/{tenantSubscriptionId}")
+    @PreAuthorize("hasAuthority('PERMISSION_TENANT_SUBSCRIPTION_VIEW') and authentication.principal.tenantId() == null")
     public ApiResponse<TenantSubscriptionDetailResponse> getById(@PathVariable Long tenantSubscriptionId) {
         return ApiResponse.success(tenantSubscriptionService.getById(tenantSubscriptionId));
     }
 
     @GetMapping("/tenants/{tenantId}/current")
+    @PreAuthorize("hasAuthority('PERMISSION_TENANT_SUBSCRIPTION_VIEW') and authentication.principal.tenantId() == null")
     public ApiResponse<TenantSubscriptionDetailResponse> getCurrentByTenant(@PathVariable String tenantId) {
         return ApiResponse.success(tenantSubscriptionService.getCurrentByTenant(tenantId));
     }
 
     @GetMapping("/tenants/{tenantId}/history")
+    @PreAuthorize("hasAuthority('PERMISSION_TENANT_SUBSCRIPTION_VIEW') and authentication.principal.tenantId() == null")
     public ApiResponse<List<TenantSubscriptionSummaryResponse>> listHistory(@PathVariable String tenantId) {
         return ApiResponse.success(tenantSubscriptionService.listHistory(tenantId));
     }
 
     @PostMapping
+    @PreAuthorize("hasAuthority('PERMISSION_TENANT_SUBSCRIPTION_ACTIVATE') and authentication.principal.tenantId() == null")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<TenantSubscriptionDetailResponse> create(
             @Valid @RequestBody TenantSubscriptionUpsertRequest request) {
@@ -71,22 +75,26 @@ public class PlatformTenantSubscriptionController {
     }
 
     @PutMapping("/{tenantSubscriptionId}")
+    @PreAuthorize("hasAuthority('PERMISSION_TENANT_SUBSCRIPTION_UPDATE') and authentication.principal.tenantId() == null")
     public ApiResponse<TenantSubscriptionDetailResponse> update(@PathVariable Long tenantSubscriptionId,
             @Valid @RequestBody TenantSubscriptionUpsertRequest request) {
         return ApiResponse.success(tenantSubscriptionService.update(tenantSubscriptionId, request));
     }
 
     @PostMapping("/{tenantSubscriptionId}/activate")
+    @PreAuthorize("hasAuthority('PERMISSION_TENANT_SUBSCRIPTION_ACTIVATE') and authentication.principal.tenantId() == null")
     public ApiResponse<TenantSubscriptionDetailResponse> activate(@PathVariable Long tenantSubscriptionId) {
         return ApiResponse.success(tenantSubscriptionService.activate(tenantSubscriptionId));
     }
 
     @PostMapping("/{tenantSubscriptionId}/suspend")
+    @PreAuthorize("hasAuthority('PERMISSION_TENANT_SUBSCRIPTION_SUSPEND') and authentication.principal.tenantId() == null")
     public ApiResponse<TenantSubscriptionDetailResponse> suspend(@PathVariable Long tenantSubscriptionId) {
         return ApiResponse.success(tenantSubscriptionService.suspend(tenantSubscriptionId));
     }
 
     @PostMapping("/{tenantSubscriptionId}/cancel")
+    @PreAuthorize("hasAuthority('PERMISSION_TENANT_SUBSCRIPTION_CANCEL') and authentication.principal.tenantId() == null")
     public ApiResponse<TenantSubscriptionDetailResponse> cancel(@PathVariable Long tenantSubscriptionId) {
         return ApiResponse.success(tenantSubscriptionService.cancel(tenantSubscriptionId));
     }

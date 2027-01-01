@@ -21,13 +21,13 @@ public class CompanySettingsController {
     }
 
     @GetMapping("/company/settings")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_COMPANY_SETTINGS_VIEW')")
     public ApiResponse<CompanySettingsResponse> getCompanySettings() {
         return ApiResponse.success(companySettingsService.getCompanySettings());
     }
 
     @PutMapping("/company/settings")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_COMPANY_SETTINGS_UPDATE')")
     public ApiResponse<CompanySettingsResponse> updateCompanySettings(
             @Valid @RequestBody CompanySettingsUpdateRequest request) {
         return ApiResponse.success(companySettingsService.updateCompanySettings(request));

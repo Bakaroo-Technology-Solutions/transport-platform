@@ -24,10 +24,11 @@ import RepeatRoundedIcon from "@mui/icons-material/RepeatRounded";
 import type { AuthSession } from "../../features/auth/types";
 import type { RuntimeModuleAccess } from "../../features/runtime/api/runtimeApi";
 import {
+  hasAnyPermission,
+  hasAllPermissions,
+  hasPermission,
   canAccessCompanyWorkspace,
   getDefaultRoute,
-  hasRole,
-  isCompanyAdmin,
   isMobileOnlyAccount,
   isDriverPortalUser,
   isGuardianPortalUser,
@@ -42,19 +43,15 @@ type AppShellScope =
   | "driver"
   | "rider"
   | "organization";
-type CompanyAudience =
-  | "company-admin"
-  | "dispatcher"
-  | "billing-admin"
-  | "compliance-admin";
-
 export interface AppShellNavItem {
   label: string;
   description: string;
   to: string;
   icon: ReactNode;
   requiredModule?: keyof RuntimeModuleAccess;
-  audiences?: CompanyAudience[];
+  requiredPermission?: string;
+  requiredAnyPermissions?: string[];
+  requiredAllPermissions?: string[];
 }
 
 export interface AppShellNavSection {
@@ -79,30 +76,35 @@ const platformSections: AppShellNavSection[] = [
         description: "Portfolio health, onboarding, and company activity.",
         to: "/platform",
         icon: <DashboardRoundedIcon fontSize="small" />,
+        requiredPermission: "PLATFORM_DASHBOARD_VIEW",
       },
       {
         label: "Tenants",
         description: "Provisioned customer organizations and workspace state.",
         to: "/platform/tenants",
         icon: <ApartmentRoundedIcon fontSize="small" />,
+        requiredPermission: "PLATFORM_TENANT_VIEW",
       },
       {
         label: "Company Applications",
         description: "Public intake queue and onboarding review workflow.",
         to: "/platform/company-applications",
         icon: <AssignmentTurnedInRoundedIcon fontSize="small" />,
+        requiredPermission: "COMPANY_APPLICATION_VIEW",
       },
       {
         label: "Users",
         description: "Cross-tenant user administration and account posture.",
         to: "/platform/users",
         icon: <BadgeRoundedIcon fontSize="small" />,
+        requiredPermission: "PLATFORM_USER_VIEW",
       },
       {
         label: "Roles",
         description: "Governed access model and assignment visibility.",
         to: "/platform/roles",
         icon: <SecurityRoundedIcon fontSize="small" />,
+        requiredPermission: "ROLE_VIEW",
       },
     ],
   },
@@ -114,27 +116,31 @@ const platformSections: AppShellNavSection[] = [
         description: "Commercial packaging, limits, and entitlement bundles.",
         to: "/platform/subscription-plans",
         icon: <AttachMoneyRoundedIcon fontSize="small" />,
+        requiredPermission: "SUBSCRIPTION_PLAN_VIEW",
       },
-      { label: "Privacy & Retention", description: "Privacy retention defaults, company overrides and legal holds.", to: "/platform/privacy-retention", icon: <SecurityRoundedIcon fontSize="small" /> },
-      { label: "Legal Documents", description: "Edit and publish the platform Privacy Policy and Terms of Use.", to: "/platform/legal-documents", icon: <SecurityRoundedIcon fontSize="small" /> },
-      { label: "Subscription Billing", description: "Per-driver platform subscriptions, renewal invoices and receipts.", to: "/platform/subscription-billing", icon: <ReceiptLongRoundedIcon fontSize="small" /> },
+      { label: "Privacy & Retention", description: "Privacy retention defaults, company overrides and legal holds.", to: "/platform/privacy-retention", icon: <SecurityRoundedIcon fontSize="small" />, requiredPermission: "PRIVACY_RETENTION_VIEW" },
+      { label: "Legal Documents", description: "Edit and publish the platform Privacy Policy and Terms of Use.", to: "/platform/legal-documents", icon: <SecurityRoundedIcon fontSize="small" />, requiredPermission: "PLATFORM_LEGAL_DOCUMENT_VIEW" },
+      { label: "Subscription Billing", description: "Per-driver platform subscriptions, renewal invoices and receipts.", to: "/platform/subscription-billing", icon: <ReceiptLongRoundedIcon fontSize="small" />, requiredAllPermissions: ["SUBSCRIPTION_BILLING_VIEW", "SUBSCRIPTION_BILLING_INVOICE_VIEW"] },
       {
         label: "Tenant Subscriptions",
         description: "Assignments, trials, renewals, and lifecycle controls.",
         to: "/platform/tenant-subscriptions",
         icon: <ReceiptLongRoundedIcon fontSize="small" />,
+        requiredPermission: "TENANT_SUBSCRIPTION_VIEW",
       },
       {
         label: "Feature Flags",
         description: "Rollouts, entitlements, and tenant-specific overrides.",
         to: "/platform/feature-flags",
         icon: <AutoAwesomeMotionRoundedIcon fontSize="small" />,
+        requiredPermission: "FEATURE_FLAG_VIEW",
       },
       {
         label: "Audit Logs",
         description: "Platform-wide administrative activity and review trail.",
         to: "/platform/audit-logs",
         icon: <HistoryRoundedIcon fontSize="small" />,
+        requiredPermission: "AUDIT_LOG_VIEW",
       },
     ],
   },
@@ -149,12 +155,7 @@ const companySections: AppShellNavSection[] = [
         description: "Company-level operational posture and admin coverage.",
         to: "/company",
         icon: <DashboardRoundedIcon fontSize="small" />,
-        audiences: [
-          "company-admin",
-          "dispatcher",
-          "billing-admin",
-          "compliance-admin",
-        ],
+        requiredPermission: "DASHBOARD_VIEW",
       },
       {
         label: "Notifications",
@@ -163,12 +164,7 @@ const companySections: AppShellNavSection[] = [
         to: "/company/notifications",
         icon: <NotificationsRoundedIcon fontSize="small" />,
         requiredModule: "notifications",
-        audiences: [
-          "company-admin",
-          "dispatcher",
-          "billing-admin",
-          "compliance-admin",
-        ],
+        requiredPermission: "NOTIFICATION_VIEW",
       },
     ],
   },
@@ -181,7 +177,7 @@ const companySections: AppShellNavSection[] = [
           "Rider onboarding, support needs, and active service records.",
         to: "/company/riders",
         icon: <AccessibleRoundedIcon fontSize="small" />,
-        audiences: ["company-admin", "dispatcher"],
+        requiredPermission: "RIDER_VIEW",
       },
       {
         label: "Guardians",
@@ -189,14 +185,14 @@ const companySections: AppShellNavSection[] = [
           "Family contacts, pickup authorization, and billing visibility.",
         to: "/company/guardians",
         icon: <ContactPhoneRoundedIcon fontSize="small" />,
-        audiences: ["company-admin", "dispatcher"],
+        requiredPermission: "GUARDIAN_VIEW",
       },
       {
         label: "Drivers",
         description: "Driver onboarding, readiness, and assignment posture.",
         to: "/company/drivers",
         icon: <DriveEtaRoundedIcon fontSize="small" />,
-        audiences: ["company-admin", "dispatcher", "compliance-admin"],
+        requiredPermission: "DRIVER_VIEW",
       },
       {
         label: "Vehicles",
@@ -204,7 +200,7 @@ const companySections: AppShellNavSection[] = [
           "Fleet readiness, lifecycle control, and compliance status.",
         to: "/company/vehicles",
         icon: <DirectionsCarFilledRoundedIcon fontSize="small" />,
-        audiences: ["company-admin", "dispatcher", "compliance-admin"],
+        requiredPermission: "VEHICLE_VIEW",
       },
       {
         label: "Rides",
@@ -213,7 +209,7 @@ const companySections: AppShellNavSection[] = [
         to: "/company/rides",
         icon: <CalendarMonthRoundedIcon fontSize="small" />,
         requiredModule: "dispatch",
-        audiences: ["company-admin", "dispatcher"],
+        requiredPermission: "RIDE_VIEW",
       },
       {
         label: "Recurring Rides",
@@ -222,7 +218,7 @@ const companySections: AppShellNavSection[] = [
         to: "/company/recurring-rides",
         icon: <RepeatRoundedIcon fontSize="small" />,
         requiredModule: "recurringRides",
-        audiences: ["company-admin", "dispatcher"],
+        requiredPermission: "RECURRING_RIDE_VIEW",
       },
       {
         label: "Dispatch",
@@ -231,7 +227,7 @@ const companySections: AppShellNavSection[] = [
         to: "/company/dispatch",
         icon: <DirectionsCarFilledRoundedIcon fontSize="small" />,
         requiredModule: "dispatch",
-        audiences: ["company-admin", "dispatcher"],
+        requiredPermission: "DISPATCH_BOARD_VIEW",
       },
       {
         label: "Routes",
@@ -239,16 +235,16 @@ const companySections: AppShellNavSection[] = [
         to: "/company/routes",
         icon: <RouteRoundedIcon fontSize="small" />,
         requiredModule: "routes",
-        audiences: ["company-admin", "dispatcher"],
+        requiredPermission: "ROUTE_VIEW",
       },
     ],
   },
   {
     title: "Partners",
     items: [
-      { label: "Organizations", description: "Partner records and service relationships.", to: "/company/organizations", icon: <ApartmentRoundedIcon fontSize="small" />, audiences: ["company-admin", "dispatcher"] },
-      { label: "Contracts", description: "Partner agreements and billing terms.", to: "/company/contracts", icon: <AssignmentTurnedInRoundedIcon fontSize="small" />, audiences: ["company-admin", "dispatcher"] },
-      { label: "Service Areas", description: "Communities and service coverage.", to: "/company/service-areas", icon: <RouteRoundedIcon fontSize="small" />, audiences: ["company-admin", "dispatcher"] },
+      { label: "Organizations", description: "Partner records and service relationships.", to: "/company/organizations", icon: <ApartmentRoundedIcon fontSize="small" />, requiredPermission: "ORGANIZATION_VIEW" },
+      { label: "Contracts", description: "Partner agreements and billing terms.", to: "/company/contracts", icon: <AssignmentTurnedInRoundedIcon fontSize="small" />, requiredPermission: "CONTRACT_VIEW" },
+      { label: "Service Areas", description: "Communities and service coverage.", to: "/company/service-areas", icon: <RouteRoundedIcon fontSize="small" />, requiredPermission: "SERVICE_AREA_VIEW" },
     ],
   },
   {
@@ -261,16 +257,16 @@ const companySections: AppShellNavSection[] = [
         to: "/company/pricing-rules",
         icon: <AttachMoneyRoundedIcon fontSize="small" />,
         requiredModule: "billing",
-        audiences: ["company-admin", "billing-admin"],
+        requiredPermission: "PRICING_RULE_VIEW",
       },
-      { label: "Platform Subscription", description: "Bakaroo platform subscription invoices and payment history.", to: "/company/subscription-billing", icon: <ReceiptLongRoundedIcon fontSize="small" />, audiences: ["company-admin", "billing-admin"] },
+      { label: "Platform Subscription", description: "Bakaroo platform subscription invoices and payment history.", to: "/company/subscription-billing", icon: <ReceiptLongRoundedIcon fontSize="small" />, requiredAllPermissions: ["SUBSCRIPTION_BILLING_VIEW", "SUBSCRIPTION_BILLING_INVOICE_VIEW"] },
       {
         label: "Invoices",
         description: "Drafts, issuance, balances, and billing workflow status.",
         to: "/company/invoices",
         icon: <ReceiptLongRoundedIcon fontSize="small" />,
         requiredModule: "billing",
-        audiences: ["company-admin", "billing-admin"],
+        requiredPermission: "INVOICE_VIEW",
       },
       {
         label: "Payments",
@@ -278,7 +274,7 @@ const companySections: AppShellNavSection[] = [
         to: "/company/payments",
         icon: <PaymentsRoundedIcon fontSize="small" />,
         requiredModule: "billing",
-        audiences: ["company-admin", "billing-admin"],
+        requiredPermission: "PAYMENT_VIEW",
       },
       {
         label: "Driver earnings",
@@ -286,7 +282,7 @@ const companySections: AppShellNavSection[] = [
         to: "/company/driver-earnings",
         icon: <PaymentsRoundedIcon fontSize="small" />,
         requiredModule: "billing",
-        audiences: ["company-admin"],
+        requiredPermission: "DRIVER_EARNINGS_VIEW",
       },
       {
         label: "Receivables",
@@ -294,7 +290,7 @@ const companySections: AppShellNavSection[] = [
         to: "/company/receivables",
         icon: <AttachMoneyRoundedIcon fontSize="small" />,
         requiredModule: "billing",
-        audiences: ["company-admin", "billing-admin"],
+        requiredPermission: "RECEIVABLES_VIEW",
       },
     ],
   },
@@ -306,14 +302,14 @@ const companySections: AppShellNavSection[] = [
         description: "Manage company administrators and operational users.",
         to: "/company/users",
         icon: <BadgeRoundedIcon fontSize="small" />,
-        audiences: ["company-admin"],
+        requiredPermission: "USER_VIEW",
       },
       {
         label: "Roles",
         description: "Tenant-safe role definitions and usage visibility.",
         to: "/company/roles",
         icon: <SecurityRoundedIcon fontSize="small" />,
-        audiences: ["company-admin"],
+        requiredPermission: "ROLE_VIEW",
       },
       {
         label: "Notification Templates",
@@ -321,7 +317,7 @@ const companySections: AppShellNavSection[] = [
         to: "/company/notification-templates",
         icon: <AutoAwesomeMotionRoundedIcon fontSize="small" />,
         requiredModule: "notifications",
-        audiences: ["company-admin"],
+        requiredPermission: "NOTIFICATION_TEMPLATE_VIEW",
       },
       {
         label: "Compliance",
@@ -330,7 +326,7 @@ const companySections: AppShellNavSection[] = [
         to: "/company/compliance",
         icon: <FactCheckRoundedIcon fontSize="small" />,
         requiredModule: "compliance",
-        audiences: ["company-admin", "compliance-admin"],
+        requiredPermission: "COMPLIANCE_VIEW",
       },
       {
         label: "Transport Compliance",
@@ -338,7 +334,7 @@ const companySections: AppShellNavSection[] = [
         to: "/company/transport-compliance",
         icon: <FactCheckRoundedIcon fontSize="small" />,
         requiredModule: "compliance",
-        audiences: ["company-admin"],
+        requiredPermission: "TENANT_TRANSPORT_COMPLIANCE_VIEW",
       },
       {
         label: "Incidents",
@@ -346,7 +342,7 @@ const companySections: AppShellNavSection[] = [
         to: "/company/incidents",
         icon: <ReportProblemRoundedIcon fontSize="small" />,
         requiredModule: "incidents",
-        audiences: ["company-admin", "compliance-admin"],
+        requiredPermission: "INCIDENT_VIEW",
       },
       {
         label: "Reports",
@@ -355,16 +351,16 @@ const companySections: AppShellNavSection[] = [
         to: "/company/reports",
         icon: <AssessmentRoundedIcon fontSize="small" />,
         requiredModule: "reports",
-        audiences: ["company-admin", "billing-admin", "compliance-admin"],
+        requiredPermission: "REPORT_VIEW",
       },
-      { label: "Privacy & Retention", description: "Privacy retention defaults, company overrides and legal holds.", to: "/company/privacy-retention", icon: <SecurityRoundedIcon fontSize="small" />, audiences: ["company-admin"] },
+      { label: "Privacy & Retention", description: "Privacy retention defaults, company overrides and legal holds.", to: "/company/privacy-retention", icon: <SecurityRoundedIcon fontSize="small" />, requiredPermission: "PRIVACY_RETENTION_VIEW" },
       {
         label: "Settings",
         description:
           "Tenant profile, defaults, policies, and branding controls.",
         to: "/company/settings",
         icon: <SettingsRoundedIcon fontSize="small" />,
-        audiences: ["company-admin"],
+        requiredPermission: "COMPANY_SETTINGS_VIEW",
       },
       {
         label: "Audit Logs",
@@ -372,7 +368,7 @@ const companySections: AppShellNavSection[] = [
           "Tenant administrative activity and governance review trail.",
         to: "/company/audit-logs",
         icon: <HistoryRoundedIcon fontSize="small" />,
-        audiences: ["company-admin"],
+        requiredPermission: "AUDIT_LOG_VIEW",
       },
     ],
   },
@@ -387,36 +383,42 @@ const driverSections: AppShellNavSection[] = [
         description: "Today’s rides, route readiness, and personal alerts.",
         to: "/portal/driver",
         icon: <DashboardRoundedIcon fontSize="small" />,
+        requiredPermission: "DRIVER_PORTAL_ASSIGNMENT_VIEW",
       },
       {
         label: "Profile",
         description: "Self-service contact, address, and emergency details.",
         to: "/portal/driver/profile",
         icon: <BadgeRoundedIcon fontSize="small" />,
+        requiredPermission: "DRIVER_PORTAL_PROFILE_UPDATE",
       },
       {
         label: "Compliance",
         description: "Document status, expirations, and compliance issues.",
         to: "/portal/driver/compliance",
         icon: <FactCheckRoundedIcon fontSize="small" />,
+        requiredPermission: "DRIVER_PORTAL_COMPLIANCE_VIEW",
       },
       {
         label: "Rides",
         description: "Assigned trip queue, ride detail, and status updates.",
         to: "/portal/driver/rides",
         icon: <CalendarMonthRoundedIcon fontSize="small" />,
+        requiredPermission: "DRIVER_PORTAL_ASSIGNMENT_VIEW",
       },
       {
         label: "Routes",
         description: "Daily manifests, stops, and route context.",
         to: "/portal/driver/routes",
         icon: <RouteRoundedIcon fontSize="small" />,
+        requiredPermission: "DRIVER_PORTAL_ASSIGNMENT_VIEW",
       },
       {
         label: "Notifications",
         description: "Operational alerts and account messages.",
         to: "/portal/driver/notifications",
         icon: <NotificationsRoundedIcon fontSize="small" />,
+        requiredPermission: "NOTIFICATION_VIEW",
       },
     ],
   },
@@ -431,30 +433,35 @@ const riderSections: AppShellNavSection[] = [
         description: "Account overview, linked riders, and ride snapshot.",
         to: "/portal/rider",
         icon: <DashboardRoundedIcon fontSize="small" />,
+        requiredAnyPermissions: ["RIDER_PORTAL_TRIP_VIEW", "GUARDIAN_PORTAL_TRIP_VIEW"],
       },
       {
         label: "Profile",
         description: "Contact details, addresses, and preferences.",
         to: "/portal/rider/profile",
         icon: <BadgeRoundedIcon fontSize="small" />,
+        requiredAnyPermissions: ["RIDER_PORTAL_PROFILE_UPDATE", "GUARDIAN_PORTAL_PROFILE_UPDATE"],
       },
       {
         label: "Rides",
         description: "Visible trips, ride timing, and service status.",
         to: "/portal/rider/rides",
         icon: <CalendarMonthRoundedIcon fontSize="small" />,
+        requiredAnyPermissions: ["RIDER_PORTAL_TRIP_VIEW", "GUARDIAN_PORTAL_TRIP_VIEW"],
       },
       {
         label: "Billing",
         description: "Invoices, balances, and payment history.",
         to: "/portal/rider/billing",
         icon: <AttachMoneyRoundedIcon fontSize="small" />,
+        requiredAnyPermissions: ["RIDER_PORTAL_BILLING_VIEW", "GUARDIAN_PORTAL_BILLING_VIEW"],
       },
       {
         label: "Notifications",
         description: "Portal alerts and communication updates.",
         to: "/portal/rider/notifications",
         icon: <NotificationsRoundedIcon fontSize="small" />,
+        requiredPermission: "NOTIFICATION_VIEW",
       },
     ],
   },
@@ -470,70 +477,71 @@ const organizationSections: AppShellNavSection[] = [
           "Organization overview, service snapshot, and billing summary.",
         to: "/portal/organization",
         icon: <DashboardRoundedIcon fontSize="small" />,
+        requiredAnyPermissions: ["ORGANIZATION_PORTAL_TRIP_VIEW", "ORGANIZATION_PORTAL_INVOICE_VIEW"],
       },
       {
         label: "Profile",
         description: "Current organization contact details.",
         to: "/portal/organization/profile",
         icon: <BadgeRoundedIcon fontSize="small" />,
+        requiredPermission: "ORGANIZATION_PORTAL_PROFILE_UPDATE",
       },
       {
         label: "Roster",
         description: "Organization contacts and linked riders.",
         to: "/portal/organization/roster",
         icon: <ContactPhoneRoundedIcon fontSize="small" />,
+        requiredPermission: "ORGANIZATION_PORTAL_TRIP_VIEW",
       },
       {
         label: "Contracts",
         description: "Agreements and visible ride activity.",
         to: "/portal/organization/contracts",
         icon: <ReceiptLongRoundedIcon fontSize="small" />,
+        requiredPermission: "ORGANIZATION_PORTAL_CONTRACT_VIEW",
       },
       {
         label: "Billing",
         description: "Invoices, balances, and payment history.",
         to: "/portal/organization/billing",
         icon: <AttachMoneyRoundedIcon fontSize="small" />,
+        requiredAnyPermissions: ["ORGANIZATION_PORTAL_INVOICE_VIEW", "ORGANIZATION_PORTAL_PAYMENT_VIEW"],
       },
       {
         label: "Notifications",
         description: "Portal alerts and account updates.",
         to: "/portal/organization/notifications",
         icon: <NotificationsRoundedIcon fontSize="small" />,
+        requiredPermission: "NOTIFICATION_VIEW",
       },
     ],
   },
 ];
 
-function hasCompanyAudience(
-  audiences: CompanyAudience[] | undefined,
-  session: AuthSession | null,
-) {
-  if (!audiences || audiences.length === 0) {
+function hasNavPermission(item: AppShellNavItem, session: AuthSession | null) {
+  if (item.requiredPermission && !hasPermission(session, item.requiredPermission)) {
     return false;
   }
-
-  if (isCompanyAdmin(session)) {
-    return true;
+  if (
+    item.requiredAnyPermissions &&
+    !hasAnyPermission(session, item.requiredAnyPermissions)
+  ) {
+    return false;
   }
-
-  return audiences.some((audience) => {
-    switch (audience) {
-      case "dispatcher":
-        return hasRole(session, "ROLE_DISPATCHER");
-      case "billing-admin":
-        return hasRole(session, "ROLE_BILLING_ADMIN");
-      case "compliance-admin":
-        return hasRole(session, "ROLE_COMPLIANCE_ADMIN");
-      case "company-admin":
-        return isCompanyAdmin(session);
-      default:
-        return false;
-    }
-  });
+  if (
+    item.requiredAllPermissions &&
+    !hasAllPermissions(session, item.requiredAllPermissions)
+  ) {
+    return false;
+  }
+  return Boolean(
+    item.requiredPermission ||
+    item.requiredAnyPermissions ||
+    item.requiredAllPermissions,
+  );
 }
 
-function filterCompanySections(
+function filterSections(
   sections: AppShellNavSection[],
   session: AuthSession | null,
   moduleAccess: RuntimeModuleAccess | null,
@@ -543,9 +551,9 @@ function filterCompanySections(
       ...section,
       items: section.items.filter((item) => {
         const moduleEnabled = item.requiredModule
-          ? moduleAccess === null || moduleAccess[item.requiredModule] === true
+          ? moduleAccess !== null && moduleAccess[item.requiredModule] === true
           : true;
-        return moduleEnabled && hasCompanyAudience(item.audiences, session);
+        return moduleEnabled && hasNavPermission(item, session);
       }),
     }))
     .filter((section) => section.items.length > 0);
@@ -649,7 +657,7 @@ export function buildAppShellView(
       title: "Operations control plane",
       description:
         "Tenant onboarding, SaaS administration, identity governance, and audit visibility across the platform.",
-      sections: platformSections,
+      sections: filterSections(platformSections, session, null),
     };
   }
 
@@ -686,31 +694,31 @@ export function buildAppShellView(
     };
   }
 
-  const dispatcher = hasRole(session, "ROLE_DISPATCHER");
-  const billingAdmin = hasRole(session, "ROLE_BILLING_ADMIN");
-  const complianceAdmin = hasRole(session, "ROLE_COMPLIANCE_ADMIN");
+  const dispatcher = hasPermission(session, "DISPATCH_BOARD_VIEW");
+  const billingAdmin = hasAnyPermission(session, [
+    "INVOICE_VIEW",
+    "PAYMENT_VIEW",
+    "RECEIVABLES_VIEW",
+  ]);
+  const complianceAdmin = hasPermission(session, "COMPLIANCE_VIEW");
 
   return {
     scope: "company",
     scopeLabel: "Company",
-    title: isCompanyAdmin(session)
-      ? "Company operations workspace"
-      : dispatcher
+    title: dispatcher
         ? "Dispatch workspace"
         : billingAdmin
           ? "Billing workspace"
           : complianceAdmin
             ? "Compliance workspace"
             : "Company workspace",
-    description: isCompanyAdmin(session)
-      ? "Operational oversight across users, dispatch, billing, compliance, reporting, and tenant configuration."
-      : dispatcher
+    description: dispatcher
         ? "Scheduling, rides, dispatch, route execution, and operational coordination for company teams."
         : billingAdmin
           ? "Pricing, invoices, payments, receivables, and financial reporting for the current tenant."
           : complianceAdmin
             ? "Driver, vehicle, compliance, incident, and governance visibility for the current tenant."
             : "Tenant-scoped workspace for company operations.",
-    sections: filterCompanySections(companySections, session, moduleAccess),
+    sections: filterSections(companySections, session, moduleAccess),
   };
 }

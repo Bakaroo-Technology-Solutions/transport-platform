@@ -16,7 +16,7 @@ import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/audit-logs")
-@PreAuthorize("hasAnyRole('PLATFORM_ADMIN', 'TENANT_ADMIN')")
+@PreAuthorize("hasAuthority('PERMISSION_AUDIT_LOG_VIEW')")
 public class AuditLogController {
     @org.springframework.beans.factory.annotation.Autowired
     private com.transportplatform.tms.features.audit.application.AuditIntegrityService integrity;
@@ -34,9 +34,7 @@ public class AuditLogController {
                     @RequestParam(required = false) Long expectedSequence,
                     @RequestParam(required = false) String expectedSignature) {
         var user = users.requireCurrentUser();
-        boolean platform =
-                user.getAuthorities().stream()
-                        .anyMatch(a -> a.getAuthority().equals("ROLE_PLATFORM_ADMIN"));
+        boolean platform = user.tenantId() == null;
         if (!platform && tenantId != null && !tenantId.equals(user.tenantId()))
             throw new com.transportplatform.tms.common.exception.ApiException(
                     com.transportplatform.tms.common.exception.ErrorCode.FORBIDDEN,
