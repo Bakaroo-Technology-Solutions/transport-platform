@@ -133,14 +133,18 @@ public class AuditLogService {
                     HttpStatus.UNAUTHORIZED,
                     "An authenticated user is required to access audit logs.");
         }
-        boolean platformAdmin = user.getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals(RoleName.ROLE_PLATFORM_ADMIN.name()));
-        if (platformAdmin) {
+        boolean hasAuditPermission = user.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("PERMISSION_AUDIT_LOG_VIEW"));
+        if (!hasAuditPermission) {
+            throw new ApiException(
+                    ErrorCode.FORBIDDEN,
+                    HttpStatus.FORBIDDEN,
+                    "You do not have permission to access audit logs.");
+        }
+        if (user.tenantId() == null) {
             return new AuditScope(null);
         }
-        boolean companyAdmin = user.getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals(RoleName.ROLE_TENANT_ADMIN.name()));
-        if (companyAdmin && user.tenantId() != null && !user.tenantId().isBlank()) {
+        if (!user.tenantId().isBlank()) {
             return new AuditScope(user.tenantId());
         }
         throw new ApiException(

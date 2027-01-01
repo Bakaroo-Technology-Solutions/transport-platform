@@ -15,9 +15,10 @@ interface AuthTokensResponse {
     tenantId: string | null;
     status: string;
     mustChangePassword: boolean;
-  mfaEnrollmentRequired?: boolean;
-  subscriptionRecovery?: boolean;
+    mfaEnrollmentRequired?: boolean;
+    subscriptionRecovery?: boolean;
     roles: string[];
+    effectivePermissions: string[];
   };
 }
 

@@ -6,6 +6,7 @@ import { driverPortalApi } from '@api/driverPortalApi';
 import { getSessionValue, setSessionValue, deleteSessionValue } from '@auth/sessionStorage';
 import { SESSION_KEY } from '@api/client';
 import type { AuthSession } from '@auth/types';
+import { hasPermission, isValidAuthSession, mobileRoleGroup } from '@auth/access';
 import { isTrackableTrip } from '@utils/tripPresentation';
 
 import { locationAge, validCoordinates, LOCATION_STALE_MS } from '@utils/locationQuality';
@@ -49,8 +50,11 @@ async function storedTrip(): Promise<ActiveTrip | null> {
 async function sessionMatches(trip: ActiveTrip) {
   try {
     const raw = await getSessionValue(SESSION_KEY);
-    const session = raw ? JSON.parse(raw) as AuthSession : null;
-    return session?.identity.id === trip.userId && session.identity.tenantId === trip.tenantId && session.identity.roles.includes('ROLE_DRIVER');
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (!isValidAuthSession(parsed)) return false;
+    const session: AuthSession = parsed;
+    return mobileRoleGroup(session) === '(driver)' && hasPermission(session, 'DRIVER_PORTAL_RIDE_STATUS_UPDATE')
+      && session.identity.id === trip.userId && session.identity.tenantId === trip.tenantId;
   } catch { return false; }
 }
 async function owner(): Promise<ActiveTrip | null> {
@@ -153,6 +157,10 @@ export async function resumeTripTracking() {
 }
 export async function startTripTracking(trip: ActiveTrip) {
   if (Platform.OS === 'web') return;
+  if (!await sessionMatches(trip)) {
+    await stopTripTracking(trip);
+    return;
+  }
   const epoch = ++trackingGeneration;
   lastUploadedTimestamp = 0;
   const ride = await driverPortalApi.getRide(trip.rideId);
@@ -194,7 +202,12 @@ export async function refreshTripTracking() {
   let trip: ActiveTrip | null = null;
   try {
     trip = await owner();
-    if (!trip || epoch !== trackingGeneration) return;
+    if (!trip) {
+      const stored = await storedTrip();
+      if (stored && epoch === trackingGeneration) await stopTripTracking(stored);
+      return;
+    }
+    if (epoch !== trackingGeneration) return;
     const ride = await driverPortalApi.getRide(trip.rideId);
     if (epoch !== trackingGeneration) return;
     if (!isTrackableTrip(ride.status)) { await stopTripTracking(trip); return; }

@@ -1,4 +1,5 @@
 import { useAuth } from "../../auth/context/AuthContext";
+import { hasPermission as hasSessionPermission } from "../../auth/access";
 import {TripEvidencePanel} from "./TripEvidencePanel";
 import { driversApi } from "../../drivers/api/driversApi";
 import { vehiclesApi } from "../../vehicles/api/vehiclesApi";
@@ -96,7 +97,13 @@ function DetailField({ label, value }: { label: string; value: string }) {
 }
 
 export function RideDetailsPage() {
-  const { hasRole } = useAuth();
+  const { session } = useAuth();
+  const hasPermission = (permission: string) =>
+    hasSessionPermission(session, permission);
+  const canUpdateRide = hasPermission("RIDE_UPDATE");
+  const canCancelRide = hasPermission("RIDE_CANCEL");
+  const canCompleteRide = hasPermission("RIDE_COMPLETE");
+  const canViewDispatch = hasPermission("DISPATCH_BOARD_VIEW");
   const navigate = useNavigate();
   const { rideId } = useParams();
   const resolvedRideId = Number(rideId);
@@ -143,8 +150,8 @@ export function RideDetailsPage() {
         ridesApi.getById(resolvedRideId),
         ridesApi.getEvents(resolvedRideId),
         ridesApi.getLocationSnapshot(resolvedRideId),
-        dispatchApi.listDriverOptions(),
-        dispatchApi.listVehicleOptions(),
+        canViewDispatch ? dispatchApi.listDriverOptions() : Promise.resolve([]),
+        canViewDispatch ? dispatchApi.listVehicleOptions() : Promise.resolve([]),
       ]);
       const [
         profile,
@@ -156,10 +163,10 @@ export function RideDetailsPage() {
       if (profile.status === "rejected") throw profile.reason;
       const response = profile.value;
       const [assignedDriver, assignedVehicle] = await Promise.allSettled([
-        response.driverId
+        response.driverId && hasPermission("DRIVER_VIEW")
           ? driversApi.getById(response.driverId)
           : Promise.resolve(null),
-        response.vehicleId
+        response.vehicleId && hasPermission("VEHICLE_VIEW")
           ? vehiclesApi.getById(response.vehicleId)
           : Promise.resolve(null),
       ]);
@@ -213,7 +220,7 @@ export function RideDetailsPage() {
     }
     void loadRide();
     return () => { loadRequestId.current += 1; };
-  }, [resolvedRideId]);
+  }, [resolvedRideId, session?.identity.effectivePermissions]);
 
   useEffect(() => {
     if (!ride || ride.id !== resolvedRideId || !ACTIVE_LOCATION_STATUSES.has(ride.status)) {
@@ -230,7 +237,7 @@ export function RideDetailsPage() {
   }, [ride?.status, resolvedRideId]);
 
   async function handleSubmit(payload: RidePayload) {
-    if (!ride) {
+    if (!ride || !canUpdateRide) {
       return;
     }
     setSaving(true);
@@ -247,7 +254,7 @@ export function RideDetailsPage() {
   }
 
   async function handleAction() {
-    if (!ride || !actionState) {
+    if (!ride || !actionState || !canUpdateRide) {
       return;
     }
     setActionLoading(true);
@@ -274,7 +281,7 @@ export function RideDetailsPage() {
   }
 
   async function handleCancel(reason: string) {
-    if (!ride) {
+    if (!ride || !canCancelRide) {
       return;
     }
     setCancelLoading(true);
@@ -291,15 +298,26 @@ export function RideDetailsPage() {
   }
 
   async function handleAssignmentSave() {
-    if (!ride) {
-      return;
-    }
+    if (!ride) return;
+    const hasExistingResources = Boolean(ride.driverId || ride.vehicleId);
+    if (
+      hasExistingResources
+        ? !hasPermission("DISPATCH_REASSIGN")
+        : !hasPermission("DISPATCH_ASSIGN")
+    ) return;
     setAssignmentLoading(true);
     try {
-      await dispatchApi.assignResources(ride.id, {
-        driverId: selectedDriverId === "" ? null : selectedDriverId,
-        vehicleId: selectedVehicleId === "" ? null : selectedVehicleId,
-      });
+      const driverId = selectedDriverId === "" ? null : selectedDriverId;
+      const vehicleId = selectedVehicleId === "" ? null : selectedVehicleId;
+      if (hasExistingResources) {
+        await dispatchApi.replaceResources(ride.id, {
+          driverId,
+          vehicleId,
+          expectedVersion: ride.version,
+        });
+      } else {
+        await dispatchApi.assignResources(ride.id, { driverId, vehicleId });
+      }
       showSuccess("Ride resources updated successfully.");
       await loadRide();
     } catch (_caughtError) {
@@ -321,7 +339,12 @@ export function RideDetailsPage() {
       | "missed"
       | "failed",
   ) {
-    if (!ride) {
+    if (!ride ||
+      (action === "markAssigned"
+        ? !hasPermission("RIDE_ASSIGN")
+        : action === "complete"
+          ? !canCompleteRide
+          : !canUpdateRide)) {
       return;
     }
     try {
@@ -362,7 +385,7 @@ export function RideDetailsPage() {
   }
 
   async function handleAddNote() {
-    if (!ride || !note.trim()) {
+    if (!ride || !note.trim() || !canUpdateRide) {
       return;
     }
     setNoteLoading(true);
@@ -439,7 +462,7 @@ export function RideDetailsPage() {
         description="Review lifecycle state, rider context, trip timing, and operational notes for this ride record."
       >
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-          <Button
+          {canUpdateRide ? <Button
             variant="outlined"
             startIcon={<EditRoundedIcon />}
             onClick={() => setDialogOpen(true)}
@@ -454,8 +477,8 @@ export function RideDetailsPage() {
             }
           >
             Update Ride
-          </Button>
-          {ride.recurrenceScheduleId ? (
+          </Button> : null}
+          {ride.recurrenceScheduleId && hasPermission("RECURRING_RIDE_VIEW") ? (
             <Button
               variant="outlined"
               startIcon={<LinkRoundedIcon />}
@@ -497,7 +520,8 @@ export function RideDetailsPage() {
               </Button>
             </Alert>
           ) : null}
-          {ride.tripType === "ROUND_TRIP" && !ride.linkedRideId ? (
+          {ride.tripType === "ROUND_TRIP" && !ride.linkedRideId &&
+          hasPermission("RIDE_CREATE") ? (
             <Button
               onClick={() => {
                 void ridesApi
@@ -538,7 +562,7 @@ export function RideDetailsPage() {
             useFlexGap
             flexWrap="wrap"
           >
-            {ride.status === "DRAFT" ? (
+            {canUpdateRide && ride.status === "DRAFT" ? (
               <Button
                 startIcon={<AssignmentTurnedInRoundedIcon />}
                 onClick={() => setActionState("request")}
@@ -546,7 +570,7 @@ export function RideDetailsPage() {
                 Submit Request
               </Button>
             ) : null}
-            {ride.status === "DRAFT" || ride.status === "REQUESTED" ? (
+            {canUpdateRide && (ride.status === "DRAFT" || ride.status === "REQUESTED") ? (
               <Button
                 startIcon={<RateReviewRoundedIcon />}
                 onClick={() => setActionState("review")}
@@ -554,7 +578,7 @@ export function RideDetailsPage() {
                 Move to Review
               </Button>
             ) : null}
-            {ride.status === "DRAFT" || ride.status === "PENDING_REVIEW" ? (
+            {canUpdateRide && (ride.status === "DRAFT" || ride.status === "PENDING_REVIEW") ? (
               <Button
                 startIcon={<CalendarMonthRoundedIcon />}
                 onClick={() => setActionState("schedule")}
@@ -568,7 +592,7 @@ export function RideDetailsPage() {
               "PENDING_REVIEW",
               "SCHEDULED",
               "ASSIGNED",
-            ].includes(ride.status) ? (
+            ].includes(ride.status) && canCancelRide ? (
               <Button
                 startIcon={<CancelRoundedIcon />}
                 color="error"
@@ -577,13 +601,13 @@ export function RideDetailsPage() {
                 Cancel Ride
               </Button>
             ) : null}
-            <Button
+            {canViewDispatch ? <Button
               component={RouterLink}
               to="/company/dispatch"
               variant="outlined"
             >
               Open Dispatch Board
-            </Button>
+            </Button> : null}
           </Stack>
         </Stack>
       </PageCard>
@@ -599,13 +623,13 @@ export function RideDetailsPage() {
           <Stack spacing={2}>
             <Typography variant="h5">Rider and Service Context</Typography>
             <Stack direction="row" gap={1} flexWrap="wrap">
-              <Button
+              {hasPermission("RIDER_VIEW") ? <Button
                 component={RouterLink}
                 to={`/company/riders/${ride.riderId}`}
               >
                 View rider
-              </Button>
-              {ride.guardianId ? (
+              </Button> : null}
+              {ride.guardianId && hasPermission("GUARDIAN_VIEW") ? (
                 <Button
                   component={RouterLink}
                   to={`/company/guardians/${ride.guardianId}`}
@@ -746,7 +770,7 @@ export function RideDetailsPage() {
               )}
             />
             <Stack direction="row" gap={1} flexWrap="wrap">
-              {ride.driverId ? (
+              {ride.driverId && hasPermission("DRIVER_VIEW") ? (
                 <Button
                   component={RouterLink}
                   to={`/company/drivers/${ride.driverId}`}
@@ -754,7 +778,7 @@ export function RideDetailsPage() {
                   View assigned driver
                 </Button>
               ) : null}
-              {ride.vehicleId ? (
+              {ride.vehicleId && hasPermission("VEHICLE_VIEW") ? (
                 <Button
                   component={RouterLink}
                   to={`/company/vehicles/${ride.vehicleId}`}
@@ -762,7 +786,7 @@ export function RideDetailsPage() {
                   View assigned vehicle
                 </Button>
               ) : null}
-              {ride.routeId ? (
+              {ride.routeId && hasPermission("ROUTE_VIEW") ? (
                 <Button
                   component={RouterLink}
                   to={`/company/routes/${ride.routeId}`}
@@ -777,6 +801,10 @@ export function RideDetailsPage() {
                 ride.routeId ? `Route ${ride.routeId}` : "Not assigned to route"
               }
             />
+            {canViewDispatch &&
+            (ride.driverId || ride.vehicleId
+              ? hasPermission("DISPATCH_REASSIGN")
+              : hasPermission("DISPATCH_ASSIGN")) ? <>
             <TextField
               select
               label="Driver"
@@ -836,7 +864,7 @@ export function RideDetailsPage() {
               >
                 Save Assignment
               </Button>
-              {ride.driverId ? (
+              {ride.driverId && hasPermission("DISPATCH_REASSIGN") ? (
                 <Button
                   onClick={() =>
                     void dispatchApi
@@ -853,7 +881,7 @@ export function RideDetailsPage() {
                   Remove Driver
                 </Button>
               ) : null}
-              {ride.vehicleId ? (
+              {ride.vehicleId && hasPermission("DISPATCH_REASSIGN") ? (
                 <Button
                   startIcon={<DirectionsCarFilledRoundedIcon />}
                   onClick={() =>
@@ -872,6 +900,7 @@ export function RideDetailsPage() {
                 </Button>
               ) : null}
             </Stack>
+            </> : null}
           </Stack>
         </PageCard>
 
@@ -1008,7 +1037,7 @@ export function RideDetailsPage() {
               useFlexGap
               flexWrap="wrap"
             >
-              {ride.status === "SCHEDULED" &&
+              {hasPermission("RIDE_ASSIGN") && ride.status === "SCHEDULED" &&
               ride.driverId &&
               ride.vehicleId ? (
                 <Button
@@ -1017,40 +1046,40 @@ export function RideDetailsPage() {
                   Mark Assigned
                 </Button>
               ) : null}
-              {ride.status === "ASSIGNED" ? (
+              {canUpdateRide && ride.status === "ASSIGNED" ? (
                 <Button
                   onClick={() => void handleOperationalAction("driverEnRoute")}
                 >
                   Driver En Route
                 </Button>
               ) : null}
-              {ride.status === "DRIVER_EN_ROUTE" ? (
+              {canUpdateRide && ride.status === "DRIVER_EN_ROUTE" ? (
                 <Button onClick={() => void handleOperationalAction("arrived")}>
                   Arrived
                 </Button>
               ) : null}
-              {ride.status === "ARRIVED" ? (
+              {canUpdateRide && ride.status === "ARRIVED" ? (
                 <Button
                   onClick={() => void handleOperationalAction("pickedUp")}
                 >
                   Picked Up
                 </Button>
               ) : null}
-              {ride.status === "PICKED_UP" ? (
+              {canUpdateRide && ride.status === "PICKED_UP" ? (
                 <Button
                   onClick={() => void handleOperationalAction("droppedOff")}
                 >
                   Dropped Off
                 </Button>
               ) : null}
-              {ride.status === "DROPPED_OFF" ? (
+              {canCompleteRide && ride.status === "DROPPED_OFF" ? (
                 <Button
                   onClick={() => void handleOperationalAction("complete")}
                 >
                   Complete
                 </Button>
               ) : null}
-              {ride.status === "ARRIVED" ? (
+              {canUpdateRide && ride.status === "ARRIVED" ? (
                 <Button
                   color="warning"
                   onClick={() => void handleOperationalAction("noShow")}
@@ -1058,7 +1087,7 @@ export function RideDetailsPage() {
                   No Show
                 </Button>
               ) : null}
-              {ride.status === "SCHEDULED" || ride.status === "ASSIGNED" ? (
+              {canUpdateRide && (ride.status === "SCHEDULED" || ride.status === "ASSIGNED") ? (
                 <Button
                   color="warning"
                   onClick={() => void handleOperationalAction("missed")}
@@ -1072,7 +1101,7 @@ export function RideDetailsPage() {
                 "ARRIVED",
                 "PICKED_UP",
                 "DROPPED_OFF",
-              ].includes(ride.status) ? (
+              ].includes(ride.status) && canUpdateRide ? (
                 <Button
                   color="error"
                   onClick={() => void handleOperationalAction("failed")}
@@ -1116,7 +1145,7 @@ export function RideDetailsPage() {
       <PageCard>
         <Stack spacing={2}>
           <Typography variant="h5">Ride Event Timeline</Typography>
-          <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
+          {canUpdateRide ? <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
             <TextField
               label="Add operational note"
               value={note}
@@ -1133,7 +1162,7 @@ export function RideDetailsPage() {
             >
               Add Note
             </Button>
-          </Stack>
+          </Stack> : null}
           <Stack spacing={1.5}>
             {events.length === 0 ? (
               <Typography color="text.secondary">
@@ -1183,7 +1212,12 @@ export function RideDetailsPage() {
         </Stack>
       </PageCard>
 
-      <TripEvidencePanel rideId={ride.id} status={ride.status} canApproveException={hasRole("ROLE_TENANT_ADMIN")} />
+      <TripEvidencePanel
+        rideId={ride.id}
+        status={ride.status}
+        canEditStops={canUpdateRide}
+        canApproveException={canCompleteRide}
+      />
       <RecordHistoryPanel
         entityType="RIDE"
         entityId={ride.id}

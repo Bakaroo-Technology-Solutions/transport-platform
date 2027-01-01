@@ -30,7 +30,7 @@ public class RiderManagementController {
     }
 
     @GetMapping("/company/riders")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_RIDER_VIEW')")
     public ApiResponse<PageResponse<RiderResponse>> searchCompanyRiders(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) RiderStatus status,
@@ -54,45 +54,45 @@ public class RiderManagementController {
     }
 
     @GetMapping("/company/riders/{riderId}")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_RIDER_VIEW')")
     public ApiResponse<RiderResponse> getCompanyRider(@PathVariable Long riderId) {
         return ApiResponse.success(riderService.getCompanyRider(riderId));
     }
 
     @PostMapping("/company/riders")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_RIDER_CREATE')")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<RiderResponse> createCompanyRider(@Valid @RequestBody RiderUpsertRequest request) {
         return ApiResponse.success(riderService.createCompanyRider(request));
     }
 
     @PutMapping("/company/riders/{riderId}")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_RIDER_UPDATE')")
     public ApiResponse<RiderResponse> updateCompanyRider(@PathVariable Long riderId,
             @Valid @RequestBody RiderUpsertRequest request) {
         return ApiResponse.success(riderService.updateCompanyRider(riderId, request));
     }
 
     @PostMapping("/company/riders/{riderId}/activate")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_RIDER_UPDATE')")
     public ApiResponse<RiderResponse> activateCompanyRider(@PathVariable Long riderId) {
         return ApiResponse.success(riderService.activateCompanyRider(riderId));
     }
 
     @PostMapping("/company/riders/{riderId}/suspend")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_RIDER_SUSPEND')")
     public ApiResponse<RiderResponse> suspendCompanyRider(@PathVariable Long riderId) {
         return ApiResponse.success(riderService.suspendCompanyRider(riderId));
     }
 
     @PostMapping("/company/riders/{riderId}/waitlist")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_RIDER_UPDATE')")
     public ApiResponse<RiderResponse> waitlistCompanyRider(@PathVariable Long riderId) {
         return ApiResponse.success(riderService.waitlistCompanyRider(riderId));
     }
 
     @PostMapping("/company/riders/{riderId}/deactivate")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_RIDER_UPDATE')")
     public ApiResponse<RiderResponse> deactivateCompanyRider(@PathVariable Long riderId) {
         return ApiResponse.success(riderService.deactivateCompanyRider(riderId));
     }

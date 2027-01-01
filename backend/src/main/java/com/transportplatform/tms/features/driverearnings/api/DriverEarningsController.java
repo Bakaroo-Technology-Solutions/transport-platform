@@ -28,31 +28,31 @@ public class DriverEarningsController {
     }
 
     @GetMapping("/portal/driver/payments")
-    @PreAuthorize("hasRole('DRIVER')")
+    @PreAuthorize("hasAuthority('PERMISSION_DRIVER_EARNINGS_VIEW_OWN')")
     public ApiResponse<DriverEarningsSummaryResponse> mine() {
         return ApiResponse.success(service.myEarnings());
     }
 
     @GetMapping("/company/driver-earnings")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_DRIVER_EARNINGS_VIEW')")
     public ApiResponse<List<DriverEarningsEntryResponse>> list() {
         return ApiResponse.success(service.listAdmin());
     }
 
     @GetMapping("/company/driver-earnings/rate")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_DRIVER_EARNINGS_VIEW')")
     public ApiResponse<BigDecimal> rate() {
         return ApiResponse.success(service.getRate());
     }
 
     @PutMapping("/company/driver-earnings/rate")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_DRIVER_EARNINGS_RATE_UPDATE')")
     public ApiResponse<BigDecimal> rate(@Valid @RequestBody DriverEarningsRateRequest request) {
         return ApiResponse.success(service.updateRate(request));
     }
 
     @PutMapping("/company/driver-earnings/{entryId}")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_DRIVER_EARNINGS_ADJUST')")
     public ApiResponse<DriverEarningsEntryResponse> update(
             @PathVariable Long entryId,
             @Valid @RequestBody DriverEarningsReviewRequest request) {
@@ -60,17 +60,17 @@ public class DriverEarningsController {
     }
 
     @PostMapping("/company/driver-earnings/{entryId}/recalculate")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_DRIVER_EARNINGS_RECALCULATE')")
     public ApiResponse<DriverEarningsEntryResponse> recalculate(@PathVariable Long entryId) {return ApiResponse.success(service.recalculate(entryId));}
 
     @PostMapping("/company/driver-earnings/{entryId}/approve")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_DRIVER_EARNINGS_APPROVE')")
     public ApiResponse<DriverEarningsEntryResponse> approve(@PathVariable Long entryId) {
         return ApiResponse.success(service.approve(entryId));
     }
 
     @PostMapping("/company/driver-earnings/adjustments")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_DRIVER_EARNINGS_ADJUST')")
     public ApiResponse<DriverEarningsEntryResponse> adjust(
             @Valid @RequestBody DriverEarningsAdjustmentRequest request, @org.springframework.web.bind.annotation.RequestHeader("Idempotency-Key") String key) {
         return ApiResponse.success(service.adjust(request, key));

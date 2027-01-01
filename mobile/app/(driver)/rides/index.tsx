@@ -15,6 +15,7 @@ import { RideCard } from '@components/RideCard';
 import { ScreenTabs } from '@components/ScreenTabs';
 import { AppButton } from '@components/ui';
 import { Spacing } from '@theme/tokens';
+import { useAuth } from '@auth/AuthContext';
 
 const PAGE_SIZE = 20;
 type DispatchSegment = 'assigned' | 'completed' | 'cancelled';
@@ -26,6 +27,8 @@ const STATUS_SEGMENTS: Record<DispatchSegment, string[]> = {
 };
 
 export default function DriverRidesPage() {
+  const { hasPermission } = useAuth();
+  const canViewAssignments = hasPermission('DRIVER_PORTAL_ASSIGNMENT_VIEW');
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -40,6 +43,7 @@ export default function DriverRidesPage() {
       getNextPageParam: (last, pages) =>
         last.page + 1 < last.totalPages ? pages.length : undefined,
       initialPageParam: 0,
+      enabled: canViewAssignments,
     });
 
   const rides = data?.pages.flatMap((p) => p.items) ?? [];

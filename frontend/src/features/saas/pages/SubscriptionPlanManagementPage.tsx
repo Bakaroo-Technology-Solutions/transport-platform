@@ -40,6 +40,8 @@ import {
   type SubscriptionPlanSummary,
 } from "../api/saasAdminApi";
 import { getApiErrorMessage } from "../../../shared/api/client";
+import { hasPermission } from "../../auth/access";
+import { useAuth } from "../../auth/context/AuthContext";
 
 const planStatuses = ["", "DRAFT", "ACTIVE", "INACTIVE", "RETIRED"];
 const planTiers = ["", "STARTER", "GROWTH", "ENTERPRISE", "CUSTOM"];
@@ -64,6 +66,13 @@ function createEmptyPlan(): SubscriptionPlanPayload {
 }
 
 export function SubscriptionPlanManagementPage() {
+  const { session } = useAuth();
+  const canView = hasPermission(session, "SUBSCRIPTION_PLAN_VIEW");
+  const canCreate = hasPermission(session, "SUBSCRIPTION_PLAN_CREATE");
+  const canUpdate = hasPermission(session, "SUBSCRIPTION_PLAN_UPDATE");
+  const canActivate = hasPermission(session, "SUBSCRIPTION_PLAN_ACTIVATE");
+  const canDeactivate = hasPermission(session, "SUBSCRIPTION_PLAN_DEACTIVATE");
+  const canRetire = hasPermission(session, "SUBSCRIPTION_PLAN_RETIRE");
   const { showError, showSuccess } = useToast();
   const [items, setItems] = useState<SubscriptionPlanSummary[]>([]);
   const [keyword, setKeyword] = useState("");
@@ -90,6 +99,14 @@ export function SubscriptionPlanManagementPage() {
   const [editError, setEditError] = useState<string | null>(null);
 
   async function loadPlans() {
+    if (!canView) {
+      setItems([]);
+      setTotal(0);
+      setError(null);
+      setEditError(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -116,9 +133,12 @@ export function SubscriptionPlanManagementPage() {
 
   useEffect(() => {
     void loadPlans();
-  }, [keyword, status, tier, page, size]);
+  }, [canView, keyword, status, tier, page, size]);
 
   function openCreateDialog() {
+    if (!canCreate) {
+      return;
+    }
     setSelectedPlan(null);
     setForm(createEmptyPlan());
     setFeatureCodesText("");
@@ -126,6 +146,9 @@ export function SubscriptionPlanManagementPage() {
   }
 
   async function openEditDialog(summary: SubscriptionPlanSummary) {
+    if (!canView || !canUpdate) {
+      return;
+    }
     setEditLoading(true);
     setEditError(null);
     try {
@@ -162,6 +185,9 @@ export function SubscriptionPlanManagementPage() {
   }
 
   async function handleSubmit() {
+    if (selectedPlan ? !canUpdate : !canCreate) {
+      return;
+    }
     try {
       const payload: SubscriptionPlanPayload = {
         ...form,
@@ -190,7 +216,13 @@ export function SubscriptionPlanManagementPage() {
   }
 
   async function handleActionConfirm() {
-    if (!actionPlan || !actionType) {
+    if (
+      !actionPlan ||
+      !actionType ||
+      (actionType === "activate" && !canActivate) ||
+      (actionType === "deactivate" && !canDeactivate) ||
+      (actionType === "retire" && !canRetire)
+    ) {
       return;
     }
     setActionLoading(true);
@@ -222,13 +254,13 @@ export function SubscriptionPlanManagementPage() {
         title="Subscription Plans"
         description="Manage company entitlements and usage limits. Per-driver USD billing rates are configured separately in Subscription Billing; the flat plan prices below are not invoiced by that engine."
       >
-        <Button
+        {canCreate ? <Button
           startIcon={<AddRoundedIcon />}
           variant="contained"
           onClick={openCreateDialog}
         >
           New Plan
-        </Button>
+        </Button> : null}
       </SectionHeader>
 
       <AdminFilterBar>
@@ -274,14 +306,14 @@ export function SubscriptionPlanManagementPage() {
           <Typography color="error">{error}</Typography>
         </PageCard>
       ) : null}
-      {!loading && !error && items.length === 0 ? (
+      {canView && !loading && !error && items.length === 0 ? (
         <EmptyState
           title="No subscription plans found"
           description="Create your first plan to define SaaS packaging and tenant entitlements."
         />
       ) : null}
 
-      {!loading && !error && items.length > 0 ? (
+      {canView && !loading && !error && items.length > 0 ? (
         <PageCard sx={{ p: 0 }}>
           <Paper sx={{ overflowX: "auto", backgroundColor: "transparent" }}>
             <Table>
@@ -331,14 +363,14 @@ export function SubscriptionPlanManagementPage() {
                     </TableCell>
                     <TableCell>{formatDateTime(item.updatedAt)}</TableCell>
                     <TableCell align="right">
-                      <TableActionButton
+                      {canUpdate ? <TableActionButton
                         title="Edit plan"
                         buttonProps={{ disabled: editLoading }}
                         onClick={() => void openEditDialog(item)}
                       >
                         <EditRoundedIcon />
-                      </TableActionButton>
-                      {item.status !== "ACTIVE" ? (
+                      </TableActionButton> : null}
+                      {item.status !== "ACTIVE" && canActivate ? (
                         <TableActionButton
                           title="Activate plan"
                           onClick={() => {
@@ -348,7 +380,7 @@ export function SubscriptionPlanManagementPage() {
                         >
                           <PlayCircleRoundedIcon />
                         </TableActionButton>
-                      ) : (
+                      ) : item.status === "ACTIVE" && canDeactivate ? (
                         <TableActionButton
                           title="Deactivate plan"
                           onClick={() => {
@@ -358,8 +390,8 @@ export function SubscriptionPlanManagementPage() {
                         >
                           <PauseCircleRoundedIcon />
                         </TableActionButton>
-                      )}
-                      {item.status !== "RETIRED" ? (
+                      ) : null}
+                      {item.status !== "RETIRED" && canRetire ? (
                         <TableActionButton
                           title="Retire plan"
                           onClick={() => {
@@ -391,7 +423,7 @@ export function SubscriptionPlanManagementPage() {
       ) : null}
 
       <Dialog
-        open={dialogOpen}
+        open={dialogOpen && (selectedPlan ? canUpdate : canCreate)}
         onClose={() => setDialogOpen(false)}
         fullWidth
         maxWidth="md"
@@ -569,14 +601,24 @@ export function SubscriptionPlanManagementPage() {
           <Button color="inherit" onClick={() => setDialogOpen(false)}>
             Cancel
           </Button>
-          <Button variant="contained" onClick={handleSubmit}>
+          <Button
+            variant="contained"
+            disabled={selectedPlan ? !canUpdate : !canCreate}
+            onClick={handleSubmit}
+          >
             {selectedPlan ? "Save Changes" : "Create Plan"}
           </Button>
         </DialogActions>
       </Dialog>
 
       <ConfirmDialog
-        open={Boolean(actionPlan && actionType)}
+        open={Boolean(
+          actionPlan &&
+            actionType &&
+            ((actionType === "activate" && canActivate) ||
+              (actionType === "deactivate" && canDeactivate) ||
+              (actionType === "retire" && canRetire)),
+        )}
         title="Confirm plan action"
         description={`Are you sure you want to ${actionType} ${actionPlan?.name ?? "this plan"}?`}
         confirmLabel={

@@ -35,7 +35,7 @@ public class CompanyApplicationController {
     }
 
     @GetMapping("/platform/company-applications")
-    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_COMPANY_APPLICATION_VIEW') and authentication.principal.tenantId() == null")
     public ApiResponse<PageResponse<CompanyApplicationResponse>> search(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) CompanyApplicationStatus status,
@@ -45,13 +45,13 @@ public class CompanyApplicationController {
     }
 
     @GetMapping("/platform/company-applications/{applicationId}")
-    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_COMPANY_APPLICATION_VIEW') and authentication.principal.tenantId() == null")
     public ApiResponse<CompanyApplicationResponse> getById(@PathVariable Long applicationId) {
         return ApiResponse.success(companyApplicationService.getById(applicationId));
     }
 
     @PostMapping("/platform/company-applications/{applicationId}/under-review")
-    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_COMPANY_APPLICATION_REVIEW') and authentication.principal.tenantId() == null")
     public ApiResponse<CompanyApplicationResponse> moveToUnderReview(
             @PathVariable Long applicationId,
             @Valid @RequestBody CompanyApplicationReviewRequest request) {
@@ -59,7 +59,7 @@ public class CompanyApplicationController {
     }
 
     @PostMapping("/platform/company-applications/{applicationId}/approve")
-    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_COMPANY_APPLICATION_APPROVE') and authentication.principal.tenantId() == null")
     public ApiResponse<CompanyApplicationResponse> approve(
             @PathVariable Long applicationId,
             @Valid @RequestBody CompanyApplicationReviewRequest request) {
@@ -67,7 +67,7 @@ public class CompanyApplicationController {
     }
 
     @PostMapping("/platform/company-applications/{applicationId}/reject")
-    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_COMPANY_APPLICATION_REJECT') and authentication.principal.tenantId() == null")
     public ApiResponse<CompanyApplicationResponse> reject(
             @PathVariable Long applicationId,
             @Valid @RequestBody CompanyApplicationReviewRequest request) {

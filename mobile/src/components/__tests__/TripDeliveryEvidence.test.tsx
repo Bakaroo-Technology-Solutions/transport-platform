@@ -13,12 +13,21 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TripDeliveryEvidence } from "../TripDeliveryEvidence";
 import { tripEvidenceApi } from "@api/tripEvidenceApi";
 let mockVisible = true;
+let mockPortalRole = 'ROLE_RIDER';
 jest.mock("@hooks/useTripScreenVisible", () => ({
   useTripScreenVisible: () => mockVisible,
   foregroundTripRefreshOptions: { retry: false, refetchInterval: false },
 }));
 jest.mock("@api/tripEvidenceApi", () => ({
   tripEvidenceApi: { get: jest.fn(), confirm: jest.fn() },
+}));
+jest.mock("@auth/AuthContext", () => ({
+  useAuth: () => ({
+    session: { identity: { tenantId: 'tenant-a', roles: [mockPortalRole] } },
+    hasPermission: (permission: string) => mockPortalRole === 'ROLE_DRIVER'
+      ? permission === 'DRIVER_PORTAL_ASSIGNMENT_VIEW'
+      : permission === 'RIDER_PORTAL_TRIP_VIEW' || permission === 'RIDER_PORTAL_ARRIVAL_CONFIRM',
+  }),
 }));
 jest.mock("@expo/vector-icons", () => ({ MaterialCommunityIcons: "Icon" }));
 const clients: QueryClient[] = [];
@@ -62,6 +71,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 function open(driver = false) {
+  mockPortalRole = driver ? 'ROLE_DRIVER' : 'ROLE_RIDER';
   const c = new QueryClient({
     defaultOptions: {
       queries: { retry: false, gcTime: Infinity },

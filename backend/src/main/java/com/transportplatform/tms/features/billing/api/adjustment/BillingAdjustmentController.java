@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@PreAuthorize("hasAnyRole('TENANT_ADMIN','BILLING_ADMIN')")
 public class BillingAdjustmentController {
     private final BillingAdjustmentService service;
 
@@ -22,6 +21,7 @@ public class BillingAdjustmentController {
     }
 
     @PostMapping("/company/payments/{id}/refunds")
+    @PreAuthorize("hasAuthority('PERMISSION_PAYMENT_VOID')")
     public ApiResponse<Refund> refund(
             @PathVariable long id,
             @RequestHeader("Idempotency-Key") String key,
@@ -30,11 +30,13 @@ public class BillingAdjustmentController {
     }
 
     @GetMapping("/company/payments/{id}/refunds")
+    @PreAuthorize("hasAuthority('PERMISSION_PAYMENT_VIEW')")
     public ApiResponse<List<Refund>> refunds(@PathVariable long id) {
         return ApiResponse.success(service.refunds(id));
     }
 
     @PostMapping("/company/invoices/{id}/credit-notes")
+    @PreAuthorize("hasAuthority('PERMISSION_INVOICE_UPDATE')")
     public ApiResponse<CreditNote> credit(
             @PathVariable long id,
             @RequestHeader("Idempotency-Key") String key,
@@ -43,12 +45,14 @@ public class BillingAdjustmentController {
     }
 
     @GetMapping("/company/invoices/{id}/credit-notes")
+    @PreAuthorize("hasAuthority('PERMISSION_INVOICE_VIEW')")
     public ApiResponse<List<CreditNote>> credits(
             @PathVariable long id, @RequestParam(defaultValue = "false") boolean available) {
         return ApiResponse.success(service.credits(id, available));
     }
 
     @PostMapping("/company/credit-notes/{id}/apply")
+    @PreAuthorize("hasAuthority('PERMISSION_PAYMENT_APPLY')")
     public ApiResponse<CreditApplication> apply(
             @PathVariable long id,
             @RequestHeader("Idempotency-Key") String key,
@@ -57,6 +61,7 @@ public class BillingAdjustmentController {
     }
 
     @PostMapping("/company/credit-notes/{id}/void")
+    @PreAuthorize("hasAuthority('PERMISSION_INVOICE_UPDATE')")
     public ApiResponse<CreditNote> voidCredit(
             @PathVariable long id,
             @RequestHeader("Idempotency-Key") String key,

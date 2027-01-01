@@ -1,4 +1,5 @@
 import { useAuth } from "../../auth/context/AuthContext";
+import { hasPermission } from "../../auth/access";
 import { useUrlFilters } from "../../../shared/hooks/useUrlFilters";
 import AssessmentRoundedIcon from "@mui/icons-material/AssessmentRounded";
 import DownloadRoundedIcon from "@mui/icons-material/DownloadRounded";
@@ -404,6 +405,18 @@ const reportColumns: Record<ReportType, ColumnDefinition[]> = {
   ],
 };
 
+const reportViewPermissions: Record<ReportType, string> = {
+  DRIVER: "DRIVER_VIEW",
+  VEHICLE: "VEHICLE_VIEW",
+  RIDER: "RIDER_VIEW",
+  RIDE: "RIDE_VIEW",
+  ROUTE: "ROUTE_VIEW",
+  INVOICE: "INVOICE_VIEW",
+  PAYMENT: "PAYMENT_VIEW",
+  COMPLIANCE: "COMPLIANCE_VIEW",
+  INCIDENT: "INCIDENT_VIEW",
+};
+
 function formatCurrency(value: number, currency: string) {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
@@ -469,6 +482,10 @@ function exportCsv(report: CompanyReportResponse<Record<string, unknown>>) {
 
 export function CompanyReportsPage() {
   const { session } = useAuth();
+  const canViewReports = hasPermission(session, "REPORT_VIEW");
+  const canExportReports = hasPermission(session, "REPORT_EXPORT");
+  const canRunReport = (reportType: ReportType) =>
+    canViewReports && hasPermission(session, reportViewPermissions[reportType]);
   const exportKey = `report-export:${session?.identity.tenantId}:${session?.identity.id}`;
   const [exportError, setExportError] = useState<string | null>(null);
   const { showError, showSuccess } = useToast();
@@ -517,7 +534,7 @@ export function CompanyReportsPage() {
     } catch { /* The export remains available in this session. */ }
   }, [exportJobState, exportKey]);
   useEffect(() => {
-    if (!exportJob || !['PENDING', 'RUNNING'].includes(exportJob.status)) return;
+    if (!canExportReports || !exportJob || !['PENDING', 'RUNNING'].includes(exportJob.status)) return;
     let active = true;
     let timer: number | undefined;
     const poll = async () => {
@@ -540,7 +557,7 @@ export function CompanyReportsPage() {
       active = false;
       if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [exportJob?.id, exportJob?.status]);
+  }, [canExportReports, exportJob?.id, exportJob?.status]);
 
   const selectedDefinition = useMemo(
     () =>
@@ -551,9 +568,17 @@ export function CompanyReportsPage() {
 
   useEffect(() => {
     async function loadDefinitions() {
+      if (!canViewReports) {
+        setDefinitions([]);
+        setReferenceData(null);
+        setReport(null);
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       try {
-        const reportDefinitions = await reportsApi.listDefinitions();
+        const reportDefinitions = (await reportsApi.listDefinitions())
+          .filter(report => canRunReport(report.reportType));
         const refs = reportDefinitions.some(report => report.reportType === "INCIDENT")
           ? await incidentsApi.getReferenceData() : null;
         setDefinitions(reportDefinitions);
@@ -569,7 +594,7 @@ export function CompanyReportsPage() {
     }
 
     void loadDefinitions();
-  }, [showError]);
+  }, [canViewReports, session?.identity.effectivePermissions, showError]);
 
   useEffect(() => {
     if (definitions.length === 0) {
@@ -584,6 +609,11 @@ export function CompanyReportsPage() {
   }, []);
 
   async function runReport(reportType: ReportType) {
+    if (!canRunReport(reportType)) {
+      setReport(null);
+      setRunning(false);
+      return;
+    }
     const requestId = ++reportRequestId.current;
     setRunning(true);
     setError(null);
@@ -644,12 +674,12 @@ export function CompanyReportsPage() {
           variant="contained"
           startIcon={<PlayArrowRoundedIcon />}
           onClick={() => void runReport(selectedReportType)}
-          disabled={running || loading}
+          disabled={running || loading || !canRunReport(selectedReportType)}
         >
           Run Report
         </Button>
       </SectionHeader>
-      <Stack spacing={1}>
+      {canExportReports ? <Stack spacing={1}>
                     <Button disabled={exportJob?.status === 'PENDING' || exportJob?.status === 'RUNNING'} onClick={() => {
                       void reportsApi.startExport(selectedReportType, filters).then(setExportJob).catch(error => showError(error, 'Choose a date range before exporting.'));
                     }}>Prepare full date-range CSV</Button>
@@ -658,7 +688,7 @@ export function CompanyReportsPage() {
                     {exportJob && ['PENDING', 'RUNNING'].includes(exportJob.status) ? <Button onClick={() => void reportsApi.cancelExport(exportJob.id).then(() => reportsApi.exportStatus(exportJob.id)).then(setExportJob).catch(error => showError(error, 'Unable to cancel export.'))}>Cancel export</Button> : null}
                     {exportJob?.status === 'COMPLETED' ? <Button onClick={() => void reportsApi.downloadExport(exportJob.id).catch(error => showError(error, 'Download unavailable. The export may have expired.'))}>Download CSV (expires in 24 hours)</Button> : null}
 
-      </Stack>
+      </Stack> : null}
 
       <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
         <MetricCard
@@ -1129,7 +1159,7 @@ export function CompanyReportsPage() {
                       {report.rowCount} rows
                     </Typography>
                   </Stack>
-                  <Stack spacing={1}>
+                  {canExportReports ? <Stack spacing={1}>
                   <Button
                     variant="outlined"
                     startIcon={<DownloadRoundedIcon />}
@@ -1143,6 +1173,7 @@ export function CompanyReportsPage() {
                     Export displayed rows
                   </Button>
                   </Stack>
+                  : null}
                 </Stack>
                 <Table>
                   <TableHead>

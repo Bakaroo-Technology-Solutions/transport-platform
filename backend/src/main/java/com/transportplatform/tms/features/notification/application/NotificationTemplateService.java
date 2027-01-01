@@ -13,6 +13,7 @@ import com.transportplatform.tms.features.notification.domain.NotificationTempla
 import com.transportplatform.tms.features.notification.domain.NotificationTemplateRepository;
 import com.transportplatform.tms.features.notification.domain.NotificationTemplateStatus;
 import com.transportplatform.tms.features.notification.domain.NotificationType;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -49,7 +50,7 @@ public class NotificationTemplateService {
             int size,
             String sortBy,
             Sort.Direction sortDirection) {
-        String tenantId = notificationAccessService.requireCompanyAdminTenantId();
+        String tenantId = notificationAccessService.requireCompanyAdminTenantId(TransportPermission.NOTIFICATION_TEMPLATE_VIEW);
         return PageResponse.from(notificationTemplateRepository.findAll(
                 NotificationTemplateSpecifications.search(tenantId, keyword, status, eventType, channel),
                 PageRequest.of(page, size, Sort.by(sortDirection, resolveSortField(sortBy))))
@@ -58,12 +59,13 @@ public class NotificationTemplateService {
 
     @Transactional(readOnly = true)
     public NotificationTemplateDetailResponse getCompanyTemplate(Long templateId) {
-        return notificationMapper.toTemplateDetail(notificationAccessService.findTemplateForCompanyScope(templateId));
+        return notificationMapper.toTemplateDetail(notificationAccessService.findTemplateForCompanyScope(
+                templateId, TransportPermission.NOTIFICATION_TEMPLATE_VIEW));
     }
 
     @Transactional
     public NotificationTemplateDetailResponse createCompanyTemplate(NotificationTemplateUpsertRequest request) {
-        String tenantId = notificationAccessService.requireCompanyAdminTenantId();
+        String tenantId = notificationAccessService.requireCompanyAdminTenantId(TransportPermission.NOTIFICATION_TEMPLATE_CREATE);
         NotificationTemplate template = new NotificationTemplate();
         template.setTenantId(tenantId);
         template.setTemplateCode(notificationTemplateCodeGenerator.generate(tenantId));
@@ -79,7 +81,8 @@ public class NotificationTemplateService {
     @Transactional
     public NotificationTemplateDetailResponse updateCompanyTemplate(Long templateId,
             NotificationTemplateUpsertRequest request) {
-        NotificationTemplate template = notificationAccessService.findTemplateForCompanyScope(templateId);
+        NotificationTemplate template = notificationAccessService.findTemplateForCompanyScope(
+                templateId, TransportPermission.NOTIFICATION_TEMPLATE_UPDATE);
         Object oldSnapshot = snapshot(template);
         notificationMapper.apply(template, request);
         validateTemplate(template);
@@ -91,7 +94,8 @@ public class NotificationTemplateService {
 
     @Transactional
     public NotificationTemplateDetailResponse activateCompanyTemplate(Long templateId) {
-        NotificationTemplate template = notificationAccessService.findTemplateForCompanyScope(templateId);
+        NotificationTemplate template = notificationAccessService.findTemplateForCompanyScope(
+                templateId, TransportPermission.NOTIFICATION_TEMPLATE_UPDATE);
         NotificationTemplateStatusWorkflow.ensureCanActivate(template);
         return updateStatus(template, NotificationTemplateStatus.ACTIVE, "ACTIVATED",
                 "Notification template " + template.getTemplateCode() + " was activated.");
@@ -99,7 +103,8 @@ public class NotificationTemplateService {
 
     @Transactional
     public NotificationTemplateDetailResponse deactivateCompanyTemplate(Long templateId) {
-        NotificationTemplate template = notificationAccessService.findTemplateForCompanyScope(templateId);
+        NotificationTemplate template = notificationAccessService.findTemplateForCompanyScope(
+                templateId, TransportPermission.NOTIFICATION_TEMPLATE_UPDATE);
         NotificationTemplateStatusWorkflow.ensureCanDeactivate(template);
         return updateStatus(template, NotificationTemplateStatus.INACTIVE, "DEACTIVATED",
                 "Notification template " + template.getTemplateCode() + " was deactivated.");

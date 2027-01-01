@@ -22,3 +22,13 @@ it('distinguishes rejected sign-in details from an expired existing session', ()
   expect(requestErrorMessage({ config: { url: '/v1/auth/login' }, response: { status: 401 } })).toContain('email, password');
   expect(requestErrorMessage({ config: { url: '/portal/rider/rides' }, response: { status: 401 } })).toContain('session has expired');
 });
+
+it('explains backend-directed authorization actions', () => {
+  expect(requestErrorMessage({ response: { status: 403, data: { error: { details: { authAction: 'CHANGE_PASSWORD' } } } } })).toContain('password change is required');
+  expect(requestErrorMessage({ response: { status: 403, data: { error: { details: { authAction: 'ENROLL_MFA' } } } } })).toContain('Authenticator setup');
+  expect(requestErrorMessage({ response: { status: 403, data: { error: { details: { authAction: 'ACCEPT_LEGAL_TERMS' } } } } })).toContain('Accept the latest Privacy Policy');
+});
+
+it('reports permission revocation in plain language', () => {
+  expect(requestErrorMessage({ response: { status: 403, data: { error: { message: 'The required permission is not assigned to the current user.' } } } })).toContain('access changed');
+});

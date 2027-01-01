@@ -20,23 +20,23 @@ public class TenantTransportComplianceController {
     public TenantTransportComplianceController(TenantTransportComplianceService service) { this.service = service; }
 
     @GetMapping("/company/transport-compliance")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_TENANT_TRANSPORT_COMPLIANCE_VIEW')")
     public ApiResponse<TenantTransportComplianceResponse> current() { return ApiResponse.success(service.getCurrentTenantProfile()); }
 
     @PutMapping("/company/transport-compliance")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_TENANT_TRANSPORT_COMPLIANCE_ATTEST')")
     public ApiResponse<TenantTransportComplianceResponse> attest(@Valid @RequestBody TenantTransportComplianceRequest request) {
         return ApiResponse.success(service.attest(request));
     }
 
     @GetMapping("/platform/tenants/{tenantId}/transport-compliance")
-    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_PLATFORM_TRANSPORT_COMPLIANCE_VIEW')")
     public ApiResponse<TenantTransportComplianceResponse> platformView(@PathVariable String tenantId) {
         return ApiResponse.success(service.getForPlatform(tenantId));
     }
 
     @PostMapping("/platform/tenants/{tenantId}/transport-compliance/decision")
-    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_PLATFORM_TRANSPORT_COMPLIANCE_DECIDE')")
     public ApiResponse<TenantTransportComplianceResponse> decide(@PathVariable String tenantId,
             @Valid @RequestBody TransportComplianceDecisionRequest request) {
         return ApiResponse.success(service.decide(tenantId, request));

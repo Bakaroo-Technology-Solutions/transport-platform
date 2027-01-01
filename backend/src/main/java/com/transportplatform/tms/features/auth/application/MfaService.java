@@ -4,6 +4,8 @@ import com.transportplatform.tms.common.exception.*;
 import com.transportplatform.tms.common.security.*;
 import com.transportplatform.tms.features.auth.domain.*;
 import com.transportplatform.tms.features.audit.application.*;
+import com.transportplatform.tms.features.role.application.EffectivePermissionService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
@@ -20,20 +22,28 @@ import org.springframework.transaction.annotation.Transactional;
 /** RFC 6238, individual 160-bit keys, encrypted at rest and atomic replay protection. */
 @Service
 public class MfaService {
+    private static final Set<String> NON_SENSITIVE_PERMISSION_KEYS =
+            Arrays.stream(TransportPermission.values())
+                    .filter(permission -> !permission.sensitive())
+                    .map(Enum::name)
+                    .collect(java.util.stream.Collectors.toUnmodifiableSet());
+
     private final AppUserRepository users;
     private final CurrentAuthenticatedUserService current;
     private final PasswordEncoder passwords;
     private final AuthSessionService sessions;
     private final AuditLogService audit;
     private final AuthFlowProperties policy;
+    private final EffectivePermissionService effectivePermissionService;
     private final Clock clock;
     private final byte[] key;
     private final SecureRandom random = new SecureRandom();
     public MfaService(AppUserRepository users, CurrentAuthenticatedUserService current, PasswordEncoder passwords,
-            AuthSessionService sessions, AuditLogService audit, AuthFlowProperties policy, Clock clock,
+            AuthSessionService sessions, AuditLogService audit, AuthFlowProperties policy,
+            EffectivePermissionService effectivePermissionService, Clock clock,
             @Value("${app.security.mfa-encryption-key:}") String encryptionKey) {
         this.users=users; this.current=current; this.passwords=passwords; this.sessions=sessions;
-        this.audit=audit; this.policy=policy; this.clock=clock;
+        this.audit=audit; this.policy=policy; this.effectivePermissionService=effectivePermissionService; this.clock=clock;
         try { key=encryptionKey.isBlank() ? null : Base64.getDecoder().decode(encryptionKey); }
         catch(IllegalArgumentException e) { throw new IllegalStateException("MFA encryption key must be base64-encoded 32 bytes."); }
         if(key!=null && key.length!=32) throw new IllegalStateException("MFA encryption key must be 32 bytes.");
@@ -45,8 +55,11 @@ public class MfaService {
         var user=users.findById(current.requireCurrentUser().id()).orElseThrow(this::invalid);
         return new Status(user.getMfaSecret()!=null,key!=null,required(user));
     }
-    public boolean required(AppUser user) { return policy.isRequireMfaForPrivilegedAccounts() &&
-        (user.getRoles().contains(RoleName.ROLE_PLATFORM_ADMIN) || user.getRoles().contains(RoleName.ROLE_TENANT_ADMIN) || user.getRoles().contains(RoleName.ROLE_BILLING_ADMIN) || user.getRoles().contains(RoleName.ROLE_COMPLIANCE_ADMIN)); }
+    public boolean required(AppUser user) {
+        return policy.isRequireMfaForPrivilegedAccounts()
+                && effectivePermissionService.resolvePermissionKeys(user.getId(), user.getTenantId()).stream()
+                        .anyMatch(permissionKey -> !NON_SENSITIVE_PERMISSION_KEYS.contains(permissionKey));
+    }
     private AppUser authenticated(String password) {
         var identity=current.requireCurrentUser();
         var user=users.findByEmailIgnoreCase(identity.getUsername()).orElseThrow(this::invalid);

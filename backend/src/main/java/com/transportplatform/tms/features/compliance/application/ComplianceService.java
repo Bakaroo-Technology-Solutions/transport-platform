@@ -14,6 +14,8 @@ import com.transportplatform.tms.features.compliance.domain.ComplianceIssueRepos
 import com.transportplatform.tms.features.compliance.domain.ComplianceIssueSeverity;
 import com.transportplatform.tms.features.compliance.domain.ComplianceIssueStatus;
 import com.transportplatform.tms.features.compliance.domain.ComplianceIssueType;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -38,19 +40,22 @@ public class ComplianceService {
     private final ComplianceIssueMapper complianceIssueMapper;
     private final AuditLogService auditLogService;
     private final Clock clock;
+    private final TransactionalStaffAuthorizationService transactionalAuthorizationService;
 
     public ComplianceService(ComplianceIssueRepository complianceIssueRepository,
             ComplianceAccessService complianceAccessService,
             ComplianceIssueSyncService complianceIssueSyncService,
             ComplianceIssueMapper complianceIssueMapper,
             AuditLogService auditLogService,
-            Clock clock) {
+            Clock clock,
+            TransactionalStaffAuthorizationService transactionalAuthorizationService) {
         this.complianceIssueRepository = complianceIssueRepository;
         this.complianceAccessService = complianceAccessService;
         this.complianceIssueSyncService = complianceIssueSyncService;
         this.complianceIssueMapper = complianceIssueMapper;
         this.auditLogService = auditLogService;
         this.clock = clock;
+        this.transactionalAuthorizationService = transactionalAuthorizationService;
     }
 
     @Transactional
@@ -102,6 +107,7 @@ public class ComplianceService {
 
     @Transactional
     public ComplianceIssueDetailResponse acknowledgeCompanyIssue(Long issueId) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.COMPLIANCE_UPDATE);
         ComplianceIssue issue = complianceAccessService.findCompanyIssue(issueId);
         ComplianceIssueStatusWorkflow.ensureCanAcknowledge(issue);
         return updateStatus(issue, ComplianceIssueStatus.ACKNOWLEDGED, "ACKNOWLEDGED",
@@ -110,6 +116,7 @@ public class ComplianceService {
 
     @Transactional
     public ComplianceIssueDetailResponse resolveCompanyIssue(Long issueId) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.COMPLIANCE_CLOSE);
         ComplianceIssue issue = complianceAccessService.findCompanyIssue(issueId);
         ComplianceIssueStatusWorkflow.ensureCanResolve(issue);
         return updateStatus(issue, ComplianceIssueStatus.RESOLVED, "RESOLVED",
@@ -118,6 +125,7 @@ public class ComplianceService {
 
     @Transactional
     public ComplianceIssueDetailResponse dismissCompanyIssue(Long issueId) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.COMPLIANCE_CLOSE);
         ComplianceIssue issue = complianceAccessService.findCompanyIssue(issueId);
         if (issue.getSeverity()==com.transportplatform.tms.features.compliance.domain.ComplianceIssueSeverity.CRITICAL)
             throw new com.transportplatform.tms.common.exception.ApiException(com.transportplatform.tms.common.exception.ErrorCode.VALIDATION_FAILED, org.springframework.http.HttpStatus.CONFLICT, "Critical compliance issues cannot be dismissed. Resolve the underlying qualification or document problem.");

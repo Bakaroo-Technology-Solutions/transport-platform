@@ -3,6 +3,25 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { driverEarningsApi, type DriverEarningsEntry } from "../api/driverEarningsApi";
 import { DriverEarningsManagementPage } from "./DriverEarningsManagementPage";
 
+const auth = vi.hoisted(() => ({
+  permissions: [
+    "DRIVER_EARNINGS_VIEW",
+    "DRIVER_EARNINGS_ADJUST",
+    "DRIVER_EARNINGS_APPROVE",
+    "DRIVER_EARNINGS_RECALCULATE",
+  ],
+}));
+vi.mock("../../auth/context/AuthContext", () => ({
+  useAuth: () => ({
+    session: {
+      identity: {
+        id: 1,
+        tenantId: "tenant-a",
+        effectivePermissions: auth.permissions,
+      },
+    },
+  }),
+}));
 vi.mock("../api/driverEarningsApi", () => ({
   driverEarningsApi: {
     list: vi.fn(),

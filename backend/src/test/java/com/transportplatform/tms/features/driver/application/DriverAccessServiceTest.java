@@ -16,7 +16,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.security.AuthenticatedUser;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
-import com.transportplatform.tms.features.auth.domain.RoleName;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.driver.domain.DriverRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -31,7 +31,8 @@ class DriverAccessServiceTest {
     @Test
     void findDriverForCompanyScopeRejectsCrossTenantResourceId() {
         DriverAccessService service = new DriverAccessService(currentAuthenticatedUserService, driverRepository);
-        when(currentAuthenticatedUserService.requireCurrentUser()).thenReturn(dispatcher("tenant-a"));
+        when(currentAuthenticatedUserService.requirePermission(TransportPermission.DRIVER_VIEW))
+                .thenReturn(dispatcher("tenant-a"));
         when(driverRepository.findByIdAndTenantId(99L, "tenant-a")).thenReturn(Optional.empty());
 
         ApiException exception = assertThrows(ApiException.class, () -> service.findDriverForCompanyScope(99L));
@@ -43,7 +44,8 @@ class DriverAccessServiceTest {
     @Test
     void requireCompanyTenantIdAcceptsDispatcherRole() {
         DriverAccessService service = new DriverAccessService(currentAuthenticatedUserService, driverRepository);
-        when(currentAuthenticatedUserService.requireCurrentUser()).thenReturn(dispatcher("tenant-a"));
+        when(currentAuthenticatedUserService.requirePermission(TransportPermission.DRIVER_VIEW))
+                .thenReturn(dispatcher("tenant-a"));
 
         String tenantId = service.requireCompanyTenantId();
 
@@ -51,13 +53,15 @@ class DriverAccessServiceTest {
     }
 
     @Test
-    void requireCompanyTenantIdRejectsUnsupportedRole() {
+    void requireCompanyTenantIdRejectsMissingTenant() {
         DriverAccessService service = new DriverAccessService(currentAuthenticatedUserService, driverRepository);
-        when(currentAuthenticatedUserService.requireCurrentUser()).thenReturn(guardian("tenant-a"));
+        when(currentAuthenticatedUserService.requirePermission(TransportPermission.DRIVER_VIEW))
+                .thenReturn(guardian(null));
 
         ApiException exception = assertThrows(ApiException.class, service::requireCompanyTenantId);
 
         assertEquals("FORBIDDEN", exception.getErrorCode().name());
+        verify(currentAuthenticatedUserService).requirePermission(TransportPermission.DRIVER_VIEW);
     }
 
     private AuthenticatedUser dispatcher(String tenantId) {
@@ -71,7 +75,7 @@ class DriverAccessServiceTest {
                 true,
                 true,
                 false,
-                List.of(new SimpleGrantedAuthority(RoleName.ROLE_DISPATCHER.name())));
+                List.of(new SimpleGrantedAuthority("ROLE_DISPATCHER")));
     }
 
     private AuthenticatedUser guardian(String tenantId) {
@@ -85,6 +89,6 @@ class DriverAccessServiceTest {
                 true,
                 true,
                 false,
-                List.of(new SimpleGrantedAuthority(RoleName.ROLE_GUARDIAN.name())));
+                List.of(new SimpleGrantedAuthority("ROLE_GUARDIAN")));
     }
 }

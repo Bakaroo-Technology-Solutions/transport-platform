@@ -19,6 +19,7 @@ import { Alert, Modal, StyleSheet, ScrollView, View, Text, useWindowDimensions }
 
 import * as DocumentPicker from 'expo-document-picker';
 import { driverPortalApi, type DriverPortalDocumentType } from '@api/driverPortalApi';
+import { useAuth } from '@auth/AuthContext';
 import { AppBadge, AppButton } from '@components/ui';
 import { LoadingState } from '@components/LoadingState';
 import { MetricTile } from '@components/MetricTile';
@@ -26,6 +27,8 @@ import { Radius, Spacing, Typography } from '@theme/tokens';
 import { formatDate } from '@utils/formatDate';
 
 export default function DriverCompliancePage() {
+  const { hasPermission } = useAuth();
+  const canViewCompliance = hasPermission('DRIVER_PORTAL_COMPLIANCE_VIEW');
   const styles = useThemedStyles(createStyles);
   const { width, fontScale } = useWindowDimensions();
   const isCompact = width < 380 || fontScale > 1.2;
@@ -38,12 +41,14 @@ export default function DriverCompliancePage() {
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['driver-compliance'],
     queryFn: ({ signal }) => driverPortalApi.getComplianceSummary(signal),
+    enabled: canViewCompliance,
   });
 
   if (isLoading) return <LoadingState />;
   if (isError && !data) return <RequestError error={error} onRetry={() => void refetch()} />;
 
   async function uploadDocument(documentType: DriverPortalDocumentType) {
+    if (!hasPermission('DRIVER_PORTAL_COMPLIANCE_VIEW')) return;
     if (!upload.begin()) return;
     try {
       setUploading(true);
@@ -69,6 +74,7 @@ export default function DriverCompliancePage() {
   }
 
   async function submitDocument(metadata: DocumentMetadata) {
+    if (!hasPermission('DRIVER_PORTAL_COMPLIANCE_VIEW')) return;
     if (!draft || !upload.begin()) return;
     setUploading(true);
     try {
@@ -114,7 +120,7 @@ export default function DriverCompliancePage() {
       <View style={styles.uploadCard}>
         <Text style={styles.uploadTitle}>Documents for review</Text>
         <Text style={styles.uploadText}>PDF, JPEG, or PNG · Up to 10 MB</Text>
-        <AppButton label="Upload document" leftIcon="file-upload-outline" onPress={() => setDocumentPickerOpen(true)} loading={uploading} disabled={uploading} />
+        {canViewCompliance ? <AppButton label="Upload document" leftIcon="file-upload-outline" onPress={() => setDocumentPickerOpen(true)} loading={uploading} disabled={uploading} /> : null}
       </View>
 
       <View style={[styles.metricRow, isCompact && styles.metricRowCompact]}>

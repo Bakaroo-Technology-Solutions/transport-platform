@@ -213,14 +213,16 @@ public class AuditIntegrityService {
                     com.transportplatform.tms.common.exception.ErrorCode.UNAUTHORIZED,
                     org.springframework.http.HttpStatus.UNAUTHORIZED,
                     "Authentication is required to verify audit history.");
-        boolean platform =
-                user.getAuthorities().stream()
-                        .anyMatch(a -> a.getAuthority().equals("ROLE_PLATFORM_ADMIN"));
+        if (user.getAuthorities().stream()
+                .noneMatch(a -> a.getAuthority().equals("PERMISSION_AUDIT_LOG_VIEW")))
+            throw new com.transportplatform.tms.common.exception.ApiException(
+                    com.transportplatform.tms.common.exception.ErrorCode.FORBIDDEN,
+                    org.springframework.http.HttpStatus.FORBIDDEN,
+                    "Audit verification permission is required.");
+        boolean platform = user.tenantId() == null;
         if (!platform
                 && (tenant == null
-                        || !tenant.equals(user.tenantId())
-                        || user.getAuthorities().stream()
-                                .noneMatch(a -> a.getAuthority().equals("ROLE_TENANT_ADMIN"))))
+                        || !tenant.equals(user.tenantId())))
             throw new com.transportplatform.tms.common.exception.ApiException(
                     com.transportplatform.tms.common.exception.ErrorCode.FORBIDDEN,
                     org.springframework.http.HttpStatus.FORBIDDEN,

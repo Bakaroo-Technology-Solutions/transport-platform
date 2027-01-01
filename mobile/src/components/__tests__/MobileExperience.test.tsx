@@ -15,7 +15,10 @@ const mockRiderItems = [
 ];
 let mockRides: typeof mockRiderItems = mockRiderItems;
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, replace: mockReplace }) }));
-jest.mock('@auth/AuthContext', () => ({ useAuth: () => ({ signIn: mockSignIn, session: { identity: { firstName: 'Taylor', tenantId: 'test-tenant' } } }) }));
+jest.mock('@auth/AuthContext', () => ({ useAuth: () => ({
+  signIn: mockSignIn, hasPermission: () => true,
+  session: { identity: { id: 10, firstName: 'Taylor', tenantId: 'test-tenant', roles: ['ROLE_RIDER'], effectivePermissions: ['RIDER_PORTAL_TRIP_VIEW'] } },
+}) }));
 jest.mock('@components/TenantHeader', () => ({ TenantHeader: () => null }));
 jest.mock('@api/driverPortalApi', () => ({ driverPortalApi: {} }));
 jest.mock('@api/riderPortalApi', () => ({ riderPortalApi: {} }));
@@ -128,7 +131,7 @@ it('keeps dropped-off trips available until final completion', () => {
 });
 
 it('routes a successful rider sign-in to the rider portal', async () => {
-  mockSignIn.mockResolvedValueOnce({ identity: { id: 10, tenantId: 'test-tenant', roles: ['ROLE_RIDER'], mustChangePassword: false } });
+  mockSignIn.mockResolvedValueOnce({ identity: { id: 10, tenantId: 'test-tenant', roles: ['ROLE_RIDER'], effectivePermissions: ['RIDER_PORTAL_TRIP_VIEW'], mustChangePassword: false } });
   render(<LoginPage />);
   fireEvent.changeText(screen.getByLabelText('Email address'), 'rider@example.test');
   fireEvent.changeText(screen.getByLabelText('Password'), 'test-passphrase');

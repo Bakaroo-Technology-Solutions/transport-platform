@@ -53,7 +53,8 @@ class DriverDocumentServiceTest {
     void incompleteLegacyDocumentCannotBeApproved() {
         var service = new DriverDocumentService(driverDocumentRepository, driverAccessService,
                 new DriverDocumentMapper(Clock.systemUTC()), currentAuthenticatedUserService, auditLogService,
-                notificationEventService, driverDocumentStorageService, complianceIssueSyncService, Clock.systemUTC());
+                notificationEventService, driverDocumentStorageService, complianceIssueSyncService, Clock.systemUTC(),
+                org.mockito.Mockito.mock(com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService.class));
         DriverDocument document = new DriverDocument(); document.setTenantId("tenant-123");
         document.setStatus(DriverDocumentStatus.ACTIVE); document.setVerificationStatus(DriverDocumentVerificationStatus.PENDING);
         when(driverAccessService.requireCompanyTenantId()).thenReturn("tenant-123");
@@ -73,7 +74,8 @@ class DriverDocumentServiceTest {
                 notificationEventService,
                 driverDocumentStorageService,
                 complianceIssueSyncService,
-                Clock.fixed(Instant.parse("2026-03-31T12:00:00Z"), ZoneOffset.UTC));
+                Clock.fixed(Instant.parse("2026-03-31T12:00:00Z"), ZoneOffset.UTC),
+                org.mockito.Mockito.mock(com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService.class));
 
         Driver driver = new Driver();
         driver.setTenantId("tenant-123");
@@ -94,7 +96,7 @@ class DriverDocumentServiceTest {
         assertEquals("VALIDATION_FAILED", exception.getErrorCode().name());
     }
     @Test void staleReviewCannotApproveNewMetadata() {
-        var service = new DriverDocumentService(driverDocumentRepository,driverAccessService,new DriverDocumentMapper(Clock.systemUTC()),currentAuthenticatedUserService,auditLogService,notificationEventService,driverDocumentStorageService,complianceIssueSyncService,Clock.systemUTC());
+        var service = new DriverDocumentService(driverDocumentRepository,driverAccessService,new DriverDocumentMapper(Clock.systemUTC()),currentAuthenticatedUserService,auditLogService,notificationEventService,driverDocumentStorageService,complianceIssueSyncService,Clock.systemUTC(),org.mockito.Mockito.mock(com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService.class));
         var document = new DriverDocument(); document.setTenantId("tenant");
         when(driverAccessService.requireCompanyTenantId()).thenReturn("tenant");
         when(driverDocumentRepository.findByIdAndTenantId(20L,"tenant")).thenReturn(Optional.of(document));
@@ -103,7 +105,7 @@ class DriverDocumentServiceTest {
         org.mockito.Mockito.verifyNoInteractions(driverDocumentStorageService);
     }
     @Test void completeMetadataWithoutReadableEvidenceCannotClearQualification() {
-        var service = new DriverDocumentService(driverDocumentRepository,driverAccessService,new DriverDocumentMapper(Clock.systemUTC()),currentAuthenticatedUserService,auditLogService,notificationEventService,driverDocumentStorageService,complianceIssueSyncService,Clock.systemUTC());
+        var service = new DriverDocumentService(driverDocumentRepository,driverAccessService,new DriverDocumentMapper(Clock.systemUTC()),currentAuthenticatedUserService,auditLogService,notificationEventService,driverDocumentStorageService,complianceIssueSyncService,Clock.systemUTC(),org.mockito.Mockito.mock(com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService.class));
         var driver = new Driver(); org.springframework.test.util.ReflectionTestUtils.setField(driver,"id",1L);driver.setBackgroundCheckStatus(com.transportplatform.tms.features.driver.domain.DriverQualificationStatus.PENDING);
         var document = new DriverDocument();document.setTenantId("tenant");document.setDriver(driver);document.setDocumentType(DriverDocumentType.BACKGROUND_CHECK);document.setDocumentNumber("TEST");document.setIssuingAuthority("Test issuer");document.setIssueDate(java.time.LocalDate.of(2026,1,1));document.setExpiryDate(java.time.LocalDate.of(2027,1,1));document.setStatus(DriverDocumentStatus.ACTIVE);document.setVerificationStatus(DriverDocumentVerificationStatus.PENDING);
         when(driverAccessService.requireCompanyTenantId()).thenReturn("tenant");when(driverDocumentRepository.findByIdAndTenantId(20L,"tenant")).thenReturn(Optional.of(document));

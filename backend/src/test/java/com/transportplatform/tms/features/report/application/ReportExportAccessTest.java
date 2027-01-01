@@ -14,7 +14,7 @@ class ReportExportAccessTest {
     @Test void unknownOrOtherTenantExportCannotBeDownloaded() {
         var jdbc=mock(JdbcTemplate.class);var current=mock(CurrentAuthenticatedUserService.class);
         when(current.requireCurrentUser()).thenReturn(new AuthenticatedUser(7L,"tenant-a","a@example.com","A","User","",true,true,false,List.of()));
-        var service=new ReportExportService(jdbc,new ObjectMapper(),current,mock(AppUserRepository.class),mock(TenantRepository.class),mock(ReportService.class),Clock.fixed(Instant.parse("2026-11-06T12:00:00Z"),ZoneOffset.UTC));
+        var service=new ReportExportService(jdbc,new ObjectMapper(),current,mock(AppUserRepository.class),mock(TenantRepository.class),mock(ReportService.class),mock(com.transportplatform.tms.features.role.application.EffectivePermissionService.class),Clock.fixed(Instant.parse("2026-11-06T12:00:00Z"),ZoneOffset.UTC));
         org.springframework.test.util.ReflectionTestUtils.setField(service,"access",mock(ReportAccessService.class));
         ApiException error=assertThrows(ApiException.class,()->service.download("other-export"));
         assertEquals("RESOURCE_NOT_FOUND",error.getErrorCode().name());
@@ -23,7 +23,7 @@ class ReportExportAccessTest {
     }
     @Test void rejectsUnboundedExportBeforeQueuingWork() {
         var current=mock(CurrentAuthenticatedUserService.class);var jdbc=mock(JdbcTemplate.class);
-        var service=new ReportExportService(jdbc,new ObjectMapper(),current,mock(AppUserRepository.class),mock(TenantRepository.class),mock(ReportService.class),Clock.systemUTC());
+        var service=new ReportExportService(jdbc,new ObjectMapper(),current,mock(AppUserRepository.class),mock(TenantRepository.class),mock(ReportService.class),mock(com.transportplatform.tms.features.role.application.EffectivePermissionService.class),Clock.systemUTC());
         assertThrows(ApiException.class,()->service.create(new ReportExportService.Request(com.transportplatform.tms.features.report.domain.ReportType.RIDE,Map.of())));
         verifyNoInteractions(jdbc);
     }

@@ -15,6 +15,8 @@ import {
 } from "../../../shared/api/client";
 import { postFinancialAdjustment } from "../../../shared/api/financialIntent";
 import { PageCard } from "../../../shared/components/PageCard";
+import { hasPermission } from "../../auth/access";
+import { useAuth } from "../../auth/context/AuthContext";
 interface Credit {
   id: number;
   number: string;
@@ -51,6 +53,16 @@ export function FinancialAdjustmentsPanel({
   allowApply?: boolean;
   onChanged: () => void;
 }) {
+  const { session } = useAuth();
+  const canViewHistory = hasPermission(
+    session,
+    paymentId ? "PAYMENT_VIEW" : "INVOICE_VIEW",
+  );
+  const canCreateAdjustment = hasPermission(
+    session,
+    paymentId ? "PAYMENT_VOID" : "INVOICE_UPDATE",
+  );
+  const canApplyCredit = hasPermission(session, "PAYMENT_APPLY");
   const [credits, setCredits] = useState<Credit[]>([]),
     [available, setAvailable] = useState<Credit[]>([]),
     [refunds, setRefunds] = useState<Refund[]>([]);
@@ -66,6 +78,13 @@ export function FinancialAdjustmentsPanel({
     [revision, setRevision] = useState(0);
   useEffect(() => {
     let active = true;
+    if (!canViewHistory) {
+      setCredits([]);
+      setAvailable([]);
+      setRefunds([]);
+      setLoading(false);
+      return () => { active = false; };
+    }
     setLoading(true);
     const load = async () => {
       try {
@@ -102,7 +121,7 @@ export function FinancialAdjustmentsPanel({
     return () => {
       active = false;
     };
-  }, [invoiceId, paymentId, revision]);
+  }, [canViewHistory, invoiceId, paymentId, revision]);
   const remaining =
     maximum === undefined
       ? undefined
@@ -170,6 +189,7 @@ export function FinancialAdjustmentsPanel({
             {remaining.toFixed(2)} {currency}
           </Typography>
         ) : null}
+        {canCreateAdjustment ? <>
         <TextField
           label={`Amount (${currency})`}
           value={amount}
@@ -224,6 +244,7 @@ export function FinancialAdjustmentsPanel({
               ? "Record returned money"
               : "Issue future-invoice credit"}
         </Button>
+        </> : null}
         {refunds.map((row) => (
           <Alert key={row.id} severity="info">
             Refund #{row.id}: {row.amount.toFixed(2)} {row.currency} ·
@@ -241,7 +262,7 @@ export function FinancialAdjustmentsPanel({
               {row.status} · Available {row.availableAmount.toFixed(2)} ·{" "}
               {row.reason}
             </Typography>
-            {row.status === "ISSUED" && row.usedAmount === 0 ? (
+            {row.status === "ISSUED" && row.usedAmount === 0 && canCreateAdjustment ? (
               <Button
                 color="error"
                 disabled={busy || !reason.trim()}
@@ -256,7 +277,7 @@ export function FinancialAdjustmentsPanel({
             ) : null}
           </Stack>
         ))}
-        {invoiceId && allowApply && available.length > 0 ? (
+        {invoiceId && allowApply && canApplyCredit && available.length > 0 ? (
           <>
             <Typography variant="h6">
               Apply an existing credit to this invoice

@@ -10,6 +10,9 @@ import {
 import { authApi } from "../api/authApi";
 import {
   getDefaultRoute as resolveDefaultRoute,
+  hasAllPermissions as sessionHasAllPermissions,
+  hasAnyPermission as sessionHasAnyPermission,
+  hasPermission as sessionHasPermission,
   hasRole as sessionHasRole,
   isPlatformAdmin,
   isMobileOnlyAccount,
@@ -33,6 +36,9 @@ interface AuthContextValue {
   signIn: (payload: LoginPayload) => Promise<AuthSession>;
   signOut: () => void;
   hasRole: (role: string) => boolean;
+  hasPermission: (permission: string) => boolean;
+  hasAnyPermission: (permissions: readonly string[]) => boolean;
+  hasAllPermissions: (permissions: readonly string[]) => boolean;
   getDefaultRoute: () => string;
   legalConsentStatus: LegalConsentStatus | null;
   legalConsentError: boolean;
@@ -69,6 +75,8 @@ function readPersistedSession(): AuthSession | null {
       typeof parsed.identity.email === "string" &&
       Number.isSafeInteger(parsed.identity.id) && parsed.identity.id! > 0 &&
       Array.isArray(parsed.identity.roles) && parsed.identity.roles.every(role => typeof role === "string") &&
+      Array.isArray(parsed.identity.effectivePermissions) &&
+      parsed.identity.effectivePermissions.every(permission => typeof permission === "string") &&
       (parsed.identity.tenantId === null || typeof parsed.identity.tenantId === "string")
     ) {
       const restored = parsed as AuthSession;
@@ -137,6 +145,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
   );
 
   useEffect(() => {
+    let initialRestoreComplete = false;
+    let authorizationRefresh: Promise<void> | null = null;
     const persistedSession = readPersistedSession();
     if (persistedSession) {
       setApiSession(persistedSession);
@@ -164,7 +174,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
       } else {
         void loadLegalConsent(persistedSession);
       }
-    }).finally(() => setIsLoading(false));
+    }).finally(() => {
+      initialRestoreComplete = true;
+      setIsLoading(false);
+    });
 
     const handleRefreshed = (event: Event) => {
       const refreshed = (event as CustomEvent<AuthSession>).detail;
@@ -180,16 +193,58 @@ export function AuthProvider({ children }: PropsWithChildren) {
       const activeSession = sessionRef.current;
       if (activeSession) void loadLegalConsent(activeSession);
     };
-    window.addEventListener(SESSION_REFRESHED_EVENT, handleRefreshed);
-    window.addEventListener(LEGAL_CONSENT_REQUIRED_EVENT, handleLegalConsentRequired);
-    const handleSessionInvalidated = () => {
+    const clearSession = () => {
       setApiSession(null);
       sessionRef.current = null;
       setSession(null);
       persistSession(null);
       void loadLegalConsent(null);
     };
+    const handleAuthorizationRefresh = () => {
+      const current = sessionRef.current;
+      if (
+        document.visibilityState !== "visible" ||
+        !initialRestoreComplete ||
+        !current ||
+        authorizationRefresh
+      ) {
+        return;
+      }
 
+      authorizationRefresh = authApi.restoreSession()
+        .then((refreshed) => {
+          if (sessionRef.current?.accessToken !== current.accessToken) return;
+          if (isMobileOnlyAccount(refreshed)) {
+            clearSession();
+            return;
+          }
+          setApiSession(refreshed);
+          sessionRef.current = refreshed;
+          setSession(refreshed);
+          persistSession(refreshed);
+          if (!sameConsentContext(current, refreshed)) {
+            void loadLegalConsent(refreshed);
+          }
+        })
+        .catch((error: unknown) => {
+          const status = (error as { response?: { status?: number } })?.response?.status;
+          if (
+            (status === 401 || status === 403) &&
+            sessionRef.current?.accessToken === current.accessToken
+          ) {
+            clearSession();
+          }
+        })
+        .finally(() => {
+          authorizationRefresh = null;
+        });
+    };
+    window.addEventListener(SESSION_REFRESHED_EVENT, handleRefreshed);
+    window.addEventListener(LEGAL_CONSENT_REQUIRED_EVENT, handleLegalConsentRequired);
+    const handleSessionInvalidated = clearSession;
+
+    window.addEventListener("focus", handleAuthorizationRefresh);
+    document.addEventListener("visibilitychange", handleAuthorizationRefresh);
     window.addEventListener(
       AUTH_SESSION_INVALIDATED_EVENT,
       handleSessionInvalidated,
@@ -198,6 +253,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return () => {
       window.removeEventListener(SESSION_REFRESHED_EVENT, handleRefreshed);
       window.removeEventListener(LEGAL_CONSENT_REQUIRED_EVENT, handleLegalConsentRequired);
+      window.removeEventListener("focus", handleAuthorizationRefresh);
+      document.removeEventListener("visibilitychange", handleAuthorizationRefresh);
       window.removeEventListener(
         AUTH_SESSION_INVALIDATED_EVENT,
         handleSessionInvalidated,
@@ -237,6 +294,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
     },
     hasRole(role: string) {
       return sessionHasRole(session, role);
+    },
+    hasPermission(permission: string) {
+      return sessionHasPermission(session, permission);
+    },
+    hasAnyPermission(permissions: readonly string[]) {
+      return sessionHasAnyPermission(session, permissions);
+    },
+    hasAllPermissions(permissions: readonly string[]) {
+      return sessionHasAllPermissions(session, permissions);
     },
     getDefaultRoute() {
       return resolveDefaultRoute(session);

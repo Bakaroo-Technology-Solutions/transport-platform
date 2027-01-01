@@ -80,6 +80,7 @@ const signedInSession: AuthSession = {
     status: 'ACTIVE',
     mustChangePassword: false,
     roles: ['ROLE_DRIVER'],
+    effectivePermissions: ['DRIVER_PORTAL_ASSIGNMENT_VIEW'],
   },
 };
 

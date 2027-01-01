@@ -8,6 +8,10 @@ import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.security.AuthenticatedUser;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
 import com.transportplatform.tms.features.auth.domain.RoleName;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
+import com.transportplatform.tms.features.role.domain.UserRoleAssignmentRepository;
+import com.transportplatform.tms.features.role.application.EffectivePermissionService;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
 import com.transportplatform.tms.features.billing.domain.CollectionNoteRepository;
 import com.transportplatform.tms.features.billing.domain.InvoiceLineItemRepository;
 import com.transportplatform.tms.features.billing.domain.InvoiceRepository;
@@ -41,31 +45,51 @@ class BillingAccessServiceTest {
     @Mock
     private CollectionNoteRepository collectionNoteRepository;
 
+    @Mock
+    private TransactionalStaffAuthorizationService transactionalAuthorization;
+
     @Test
-    void requireCompanyTenantIdAcceptsBillingAdministratorRole() {
+    void permissionScopedBillingAccessAcceptsTheAssignedOperationPermission() {
         BillingAccessService service = service();
         when(currentAuthenticatedUserService.requireCurrentUser())
-                .thenReturn(user("tenant-a", RoleName.ROLE_BILLING_ADMIN));
+                .thenReturn(user("tenant-a", "PERMISSION_INVOICE_VIEW"));
 
-        String tenantId = service.requireCompanyTenantId();
+        String tenantId = service.requireCompanyTenantId(TransportPermission.INVOICE_VIEW);
 
         assertEquals("tenant-a", tenantId);
     }
 
     @Test
-    void requireCompanyTenantIdRejectsRoleOutsideBillingAdministration() {
+    void permissionScopedBillingAccessRejectsAStaffRoleWithoutTheOperationPermission() {
         BillingAccessService service = service();
         when(currentAuthenticatedUserService.requireCurrentUser())
-                .thenReturn(user("tenant-a", RoleName.ROLE_DISPATCHER));
+                .thenReturn(user("tenant-a", "ROLE_BILLING_ADMIN"));
 
-        ApiException exception = assertThrows(ApiException.class, service::requireCompanyTenantId);
+        ApiException exception = assertThrows(ApiException.class,
+                () -> service.requireCompanyTenantId(TransportPermission.INVOICE_VIEW));
+
+        assertEquals("FORBIDDEN", exception.getErrorCode().name());
+    }
+
+    @Test
+    void stalePrincipalPermissionCannotAuthorizeFinancialWrites() {
+        var assignments = org.mockito.Mockito.mock(UserRoleAssignmentRepository.class);
+        var authorization = new TransactionalStaffAuthorizationService(
+                currentAuthenticatedUserService, new EffectivePermissionService(assignments));
+        BillingAccessService service = service(authorization);
+        when(currentAuthenticatedUserService.requireCurrentUser())
+                .thenReturn(user("tenant-a", "PERMISSION_INVOICE_CREATE"));
+        when(assignments.lockEffectivePermissionKeys(1L, "tenant-a")).thenReturn(List.of());
+
+        ApiException exception = assertThrows(ApiException.class,
+                () -> service.requireCompanyTenantIdForWrite(TransportPermission.INVOICE_CREATE));
 
         assertEquals("FORBIDDEN", exception.getErrorCode().name());
     }
 
     @Test void serviceBoundaryRejectsBillingEvenWhenTheCallerBypassesRouteGuards() {
         var service=service();
-        when(currentAuthenticatedUserService.requireCurrentUser()).thenReturn(user("tenant-a",RoleName.ROLE_BILLING_ADMIN));
+        when(currentAuthenticatedUserService.requireCurrentUser()).thenReturn(user("tenant-a",RoleName.ROLE_BILLING_ADMIN.name()));
         var modules=org.mockito.Mockito.mock(com.transportplatform.tms.features.saas.application.TenantModulePolicy.class);
         org.springframework.test.util.ReflectionTestUtils.setField(service,"modules",modules);
         org.mockito.Mockito.doThrow(new ApiException(com.transportplatform.tms.common.exception.ErrorCode.FORBIDDEN,org.springframework.http.HttpStatus.FORBIDDEN,"Billing disabled"))
@@ -74,8 +98,13 @@ class BillingAccessServiceTest {
     }
 
     private BillingAccessService service() {
+        return service(transactionalAuthorization);
+    }
+
+    private BillingAccessService service(TransactionalStaffAuthorizationService authorization) {
         var service = new BillingAccessService(
                 currentAuthenticatedUserService,
+                authorization,
                 pricingRuleRepository,
                 invoiceRepository,
                 invoiceLineItemRepository,
@@ -85,7 +114,7 @@ class BillingAccessServiceTest {
         return service;
     }
 
-    private AuthenticatedUser user(String tenantId, RoleName role) {
+    private AuthenticatedUser user(String tenantId, String authority) {
         return new AuthenticatedUser(
                 1L,
                 tenantId,
@@ -96,6 +125,6 @@ class BillingAccessServiceTest {
                 true,
                 true,
                 false,
-                List.of(new SimpleGrantedAuthority(role.name())));
+                List.of(new SimpleGrantedAuthority(authority)));
     }
 }

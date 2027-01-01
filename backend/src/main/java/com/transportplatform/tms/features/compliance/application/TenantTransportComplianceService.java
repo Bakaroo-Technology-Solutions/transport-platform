@@ -4,13 +4,14 @@ import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.exception.ErrorCode;
 import com.transportplatform.tms.common.security.AuthenticatedUser;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
-import com.transportplatform.tms.features.auth.domain.RoleName;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.compliance.api.request.TenantTransportComplianceRequest;
 import com.transportplatform.tms.features.compliance.api.request.TransportComplianceDecisionRequest;
 import com.transportplatform.tms.features.compliance.api.response.TenantTransportComplianceResponse;
 import com.transportplatform.tms.features.compliance.domain.TenantTransportCompliance;
 import com.transportplatform.tms.features.compliance.domain.TenantTransportComplianceRepository;
 import com.transportplatform.tms.features.compliance.domain.TransportVerificationStatus;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
 import com.transportplatform.tms.features.tenant.domain.TenantRepository;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -25,25 +26,32 @@ public class TenantTransportComplianceService {
     private final CurrentAuthenticatedUserService currentUserService;
     private final Clock clock;
     private final com.transportplatform.tms.features.settings.application.TenantTimeService tenantTime;
+    private final TransactionalStaffAuthorizationService transactionalAuthorizationService;
 
     public TenantTransportComplianceService(TenantTransportComplianceRepository repository,
-            TenantRepository tenantRepository, CurrentAuthenticatedUserService currentUserService, Clock clock, com.transportplatform.tms.features.settings.application.TenantTimeService tenantTime) {
+            TenantRepository tenantRepository, CurrentAuthenticatedUserService currentUserService, Clock clock,
+            com.transportplatform.tms.features.settings.application.TenantTimeService tenantTime,
+            TransactionalStaffAuthorizationService transactionalAuthorizationService) {
         this.repository = repository;
         this.tenantRepository = tenantRepository;
         this.currentUserService = currentUserService;
         this.clock = clock;
         this.tenantTime = tenantTime;
+        this.transactionalAuthorizationService = transactionalAuthorizationService;
     }
 
     @Transactional(readOnly = true)
     public TenantTransportComplianceResponse getCurrentTenantProfile() {
-        return toResponse(repository.findById(requireTenantAdmin().tenantId()).orElse(null));
+        return toResponse(repository.findById(
+                requireTenantPermission(TransportPermission.TENANT_TRANSPORT_COMPLIANCE_VIEW).tenantId()).orElse(null));
     }
 
     @Transactional
     public TenantTransportComplianceResponse attest(TenantTransportComplianceRequest request) {
-        AuthenticatedUser user = requireTenantAdmin();
-        validateAttestation(request);
+        AuthenticatedUser user = transactionalAuthorizationService
+                .requirePermission(TransportPermission.TENANT_TRANSPORT_COMPLIANCE_ATTEST);
+        if (user.tenantId() == null) throw forbidden();
+        validateAttestation(request, user.tenantId());
         TenantTransportCompliance profile = repository.findById(user.tenantId()).orElseGet(TenantTransportCompliance::new);
         profile.setTenantId(user.tenantId());
         profile.setOperatingScope(request.operatingScope());
@@ -68,14 +76,15 @@ public class TenantTransportComplianceService {
 
     @Transactional(readOnly = true)
     public TenantTransportComplianceResponse getForPlatform(String tenantId) {
-        requirePlatformAdmin();
+        requirePlatformPermission(TransportPermission.PLATFORM_TRANSPORT_COMPLIANCE_VIEW);
         requireTenant(tenantId);
         return toResponse(repository.findById(tenantId).orElse(null));
     }
 
     @Transactional
     public TenantTransportComplianceResponse decide(String tenantId, TransportComplianceDecisionRequest request) {
-        AuthenticatedUser user = requirePlatformAdmin();
+        AuthenticatedUser user = transactionalAuthorizationService
+                .requirePermission(TransportPermission.PLATFORM_TRANSPORT_COMPLIANCE_DECIDE);
         TenantTransportCompliance profile = repository.findById(tenantId)
                 .orElseThrow(() -> notFound("The tenant has not submitted a transport compliance profile."));
         if (profile.getVerificationStatus() != TransportVerificationStatus.PENDING_REVIEW) {
@@ -100,8 +109,8 @@ public class TenantTransportComplianceService {
                 .isPresent();
     }
 
-    private void validateAttestation(TenantTransportComplianceRequest request) {
-        LocalDate today = tenantTime.today(requireTenantAdmin().tenantId());
+    private void validateAttestation(TenantTransportComplianceRequest request, String tenantId) {
+        LocalDate today = tenantTime.today(tenantId);
         if (!request.insuranceVerified() || request.insuranceExpiresOn() == null
                 || request.insuranceExpiresOn().isBefore(today)) throw validation("Current insurance verification is required.");
         if (!request.studentSafeguardingPolicyVerified() || !request.ferpaDataAgreementVerified()
@@ -113,18 +122,14 @@ public class TenantTransportComplianceService {
         }
     }
 
-    private AuthenticatedUser requireTenantAdmin() {
-        AuthenticatedUser user = currentUserService.requireCurrentUser();
-        if (user.tenantId() == null || user.getAuthorities().stream().noneMatch(a ->
-                a.getAuthority().equals(RoleName.ROLE_TENANT_ADMIN.name()))) throw forbidden();
+    private AuthenticatedUser requireTenantPermission(TransportPermission permission) {
+        AuthenticatedUser user = currentUserService.requirePermission(permission);
+        if (user.tenantId() == null) throw forbidden();
         return user;
     }
 
-    private AuthenticatedUser requirePlatformAdmin() {
-        AuthenticatedUser user = currentUserService.requireCurrentUser();
-        if (user.getAuthorities().stream().noneMatch(a ->
-                a.getAuthority().equals(RoleName.ROLE_PLATFORM_ADMIN.name()))) throw forbidden();
-        return user;
+    private AuthenticatedUser requirePlatformPermission(TransportPermission permission) {
+        return currentUserService.requirePermission(permission);
     }
 
     private void requireTenant(String tenantId) { if (!tenantRepository.existsById(tenantId)) throw notFound("Tenant was not found."); }

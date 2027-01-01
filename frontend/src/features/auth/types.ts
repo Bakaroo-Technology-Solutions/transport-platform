@@ -9,6 +9,7 @@ export interface AuthIdentity {
   mfaEnrollmentRequired?: boolean;
   subscriptionRecovery?: boolean;
   roles: string[];
+  effectivePermissions: string[];
 }
 
 export interface AuthSession {

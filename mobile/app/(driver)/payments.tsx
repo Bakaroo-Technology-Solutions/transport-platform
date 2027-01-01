@@ -15,6 +15,7 @@ import { LoadingState } from '@components/LoadingState';
 import { RequestError } from '@components/RequestError';
 import { Spacing, Typography } from '@theme/tokens';
 import { useThemedStyles } from '@theme/ThemeProvider';
+import { useAuth } from '@auth/AuthContext';
 
 function statusLabel(status: string) {
   if (status === 'PENDING_CALCULATION') return 'Awaiting calculation';
@@ -23,6 +24,9 @@ function statusLabel(status: string) {
 }
 
 export default function DriverPaymentsPage() {
+  const { hasPermission } = useAuth();
+  const canViewEarnings = hasPermission('DRIVER_EARNINGS_VIEW_OWN');
+  const canViewPayouts = hasPermission('DRIVER_PAYOUT_VIEW_OWN');
   const { width, fontScale } = useWindowDimensions();
   const stacked = width < 430 || fontScale > 1.2;
   const styles = useThemedStyles(React.useCallback(colors => StyleSheet.create({
@@ -39,50 +43,54 @@ export default function DriverPaymentsPage() {
     itemDetail: { fontFamily: Typography.fontBody, color: colors.textSecondary, fontSize: Typography.sizeSm, lineHeight: 20 },
     divider: { height: 1, backgroundColor: colors.border },
   }), []));
-  const payouts = useQuery({ queryKey: ['driver-payouts'], queryFn: ({ signal }) => driverPortalApi.getPayouts(signal) });
-  const payments = useQuery({ queryKey: ['driver-payments'], queryFn: ({ signal }) => driverPortalApi.getPayments(signal) });
+  const payouts = useQuery({ queryKey: ['driver-payouts'], queryFn: ({ signal }) => driverPortalApi.getPayouts(signal), enabled: canViewPayouts });
+  const payments = useQuery({ queryKey: ['driver-payments'], queryFn: ({ signal }) => driverPortalApi.getPayments(signal), enabled: canViewEarnings });
 
-  if (payments.isLoading) return <LoadingState />;
-  if (!payments.data) return <RequestError error={payments.error} onRetry={() => void payments.refetch()} />;
+  if ((canViewEarnings && payments.isLoading) || (canViewPayouts && payouts.isLoading)) return <LoadingState />;
+  if (!canViewEarnings && !canViewPayouts) return <EmptyState title="Earnings unavailable" description="Your account does not have access to earnings or payout details." />;
 
-  const { currency, earnedTotal, pendingTotal, pendingReviewTotal, entries } = payments.data;
+  const currency = payments.data?.currency;
+  const amount = (value: number) => currency ? formatMoney(value, currency) : value.toLocaleString();
   return <ScrollView
     style={styles.screen}
     contentContainerStyle={styles.content}
     refreshControl={<ScreenRefreshControl onRefresh={() => Promise.allSettled([payments.refetch(), payouts.refetch()])} />}
   >
-    {payments.isError ? <RefreshNotice onRetry={() => void payments.refetch()} /> : null}
+    {canViewEarnings && payments.isError && payments.data ? <RefreshNotice onRetry={() => void payments.refetch()} /> : null}
+    {canViewEarnings && !payments.data && payments.isError ? <RequestError error={payments.error} onRetry={() => void payments.refetch()} /> : null}
+    {canViewEarnings && payments.data ? <>
     <View style={styles.summary}>
       <AppCard style={{ ...styles.summaryCard, ...(stacked ? { flexBasis: '100%' } : {}) }}>
         <Text style={styles.label}>Approved earnings</Text>
-        <Text style={styles.amount}>{formatMoney(earnedTotal, currency)}</Text>
+        <Text style={styles.amount}>{amount(payments.data.earnedTotal)}</Text>
       </AppCard>
       <AppCard style={{ ...styles.summaryCard, ...(stacked ? { flexBasis: '100%' } : {}) }}>
         <Text style={styles.label}>Awaiting approval</Text>
-        <Text style={styles.amount}>{formatMoney(pendingReviewTotal, currency)}</Text>
+        <Text style={styles.amount}>{amount(payments.data.pendingReviewTotal)}</Text>
       </AppCard>
       <AppCard style={{ ...styles.summaryCard, ...(stacked ? { flexBasis: '100%' } : {}) }}>
         <Text style={styles.label}>Awaiting calculation</Text>
-        <Text style={styles.amount}>{pendingTotal}</Text>
+        <Text style={styles.amount}>{payments.data.pendingTotal}</Text>
       </AppCard>
     </View>
-    {payouts.isError ? payouts.data
+    </> : null}
+    {canViewPayouts && payouts.isError ? payouts.data
       ? <RefreshNotice onRetry={() => void payouts.refetch()} />
       : <RequestError error={payouts.error} onRetry={() => void payouts.refetch()} />
       : null}
-    {payouts.data && <AppCard style={{ gap: Spacing.sm }}>
+    {canViewPayouts && payouts.data && <AppCard style={{ gap: Spacing.sm }}>
       <Text accessibilityRole="header" style={styles.itemTitle}>Payouts</Text>
-      <DetailRow label="Paid" value={formatMoney(payouts.data.paidAmount, currency)} />
-      <DetailRow label="Outstanding" value={formatMoney(payouts.data.outstanding, currency)} />
+      <DetailRow label="Paid" value={amount(payouts.data.paidAmount)} />
+      <DetailRow label="Outstanding" value={amount(payouts.data.outstanding)} />
       {payouts.data.payouts.map(p => <View key={p.id} style={styles.item}>
-        <Text style={styles.itemTitle}>{formatMoney(p.amount, currency)} · {p.reversed ? 'Reversed' : 'Paid'}</Text>
+        <Text style={styles.itemTitle}>{amount(p.amount)} · {p.reversed ? 'Reversed' : 'Paid'}</Text>
         <Text style={styles.itemDetail}>{formatDate(p.paidOn)}{p.reference ? ` · ${p.reference}` : ''}</Text>
       </View>)}
       {!payouts.data.payouts.length && <Text style={styles.itemDetail}>No payouts recorded.</Text>}
     </AppCard>}
-    <AppCard style={{ gap: Spacing.sm }}>
+    {canViewEarnings && payments.data ? <AppCard style={{ gap: Spacing.sm }}>
       <Text accessibilityRole="header" style={styles.itemTitle}>Trip earnings</Text>
-      {entries.length === 0 ? <EmptyState title="No payment records yet" description="Completed-trip earnings will appear here." /> : entries.map((entry, index) => (
+      {payments.data.entries.length === 0 ? <EmptyState title="No payment records yet" description="Completed-trip earnings will appear here." /> : payments.data.entries.map((entry, index) => (
         <React.Fragment key={entry.id}>
           {index > 0 ? <View style={styles.divider} /> : null}
           <View style={styles.item}>
@@ -91,7 +99,7 @@ export default function DriverPaymentsPage() {
                 {entry.rideNumber ?? (entry.rideId ? `Trip #${entry.rideId}` : 'Earnings adjustment')}
               </Text>
               <Text style={styles.itemAmount}>
-                {entry.amount == null ? 'Pending' : formatMoney(entry.amount, currency)}
+                {entry.amount == null ? 'Pending'                 : amount(entry.amount)}
               </Text>
             </View>
             <Text style={styles.itemDetail}>{statusLabel(entry.status)}</Text>
@@ -101,5 +109,6 @@ export default function DriverPaymentsPage() {
         </React.Fragment>
       ))}
     </AppCard>
+    : null}
   </ScrollView>;
 }

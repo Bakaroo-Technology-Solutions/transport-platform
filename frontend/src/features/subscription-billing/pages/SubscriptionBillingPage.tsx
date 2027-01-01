@@ -42,8 +42,15 @@ const money = (value: number) =>
     value,
   );
 export function SubscriptionBillingPage() {
-  const { session } = useAuth();
+  const { session, hasPermission } = useAuth();
   const platform = isPlatformAdmin(session);
+  const canViewAccounts = hasPermission("SUBSCRIPTION_BILLING_VIEW");
+  const canViewInvoices = hasPermission("SUBSCRIPTION_BILLING_INVOICE_VIEW");
+  const canConfigure = hasPermission("SUBSCRIPTION_BILLING_ACCOUNT_UPDATE");
+  const canGenerate = hasPermission("SUBSCRIPTION_BILLING_INVOICE_GENERATE");
+  const canRecordPayment = hasPermission("SUBSCRIPTION_BILLING_PAYMENT_RECORD");
+  const canReconcile = hasPermission("SUBSCRIPTION_BILLING_RECONCILE");
+  const canAdjustInvoice = hasPermission("SUBSCRIPTION_BILLING_INVOICE_ADJUST");
   const [accounts, setAccounts] = useState<BillingAccount[]>([]),
     [invoices, setInvoices] = useState<SubscriptionInvoice[]>([]);
   const [accountPage, setAccountPage] = useState(0),
@@ -71,6 +78,13 @@ export function SubscriptionBillingPage() {
     [reference, setReference] = useState("");
   useEffect(() => {
     let active = true;
+    if (!canViewAccounts || !canViewInvoices) {
+      setLoading(false);
+      setAccounts([]);
+      setInvoices([]);
+      setError("You do not have permission to view subscription billing.");
+      return () => { active = false; };
+    }
     setLoading(true);
     setError(null);
     void Promise.all([
@@ -103,7 +117,7 @@ export function SubscriptionBillingPage() {
     return () => {
       active = false;
     };
-  }, [platform, accountPage, invoicePage, refresh]);
+  }, [canViewAccounts, canViewInvoices, platform, accountPage, invoicePage, refresh]);
   async function action(work: () => Promise<unknown>, success: string) {
     setBusy(true);
     setError(null);
@@ -123,6 +137,7 @@ export function SubscriptionBillingPage() {
     }
   }
   async function viewInvoice(id: number) {
+    if (!canViewInvoices) return;
     setBusy(true);
     setError(null);
     try {
@@ -134,6 +149,7 @@ export function SubscriptionBillingPage() {
     }
   }
   function edit(a: BillingAccount) {
+    if (!canConfigure) return;
     setEditing(a);
     setRate(a.monthlyDriverRate == null ? "" : String(a.monthlyDriverRate));
     setStart(a.firstRenewalDate ?? new Date().toISOString().slice(0, 10));
@@ -143,7 +159,7 @@ export function SubscriptionBillingPage() {
     setError(null);
   }
   async function save() {
-    if (!editing) return;
+    if (!editing || !canConfigure) return;
     if (
       !/^\d{1,10}(\.\d{1,2})?$/.test(rate) ||
       !start ||
@@ -171,7 +187,7 @@ export function SubscriptionBillingPage() {
       setEditing(null);
   }
   async function record() {
-    if (!paying) return;
+    if (!paying || !canRecordPayment) return;
     if (
       !/^\d{1,12}(\.\d{1,2})?$/.test(amount) ||
       Number(amount) <= 0 ||
@@ -206,7 +222,7 @@ export function SubscriptionBillingPage() {
           >
             Refresh
           </Button>
-          {platform ? (
+          {platform && hasPermission("TENANT_SUBSCRIPTION_VIEW") ? (
             <Button component={RouterLink} to="/platform/tenant-subscriptions">
               Manage subscriptions
             </Button>
@@ -251,7 +267,7 @@ export function SubscriptionBillingPage() {
                     <TableCell>Driver pricing</TableCell>
                     <TableCell>Next renewal</TableCell>
                     <TableCell>Billing</TableCell>
-                    {platform ? <TableCell>Actions</TableCell> : null}
+                    {platform && (canConfigure || canGenerate) ? <TableCell>Actions</TableCell> : null}
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -292,13 +308,13 @@ export function SubscriptionBillingPage() {
                             : "Automatic collection"}
                         </Typography>
                       </TableCell>
-                      {platform ? (
+                      {platform && (canConfigure || canGenerate) ? (
                         <TableCell>
                           <Stack gap={1}>
-                            <Button disabled={busy} onClick={() => edit(a)}>
+                            {canConfigure ? <Button disabled={busy} onClick={() => edit(a)}>
                               Configure billing
-                            </Button>
-                            <Button
+                            </Button> : null}
+                            {canGenerate ? <Button
                               disabled={busy || !a.enabled}
                               onClick={() =>
                                 void action(async () => {
@@ -313,7 +329,7 @@ export function SubscriptionBillingPage() {
                               }
                             >
                               Generate due renewal
-                            </Button>
+                            </Button> : null}
                           </Stack>
                         </TableCell>
                       ) : null}
@@ -388,13 +404,13 @@ export function SubscriptionBillingPage() {
                       </TableCell>
                       <TableCell>
                         <Stack gap={1}>
-                          <Button
+                          {canViewInvoices ? <Button
                             disabled={busy}
                             onClick={() => void viewInvoice(i.id)}
                           >
                             View invoice
-                          </Button>
-                          {platform && i.status !== "PAID" && ["PENDING", "REVIEW_REQUIRED"].includes(i.collectionState) && (
+                          </Button> : null}
+                          {platform && canReconcile && i.status !== "PAID" && ["PENDING", "REVIEW_REQUIRED"].includes(i.collectionState) && (
                             <Button disabled={busy} onClick={() => void action(async () => {
                               const result = await api.reconcile(i.id);
                               if (result.status !== "PAID" && result.collectionState !== "NOT_ATTEMPTED") {
@@ -403,7 +419,7 @@ export function SubscriptionBillingPage() {
                               }
                             }, "Payment provider reconciliation completed.")}>Reconcile payment</Button>
                           )}
-                          {platform && i.status !== "PAID" ? (
+                          {platform && canRecordPayment && i.status !== "PAID" ? (
                             <Button
                               disabled={
                                 busy ||
@@ -604,7 +620,7 @@ export function SubscriptionBillingPage() {
               </Typography>
               <StatusChip value={detail.invoice.status} />
               <SubscriptionAdjustments key={detail.invoice.id} invoice={detail.invoice} payments={detail.payments} adjustments={detail.adjustments}
-                editable={platform} onChanged={async () => { await viewInvoice(detail.invoice.id); setRefresh(v => v + 1); }} />
+                editable={platform && canAdjustInvoice} onChanged={async () => { await viewInvoice(detail.invoice.id); setRefresh(v => v + 1); }} />
               <Typography variant="h6">Payment history</Typography>
               {detail.payments.length ? (
                 detail.payments.map((p) => (

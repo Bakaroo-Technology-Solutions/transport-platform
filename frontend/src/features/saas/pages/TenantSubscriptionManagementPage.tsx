@@ -42,6 +42,8 @@ import {
   type TenantSubscriptionRecord,
 } from "../api/saasAdminApi";
 import { getApiErrorMessage } from "../../../shared/api/client";
+import { hasPermission } from "../../auth/access";
+import { useAuth } from "../../auth/context/AuthContext";
 
 const subscriptionStatuses = [
   "",
@@ -69,6 +71,14 @@ function createEmptySubscription(): TenantSubscriptionPayload {
 }
 
 export function TenantSubscriptionManagementPage() {
+  const { session } = useAuth();
+  const canView = hasPermission(session, "TENANT_SUBSCRIPTION_VIEW");
+  const canUpdate = hasPermission(session, "TENANT_SUBSCRIPTION_UPDATE");
+  const canActivate = hasPermission(session, "TENANT_SUBSCRIPTION_ACTIVATE");
+  const canSuspend = hasPermission(session, "TENANT_SUBSCRIPTION_SUSPEND");
+  const canCancel = hasPermission(session, "TENANT_SUBSCRIPTION_CANCEL");
+  const canViewTenants = hasPermission(session, "PLATFORM_TENANT_VIEW");
+  const canViewPlans = hasPermission(session, "SUBSCRIPTION_PLAN_VIEW");
   const { showError, showSuccess } = useToast();
   const [items, setItems] = useState<TenantSubscriptionRecord[]>([]);
   const [tenants, setTenants] = useState<Tenant[]>([]);
@@ -96,26 +106,36 @@ export function TenantSubscriptionManagementPage() {
   const [actionLoading, setActionLoading] = useState(false);
 
   async function loadReferenceData() {
-    try {
-      const [tenantResponse, planResponse] = await Promise.all([
-        tenantsApi.search({ keyword: "", status: "", page: 0, size: 200 }),
-        saasAdminApi.searchSubscriptionPlans({
-          keyword: "",
-          status: "",
-          tier: "",
-          page: 0,
-          size: 200,
-        }),
-      ]);
-      setTenants(tenantResponse.items);
-      setPlans(planResponse.items);
-    } catch {
-      setTenants([]);
-      setPlans([]);
-    }
+    const [tenantResult, planResult] = await Promise.all([
+      canViewTenants
+        ? tenantsApi
+            .search({ keyword: "", status: "", page: 0, size: 200 })
+            .catch(() => null)
+        : Promise.resolve(null),
+      canViewPlans
+        ? saasAdminApi
+            .searchSubscriptionPlans({
+              keyword: "",
+              status: "",
+              tier: "",
+              page: 0,
+              size: 200,
+            })
+            .catch(() => null)
+        : Promise.resolve(null),
+    ]);
+    setTenants(tenantResult?.items ?? []);
+    setPlans(planResult?.items ?? []);
   }
 
   async function loadSubscriptions() {
+    if (!canView) {
+      setItems([]);
+      setTotal(0);
+      setError(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -138,19 +158,25 @@ export function TenantSubscriptionManagementPage() {
 
   useEffect(() => {
     void loadReferenceData();
-  }, []);
+  }, [canViewPlans, canViewTenants]);
 
   useEffect(() => {
     void loadSubscriptions();
-  }, [keyword, status, planTier, trial, page, size]);
+  }, [canView, keyword, status, planTier, trial, page, size]);
 
   function openCreateDialog() {
+    if (!canUpdate) {
+      return;
+    }
     setSelectedSubscription(null);
     setForm(createEmptySubscription());
     setDialogOpen(true);
   }
 
   function openEditDialog(subscription: TenantSubscriptionRecord) {
+    if (!canUpdate) {
+      return;
+    }
     setSelectedSubscription(subscription);
     setForm({
       tenantId: subscription.tenantId,
@@ -167,6 +193,15 @@ export function TenantSubscriptionManagementPage() {
   }
 
   async function handleSubmit() {
+    const statusChanged = selectedSubscription?.status !== form.status;
+    if (
+      !canUpdate ||
+      (statusChanged && form.status === "ACTIVE" && !canActivate) ||
+      (statusChanged && form.status === "SUSPENDED" && !canSuspend) ||
+      (statusChanged && form.status === "CANCELLED" && !canCancel)
+    ) {
+      return;
+    }
     if (form.status === "ACTIVE" && !form.renewalDate && !form.effectiveEndDate) {
       showError("Active subscriptions require a renewal or effective end date.");
       return;
@@ -197,7 +232,13 @@ export function TenantSubscriptionManagementPage() {
   }
 
   async function handleActionConfirm() {
-    if (!actionSubscription || !actionType) {
+    if (
+      !actionSubscription ||
+      !actionType ||
+      (actionType === "activate" && !canActivate) ||
+      (actionType === "suspend" && !canSuspend) ||
+      (actionType === "cancel" && !canCancel)
+    ) {
       return;
     }
     setActionLoading(true);
@@ -226,13 +267,13 @@ export function TenantSubscriptionManagementPage() {
         title="Tenant Subscriptions"
         description="Assign company plans and manage trials and lifecycle transitions. Configure per-driver USD rates and scheduled invoicing in Subscription Billing."
       >
-        <Button
+        {canUpdate ? <Button
           startIcon={<AddRoundedIcon />}
           variant="contained"
           onClick={openCreateDialog}
         >
           Assign Subscription
-        </Button>
+        </Button> : null}
       </SectionHeader>
 
       <AdminFilterBar>
@@ -289,14 +330,14 @@ export function TenantSubscriptionManagementPage() {
           <Typography color="error">{error}</Typography>
         </PageCard>
       ) : null}
-      {!loading && !error && items.length === 0 ? (
+      {canView && !loading && !error && items.length === 0 ? (
         <EmptyState
           title="No tenant subscriptions found"
           description="Assign a plan to create a subscription, then configure its per-driver rate in Subscription Billing."
         />
       ) : null}
 
-      {!loading && !error && items.length > 0 ? (
+      {canView && !loading && !error && items.length > 0 ? (
         <PageCard sx={{ p: 0 }}>
           <Paper sx={{ overflowX: "auto", backgroundColor: "transparent" }}>
             <Table>
@@ -344,13 +385,13 @@ export function TenantSubscriptionManagementPage() {
                     </TableCell>
                     <TableCell>{formatDateTime(item.updatedAt)}</TableCell>
                     <TableCell align="right">
-                      <TableActionButton
+                      {canUpdate ? <TableActionButton
                         title="Edit subscription"
                         onClick={() => openEditDialog(item)}
                       >
                         <EditRoundedIcon />
-                      </TableActionButton>
-                      {item.status !== "ACTIVE" && item.status !== "TRIAL" ? (
+                      </TableActionButton> : null}
+                      {item.status !== "ACTIVE" && item.status !== "TRIAL" && canActivate ? (
                         <TableActionButton
                           title="Activate subscription"
                           onClick={() => {
@@ -360,7 +401,8 @@ export function TenantSubscriptionManagementPage() {
                         >
                           <PlayCircleRoundedIcon />
                         </TableActionButton>
-                      ) : (
+                      ) : item.status === "ACTIVE" || item.status === "TRIAL" ? (
+                        canSuspend ? (
                         <TableActionButton
                           title="Suspend subscription"
                           onClick={() => {
@@ -370,8 +412,9 @@ export function TenantSubscriptionManagementPage() {
                         >
                           <PauseCircleRoundedIcon />
                         </TableActionButton>
-                      )}
-                      {item.status !== "CANCELLED" ? (
+                        ) : null
+                      ) : null}
+                      {item.status !== "CANCELLED" && canCancel ? (
                         <TableActionButton
                           title="Cancel subscription"
                           onClick={() => {
@@ -403,7 +446,7 @@ export function TenantSubscriptionManagementPage() {
       ) : null}
 
       <Dialog
-        open={dialogOpen}
+        open={dialogOpen && canUpdate}
         onClose={() => setDialogOpen(false)}
         fullWidth
         maxWidth="md"
@@ -463,7 +506,16 @@ export function TenantSubscriptionManagementPage() {
                 }
               >
                 {subscriptionStatuses.filter(Boolean).map((option) => (
-                  <MenuItem key={option} value={option}>
+                  <MenuItem
+                    key={option}
+                    value={option}
+                    disabled={
+                      option !== form.status &&
+                      ((option === "ACTIVE" && !canActivate) ||
+                        (option === "SUSPENDED" && !canSuspend) ||
+                        (option === "CANCELLED" && !canCancel))
+                    }
+                  >
                     {option}
                   </MenuItem>
                 ))}
@@ -559,14 +611,30 @@ export function TenantSubscriptionManagementPage() {
           <Button color="inherit" onClick={() => setDialogOpen(false)}>
             Cancel
           </Button>
-          <Button variant="contained" onClick={handleSubmit}>
+          <Button
+            variant="contained"
+            disabled={
+              !canUpdate ||
+              (selectedSubscription?.status !== form.status &&
+                ((form.status === "ACTIVE" && !canActivate) ||
+                  (form.status === "SUSPENDED" && !canSuspend) ||
+                  (form.status === "CANCELLED" && !canCancel)))
+            }
+            onClick={handleSubmit}
+          >
             {selectedSubscription ? "Save Changes" : "Assign Subscription"}
           </Button>
         </DialogActions>
       </Dialog>
 
       <ConfirmDialog
-        open={Boolean(actionSubscription && actionType)}
+        open={Boolean(
+          actionSubscription &&
+            actionType &&
+            ((actionType === "activate" && canActivate) ||
+              (actionType === "suspend" && canSuspend) ||
+              (actionType === "cancel" && canCancel)),
+        )}
         title="Confirm subscription action"
         description={`Are you sure you want to ${actionType} ${actionSubscription?.tenantName ?? "this subscription"}?`}
         confirmLabel={

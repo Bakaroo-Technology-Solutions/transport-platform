@@ -7,9 +7,14 @@ import { riderPortalApi, type RiderPortalRideRecord } from '@api/riderPortalApi'
 
 const mockPush = jest.fn();
 let mockVisible = true;
+let mockPermissions = ['GUARDIAN_PORTAL_TRIP_VIEW', 'GUARDIAN_PORTAL_LINKED_RIDER_VIEW', 'GUARDIAN_PORTAL_BILLING_VIEW'];
+let mockRole = 'ROLE_GUARDIAN';
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@hooks/useTripScreenVisible', () => ({ useTripScreenVisible: () => mockVisible, foregroundTripRefreshOptions: { retry: false, refetchInterval: false } }));
-jest.mock('@auth/AuthContext', () => ({ useAuth: () => ({ session: { identity: { firstName: 'Taylor' } } }) }));
+jest.mock('@auth/AuthContext', () => ({ useAuth: () => ({
+  session: { identity: { id: 7, firstName: 'Taylor', tenantId: 'tenant-a', roles: [mockRole], effectivePermissions: mockPermissions } },
+  hasPermission: (permission: string) => mockPermissions.includes(permission),
+}) }));
 jest.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: 'Icon' }));
 jest.mock('@api/riderPortalApi', () => ({ riderPortalApi: { searchRides: jest.fn(), getDashboard: jest.fn() } }));
 const clients: QueryClient[] = [];
@@ -19,6 +24,8 @@ function ride(id: number, riderName: string, status: string): RiderPortalRideRec
 const active = [ride(1, 'Mariam', 'PICKED_UP'), ride(2, 'Yonas', 'DRIVER_EN_ROUTE'), ride(3, 'Selam', 'ARRIVED')];
 beforeEach(() => {
   jest.clearAllMocks(); mockVisible = true;
+  mockRole = 'ROLE_GUARDIAN';
+  mockPermissions = ['GUARDIAN_PORTAL_TRIP_VIEW', 'GUARDIAN_PORTAL_LINKED_RIDER_VIEW', 'GUARDIAN_PORTAL_BILLING_VIEW'];
   jest.mocked(riderPortalApi.searchRides).mockImplementation(async params => ({
     items: params?.status ? active.filter(item => item.status === params.status) : [],
     page: Number(params?.page ?? 0), totalPages: 1, totalElements: 1, size: 20,
@@ -26,6 +33,10 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); clients.splice(0).forEach(client => client.clear()); });
 function open(role?: 'rider') {
+  if (role === 'rider') {
+    mockRole = 'ROLE_RIDER';
+    mockPermissions = ['RIDER_PORTAL_TRIP_VIEW', 'RIDER_PORTAL_ARRIVAL_CONFIRM'];
+  }
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   clients.push(client);
   return render(<QueryClientProvider client={client}>{role ? <PassengerTripHomeScreen role={role} /> : <GuardianHomeScreen />}</QueryClientProvider>);
@@ -69,6 +80,12 @@ it('offers retry rather than an empty-state claim when active rides fail to load
 });
 it('does not query rides while the guardian home screen is out of view', async () => {
   mockVisible = false;
+  open();
+  await act(async () => {});
+  expect(riderPortalApi.searchRides).not.toHaveBeenCalled();
+});
+it('does not issue protected trip queries when effective permission is absent', async () => {
+  mockPermissions = ['GUARDIAN_PORTAL_LINKED_RIDER_VIEW'];
   open();
   await act(async () => {});
   expect(riderPortalApi.searchRides).not.toHaveBeenCalled();

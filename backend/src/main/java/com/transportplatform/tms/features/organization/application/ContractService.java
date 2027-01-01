@@ -13,6 +13,8 @@ import com.transportplatform.tms.features.organization.domain.ContractStatus;
 import com.transportplatform.tms.features.organization.domain.ContractType;
 import com.transportplatform.tms.features.organization.domain.Organization;
 import com.transportplatform.tms.features.organization.domain.OrganizationStatus;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
@@ -33,6 +35,7 @@ public class ContractService {
     private final ContractCodeGenerator contractCodeGenerator;
     private final AuditLogService auditLogService;
     private final Clock clock;
+    private final TransactionalStaffAuthorizationService transactionalAuthorizationService;
 
     public ContractService(ContractRepository contractRepository,
             OrganizationAccessService organizationAccessService,
@@ -40,7 +43,8 @@ public class ContractService {
             ContractMapper contractMapper,
             ContractCodeGenerator contractCodeGenerator,
             AuditLogService auditLogService,
-            Clock clock) {
+            Clock clock,
+            TransactionalStaffAuthorizationService transactionalAuthorizationService) {
         this.contractRepository = contractRepository;
         this.organizationAccessService = organizationAccessService;
         this.organizationValidationService = organizationValidationService;
@@ -48,6 +52,7 @@ public class ContractService {
         this.contractCodeGenerator = contractCodeGenerator;
         this.auditLogService = auditLogService;
         this.clock = clock;
+        this.transactionalAuthorizationService = transactionalAuthorizationService;
     }
 
     @Transactional(readOnly = true)
@@ -111,6 +116,7 @@ public class ContractService {
 
     @Transactional
     public ContractResponse activateCompanyContract(Long contractId) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.CONTRACT_APPROVE);
         Contract contract = organizationAccessService.findContractForCompanyScope(contractId);
         ContractStatusWorkflow.ensureCanActivate(contract, LocalDate.now(clock));
         if (contract.getOrganization().getStatus() == OrganizationStatus.INACTIVE) {
@@ -131,6 +137,7 @@ public class ContractService {
 
     @Transactional
     public ContractResponse terminateCompanyContract(Long contractId) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.CONTRACT_TERMINATE);
         Contract contract = organizationAccessService.findContractForCompanyScope(contractId);
         ContractStatusWorkflow.ensureCanTerminate(contract, LocalDate.now(clock));
         return updateStatus(contract, ContractStatus.TERMINATED, "TERMINATED",

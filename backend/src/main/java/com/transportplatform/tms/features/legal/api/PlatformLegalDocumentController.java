@@ -16,7 +16,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/platform/legal-documents")
-@PreAuthorize("hasRole('PLATFORM_ADMIN')")
 public class PlatformLegalDocumentController {
     private final LegalDocumentPublishingService service;
     private final CurrentAuthenticatedUserService currentUser;
@@ -28,17 +27,20 @@ public class PlatformLegalDocumentController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAuthority('PERMISSION_PLATFORM_LEGAL_DOCUMENT_VIEW') and authentication.principal.tenantId() == null")
     public ApiResponse<List<LegalDocumentAdminResponse>> documents() {
         return ApiResponse.success(service.documents());
     }
 
     @PutMapping("/{documentId}/draft")
+    @PreAuthorize("hasAuthority('PERMISSION_PLATFORM_LEGAL_DOCUMENT_UPDATE') and authentication.principal.tenantId() == null")
     public ApiResponse<LegalDocumentAdminResponse> saveDraft(
             @PathVariable String documentId, @Valid @RequestBody LegalDocumentDraftRequest request) {
         return ApiResponse.success(service.saveDraft(documentId, request, currentUser.requireCurrentUser().id()));
     }
 
     @PostMapping("/{documentId}/publish")
+    @PreAuthorize("hasAuthority('PERMISSION_PLATFORM_LEGAL_DOCUMENT_PUBLISH') and authentication.principal.tenantId() == null")
     public ApiResponse<LegalDocumentAdminResponse> publish(
             @PathVariable String documentId, @Valid @RequestBody PublishLegalDocumentRequest request) {
         return ApiResponse.success(service.publish(documentId, request, currentUser.requireCurrentUser().id()));

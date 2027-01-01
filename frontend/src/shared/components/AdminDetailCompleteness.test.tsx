@@ -1,4 +1,32 @@
-vi.mock("../../features/auth/context/AuthContext", () => ({ useAuth: () => ({ hasRole: () => true }) }));
+const auth = vi.hoisted(() => ({
+  permissions: [
+    "RIDE_VIEW",
+    "RIDE_UPDATE",
+    "RIDE_CANCEL",
+    "RIDE_COMPLETE",
+    "RIDE_ASSIGN",
+    "DISPATCH_BOARD_VIEW",
+    "DISPATCH_ASSIGN",
+    "DISPATCH_REASSIGN",
+    "DRIVER_VIEW",
+    "VEHICLE_VIEW",
+    "RIDER_VIEW",
+  ],
+}));
+vi.mock("../../features/auth/context/AuthContext", () => ({
+  useAuth: () => ({
+    hasRole: () => true,
+    hasPermission: (permission: string) => auth.permissions.includes(permission),
+    session: {
+      identity: {
+        id: 1,
+        tenantId: "tenant-a",
+        roles: ["ROLE_TENANT_ADMIN"],
+        effectivePermissions: auth.permissions,
+      },
+    },
+  }),
+}));
 // Verified-stop requests are covered by TripEvidencePanel.test.tsx.
 vi.mock('../../features/rides/pages/TripEvidencePanel', () => ({ TripEvidencePanel: () => null }));
 import { vehiclesApi } from "../../features/vehicles/api/vehiclesApi";

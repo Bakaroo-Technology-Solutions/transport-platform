@@ -17,6 +17,8 @@ import com.transportplatform.tms.features.saas.domain.TenantSubscriptionReposito
 import com.transportplatform.tms.features.saas.domain.TenantSubscriptionStatus;
 import com.transportplatform.tms.features.tenant.domain.Tenant;
 import com.transportplatform.tms.features.tenant.domain.TenantRepository;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -45,17 +47,20 @@ public class TenantSubscriptionService {
     private final TenantRepository tenantRepository;
     private final TenantSubscriptionMapper tenantSubscriptionMapper;
     private final AuditLogService auditLogService;
+    private final TransactionalStaffAuthorizationService transactionalAuthorization;
 
     public TenantSubscriptionService(TenantSubscriptionRepository tenantSubscriptionRepository,
             SubscriptionPlanRepository subscriptionPlanRepository,
             TenantRepository tenantRepository,
             TenantSubscriptionMapper tenantSubscriptionMapper,
-            AuditLogService auditLogService) {
+            AuditLogService auditLogService,
+            TransactionalStaffAuthorizationService transactionalAuthorization) {
         this.tenantSubscriptionRepository = tenantSubscriptionRepository;
         this.subscriptionPlanRepository = subscriptionPlanRepository;
         this.tenantRepository = tenantRepository;
         this.tenantSubscriptionMapper = tenantSubscriptionMapper;
         this.auditLogService = auditLogService;
+        this.transactionalAuthorization = transactionalAuthorization;
     }
 
     @Transactional(readOnly = true)
@@ -90,6 +95,7 @@ public class TenantSubscriptionService {
 
     @Transactional
     public TenantSubscriptionDetailResponse create(TenantSubscriptionUpsertRequest request) {
+        requirePlatformPermission(TransportPermission.TENANT_SUBSCRIPTION_ACTIVATE);
         entitlements.lockTenant(request.tenantId());
         Tenant tenant = findTenant(request.tenantId());
         SubscriptionPlan subscriptionPlan = findActiveOrInactivePlan(request.subscriptionPlanId());
@@ -112,6 +118,7 @@ public class TenantSubscriptionService {
 
     @Transactional
     public TenantSubscriptionDetailResponse update(Long tenantSubscriptionId, TenantSubscriptionUpsertRequest request) {
+        requirePlatformPermission(TransportPermission.TENANT_SUBSCRIPTION_UPDATE);
         TenantSubscription subscription = lockForChange(tenantSubscriptionId);
         if (!subscription.getTenant().getId().equals(request.tenantId())) {
             throw new ApiException(ErrorCode.VALIDATION_FAILED, HttpStatus.BAD_REQUEST, "A subscription cannot be moved to a different tenant. Create a new subscription instead.");
@@ -141,6 +148,7 @@ public class TenantSubscriptionService {
 
     @Transactional
     public TenantSubscriptionDetailResponse activate(Long tenantSubscriptionId) {
+        requirePlatformPermission(TransportPermission.TENANT_SUBSCRIPTION_ACTIVATE);
         TenantSubscription subscription = lockForChange(tenantSubscriptionId);
         TenantSubscriptionStatusWorkflow.ensureCanActivate(subscription.getStatus());
         if (hasOtherCurrent(subscription.getTenant().getId(), subscription.getId())) {
@@ -164,6 +172,7 @@ public class TenantSubscriptionService {
 
     @Transactional
     public TenantSubscriptionDetailResponse suspend(Long tenantSubscriptionId) {
+        requirePlatformPermission(TransportPermission.TENANT_SUBSCRIPTION_SUSPEND);
         TenantSubscription subscription = lockForChange(tenantSubscriptionId);
         TenantSubscriptionStatusWorkflow.ensureCanSuspend(subscription.getStatus());
         Object oldSnapshot = snapshot(subscription);
@@ -176,6 +185,7 @@ public class TenantSubscriptionService {
 
     @Transactional
     public TenantSubscriptionDetailResponse cancel(Long tenantSubscriptionId) {
+        requirePlatformPermission(TransportPermission.TENANT_SUBSCRIPTION_CANCEL);
         TenantSubscription subscription = lockForChange(tenantSubscriptionId);
         TenantSubscriptionStatusWorkflow.ensureCanCancel(subscription.getStatus());
         Object oldSnapshot = snapshot(subscription);
@@ -202,6 +212,13 @@ public class TenantSubscriptionService {
         if (tenants.isEmpty()) throw new ApiException(ErrorCode.RESOURCE_NOT_FOUND, HttpStatus.NOT_FOUND, "Tenant subscription was not found.");
         entitlements.lockTenant(tenants.getFirst());
         return tenantSubscriptionRepository.lockById(id).orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, HttpStatus.NOT_FOUND, "Tenant subscription was not found."));
+    }
+
+    private void requirePlatformPermission(TransportPermission permission) {
+        if (transactionalAuthorization.requirePermission(permission).tenantId() != null) {
+            throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
+                    "Platform tenant-subscription permissions are required.");
+        }
     }
 
     private boolean hasOtherCurrent(String tenant, Long excludedId) {

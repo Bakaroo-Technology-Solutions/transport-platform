@@ -4,7 +4,7 @@ import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.exception.ErrorCode;
 import com.transportplatform.tms.common.security.AuthenticatedUser;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
-import com.transportplatform.tms.features.auth.domain.RoleName;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.notification.domain.Notification;
 import com.transportplatform.tms.features.notification.domain.NotificationRepository;
 import com.transportplatform.tms.features.notification.domain.NotificationTemplate;
@@ -38,15 +38,15 @@ public class NotificationAccessService {
         return user;
     }
 
-    public String requireCompanyAdminTenantId() {
+    public String requireCompanyAdminTenantId(TransportPermission permission) {
         AuthenticatedUser user = currentAuthenticatedUserService.requireCurrentUser();
-        boolean companyAdmin = user.getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals(RoleName.ROLE_TENANT_ADMIN.name()));
-        if (!companyAdmin || user.tenantId() == null || user.tenantId().isBlank()) {
+        boolean authorized = user.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("PERMISSION_" + permission.name()));
+        if (!authorized || user.tenantId() == null || user.tenantId().isBlank()) {
             throw new ApiException(
                     ErrorCode.FORBIDDEN,
                     HttpStatus.FORBIDDEN,
-                    "A company administrator account is required for notification template access.");
+                    "Notification permission is required for template access.");
         }
         return user.tenantId();
     }
@@ -60,8 +60,8 @@ public class NotificationAccessService {
                         "Notification was not found."));
     }
 
-    public NotificationTemplate findTemplateForCompanyScope(Long templateId) {
-        String tenantId = requireCompanyAdminTenantId();
+    public NotificationTemplate findTemplateForCompanyScope(Long templateId, TransportPermission permission) {
+        String tenantId = requireCompanyAdminTenantId(permission);
         return notificationTemplateRepository.findByIdAndTenantId(templateId, tenantId)
                 .orElseThrow(() -> new ApiException(
                         ErrorCode.RESOURCE_NOT_FOUND,

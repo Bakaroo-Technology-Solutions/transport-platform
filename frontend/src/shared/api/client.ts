@@ -10,10 +10,17 @@ import {
   buildCorrelationId,
   getCorrelationHeaderName,
 } from '../observability/correlationId';
+import type { AuthIdentity } from '../../features/auth/types';
 
-type ClientSession = { accessToken?: string; identity?: { id?: number; tenantId?: string | null; roles?: string[]; mustChangePassword?: boolean; mfaEnrollmentRequired?: boolean; subscriptionRecovery?: boolean } };
+type ClientSession = {
+  accessToken?: string;
+  identity?: Partial<Pick<AuthIdentity, "id" | "tenantId" | "roles" |
+    "effectivePermissions" | "mustChangePassword" | "mfaEnrollmentRequired" |
+    "subscriptionRecovery">>;
+};
 let currentSession: ClientSession | null = null;
 let sessionGeneration = 0;
+let permissionRefreshRequestedToken: string | null = null;
 export const SESSION_REFRESHED_EVENT = "transport.session-refreshed";
 export const LEGAL_CONSENT_REQUIRED_EVENT = "transport.legal-consent-required";
 
@@ -22,10 +29,15 @@ const MAX_RETRY_ATTEMPTS = 2;
 
 function sessionScope(session: ClientSession | null) {
   return JSON.stringify([session?.identity?.tenantId, session?.identity?.id,
-    session?.identity?.roles?.slice().sort(), session?.identity?.mustChangePassword, session?.identity?.mfaEnrollmentRequired, session?.identity?.subscriptionRecovery]);
+    session?.identity?.roles?.slice().sort(), session?.identity?.effectivePermissions?.slice().sort(),
+    session?.identity?.mustChangePassword, session?.identity?.mfaEnrollmentRequired,
+    session?.identity?.subscriptionRecovery]);
 }
 export function setApiSession(session: ClientSession | null) {
   if (!session || !currentSession || sessionScope(session) !== sessionScope(currentSession)) sessionGeneration++;
+  if (!session || session.accessToken !== currentSession?.accessToken) {
+    permissionRefreshRequestedToken = null;
+  }
   currentSession = session;
 }
 
@@ -62,10 +74,10 @@ async function refreshAccessToken() {
     refreshToken: string | null;
     tokenType: string;
     expiresInSeconds: number;
-    user: unknown;
+    user: AuthIdentity;
   }>(response.data);
   if (generation !== sessionGeneration) return null;
-  setApiSession({ accessToken: tokens.accessToken, identity: tokens.user as { tenantId?: string | null; roles?: string[]; mustChangePassword?: boolean; mfaEnrollmentRequired?: boolean; subscriptionRecovery?: boolean } });
+  setApiSession({ accessToken: tokens.accessToken, identity: tokens.user });
   window.dispatchEvent(new CustomEvent(SESSION_REFRESHED_EVENT, { detail: {
     accessToken: tokens.accessToken, tokenType: tokens.tokenType, expiresInSeconds: tokens.expiresInSeconds, identity: tokens.user,
   } }));
@@ -101,6 +113,31 @@ export function retryAfterDelay(value: unknown, now = Date.now()): number | null
   const seconds = /^\d+$/.test(text) ? Number(text) : NaN;
   const milliseconds = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(text) - now;
   return Number.isFinite(milliseconds) ? Math.max(0, milliseconds) : null;
+}
+
+function invalidateCurrentSession(
+  status: number,
+  authAction?: string,
+  originalRequest?: { url?: string },
+) {
+  if (!readSession()?.accessToken) return;
+  logClientEvent('warn', 'auth.session.invalidated', {
+    path: String(originalRequest?.url ?? ''),
+    status,
+    correlationId: undefined,
+  });
+  setApiSession(null);
+  persistAuthNotice({
+    reason: 'session-expired',
+    message: authAction === 'ENROLL_MFA'
+      ? 'Authenticator setup is required. Sign in again to set up your account.'
+      : authAction === 'CHANGE_PASSWORD'
+        ? 'A password change is required. Sign in again to continue.'
+        : 'Your session expired or is no longer valid. Sign in again to continue.',
+  });
+  window.dispatchEvent(
+    new CustomEvent(AUTH_SESSION_INVALIDATED_EVENT, { detail: { status } }),
+  );
 }
 
 async function delay(ms: number) {
@@ -188,6 +225,7 @@ apiClient.interceptors.response.use(
         const accessToken = await refreshPromise;
         if (accessToken) {
           originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+          originalRequest._sessionGeneration = sessionGeneration;
           return apiClient(originalRequest);
         }
       } catch {
@@ -209,25 +247,34 @@ apiClient.interceptors.response.use(
         await refreshPromise;
       } catch { /* Retain the billing recovery explanation; the next authenticated request can retry restoration. */ }
     }
+    if (
+      status === 403 &&
+      !authAction &&
+      originalRequest &&
+      !String(originalRequest.url ?? '').includes('/v1/auth/') &&
+      readSession()?.accessToken &&
+      permissionRefreshRequestedToken !== readSession()?.accessToken
+    ) {
+      permissionRefreshRequestedToken = readSession()?.accessToken ?? null;
+      try {
+        refreshPromise ??= refreshAccessToken().finally(() => {
+          refreshPromise = null;
+        });
+        await refreshPromise;
+      } catch (refreshError) {
+        const refreshStatus = (refreshError as { response?: { status?: number } })?.response?.status;
+        logClientEvent('warn', 'auth.permission.refresh.failed', {
+          path: String(originalRequest.url ?? ''),
+          status: refreshStatus,
+        });
+        if (refreshStatus === 401 || refreshStatus === 403) {
+          invalidateCurrentSession(refreshStatus, undefined, originalRequest);
+        }
+      }
+    }
     const setupRequired = status === 403 && ['ENROLL_MFA', 'CHANGE_PASSWORD'].includes(authAction);
     if ((status === 401 || setupRequired) && !isLoginRequest && readSession()?.accessToken) {
-      logClientEvent('warn', 'auth.session.invalidated', {
-        path: String(originalRequest?.url ?? ''),
-        status,
-        correlationId:
-          originalRequest?.headers?.[getCorrelationHeaderName()] ??
-          error?.response?.headers?.[getCorrelationHeaderName().toLowerCase()],
-      });
-      setApiSession(null);
-      persistAuthNotice({
-        reason: 'session-expired',
-        message: authAction === 'ENROLL_MFA' ? 'Authenticator setup is required. Sign in again to set up your account.' : authAction === 'CHANGE_PASSWORD' ? 'A password change is required. Sign in again to continue.' : 'Your session expired or is no longer valid. Sign in again to continue.',
-      });
-      window.dispatchEvent(
-        new CustomEvent(AUTH_SESSION_INVALIDATED_EVENT, {
-          detail: { status },
-        }),
-      );
+      invalidateCurrentSession(status, authAction, originalRequest);
     }
     return Promise.reject(error);
   },

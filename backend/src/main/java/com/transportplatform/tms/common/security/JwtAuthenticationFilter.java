@@ -4,6 +4,7 @@ import com.transportplatform.tms.common.tenant.TenantContext;
 import com.transportplatform.tms.features.auth.domain.AppUserRepository;
 import com.transportplatform.tms.features.tenant.domain.TenantRepository;
 import com.transportplatform.tms.features.tenant.domain.TenantStatus;
+import com.transportplatform.tms.features.role.application.EffectivePermissionService;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -11,6 +12,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
+import java.util.Set;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -27,16 +29,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final TenantRepository tenantRepository;
     private final AppUserRepository appUserRepository;
+    private final EffectivePermissionService effectivePermissionService;
     private final com.transportplatform.tms.common.tenant.TenantProperties tenantProperties;
     private final RestAccessDeniedHandler deniedHandler;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public JwtAuthenticationFilter(JwtService jwtService,
             TenantRepository tenantRepository,
             AppUserRepository appUserRepository,
+            EffectivePermissionService effectivePermissionService,
             com.transportplatform.tms.common.tenant.TenantProperties tenantProperties, RestAccessDeniedHandler deniedHandler) {
         this.jwtService = jwtService;
         this.tenantRepository = tenantRepository;
         this.appUserRepository = appUserRepository;
+        this.effectivePermissionService = effectivePermissionService;
         this.tenantProperties = tenantProperties; this.deniedHandler = deniedHandler;
     }
 
@@ -78,9 +84,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 filterChain.doFilter(request, response);
                 return;
             }
-            boolean platformAccount = storedUser.getRoles().contains(com.transportplatform.tms.features.auth.domain.RoleName.ROLE_PLATFORM_ADMIN);
-            if ((platformAccount && (StringUtils.hasText(storedUser.getTenantId()) || storedUser.getRoles().size() != 1))
-                    || (!platformAccount && !StringUtils.hasText(storedUser.getTenantId()))) {
+            Set<String> effectivePermissionKeys = effectivePermissionService.resolvePermissionKeys(
+                    storedUser.getId(), storedUser.getTenantId());
+            boolean platformRole = storedUser.getRoles()
+                    .contains(com.transportplatform.tms.features.auth.domain.RoleName.ROLE_PLATFORM_ADMIN);
+            boolean platformPermissionAccount = storedUser.getTenantId() == null
+                    && effectivePermissionKeys.contains("PLATFORM_TENANT_VIEW");
+            if ((platformRole && (StringUtils.hasText(storedUser.getTenantId()) || storedUser.getRoles().size() != 1))
+                    || (!platformRole && !platformPermissionAccount && !StringUtils.hasText(storedUser.getTenantId()))) {
                 SecurityContextHolder.clearContext(); filterChain.doFilter(request, response); return;
             }
             if (claims.tenantId() != null && !claims.tenantId().isBlank()
@@ -98,6 +109,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 deniedHandler.handle(request, response, new org.springframework.security.access.AccessDeniedException("Tenant mismatch"));
                 return;
             }
+            List<SimpleGrantedAuthority> authorities = new java.util.ArrayList<>(storedUser.getRoles().stream()
+                    .map(role -> new SimpleGrantedAuthority(role.name()))
+                    .toList());
+            effectivePermissionKeys.stream()
+                    .map(permissionKey -> new SimpleGrantedAuthority("PERMISSION_" + permissionKey))
+                    .forEach(authorities::add);
             AuthenticatedUser user = new AuthenticatedUser(
                     claims.userId(),
                     storedUser.getTenantId(),
@@ -108,7 +125,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     true,
                     true,
                     storedUser.isMustChangePassword(),
-                    storedUser.getRoles().stream().map(role -> new SimpleGrantedAuthority(role.name())).toList(), storedUser.getSecurityVersion());
+                    authorities, storedUser.getSecurityVersion());
             UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(user, null,
                     List.copyOf(user.getAuthorities()));
             SecurityContextHolder.getContext().setAuthentication(authentication);

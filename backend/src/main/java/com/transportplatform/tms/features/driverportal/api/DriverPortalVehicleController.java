@@ -10,6 +10,6 @@ public class DriverPortalVehicleController {
     private final DriverPortalVehicleService service;
     public DriverPortalVehicleController(DriverPortalVehicleService service) { this.service=service; }
     @GetMapping("/portal/driver/vehicles")
-    @PreAuthorize("hasRole('DRIVER')")
+    @PreAuthorize("hasRole('DRIVER') and hasAuthority('PERMISSION_DRIVER_PORTAL_VEHICLE_VIEW')")
     public ApiResponse<List<DriverPortalVehicleResponse>> list() { return ApiResponse.success(service.listMyVehicles()); }
 }

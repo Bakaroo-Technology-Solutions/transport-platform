@@ -7,7 +7,7 @@ import { logClientEvent } from '@utils/clientTelemetry';
 const mockRouter = { navigate: jest.fn() };
 const mockSession = { identity: { id: 7, tenantId: 'tenant-a', mustChangePassword: false, roles: ['ROLE_GUARDIAN'] } };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
-jest.mock('@auth/AuthContext', () => ({ useAuth: () => ({ session: mockSession }) }));
+jest.mock('@auth/AuthContext', () => ({ useAuth: () => ({ session: mockSession, hasPermission: () => true }) }));
 jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: jest.fn() }) }));
 jest.mock('expo-device', () => ({ isDevice: true }));
 jest.mock('expo-constants', () => ({ __esModule: true, default: { easConfig: { projectId: 'test-project' } } }));

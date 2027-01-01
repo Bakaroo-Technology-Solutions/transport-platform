@@ -22,6 +22,10 @@ import com.transportplatform.tms.features.rider.domain.GuardianRepository;
 import com.transportplatform.tms.features.organization.domain.OrganizationContactRepository;
 import com.transportplatform.tms.features.user.api.response.PortalSubjectOptionResponse;
 import com.transportplatform.tms.features.tenant.domain.TenantRepository;
+import com.transportplatform.tms.features.role.application.StaffRbacService;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
+import com.transportplatform.tms.features.role.domain.RoleAssignmentReason;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.user.api.request.AdminResetPasswordRequest;
 import com.transportplatform.tms.features.user.api.request.UserUpsertRequest;
 import com.transportplatform.tms.features.user.api.response.UserResponse;
@@ -61,6 +65,8 @@ public class UserManagementService {
     private final OrganizationContactRepository organizationContactRepository;
     private final AuthSessionService authSessionService;
     private final Clock clock;
+    private final StaffRbacService staffRbacService;
+    private final TransactionalStaffAuthorizationService transactionalAuthorization;
 
     public UserManagementService(AppUserRepository appUserRepository,
             TenantRepository tenantRepository,
@@ -75,7 +81,9 @@ public class UserManagementService {
             GuardianRepository guardianRepository,
             OrganizationContactRepository organizationContactRepository,
             AuthSessionService authSessionService,
-            Clock clock) {
+            Clock clock,
+            StaffRbacService staffRbacService,
+            TransactionalStaffAuthorizationService transactionalAuthorization) {
         this.appUserRepository = appUserRepository;
         this.tenantRepository = tenantRepository;
         this.passwordEncoder = passwordEncoder;
@@ -90,11 +98,13 @@ public class UserManagementService {
         this.organizationContactRepository = organizationContactRepository;
         this.authSessionService = authSessionService;
         this.clock = clock;
+        this.staffRbacService = staffRbacService;
+        this.transactionalAuthorization = transactionalAuthorization;
     }
 
     @Transactional(readOnly = true)
     public List<PortalSubjectOptionResponse> listCompanyPortalSubjects(PortalSubjectType type, String keyword) {
-        String tenantId = requireCompanyAdminTenantId();
+        String tenantId = requireCompanyAdminTenantId(TransportPermission.USER_VIEW);
         Set<Long> linkedIds = portalUserScopeRepository.findAllByTenantIdAndPortalSubjectType(tenantId, type).stream()
                 .map(scope -> scope.getPortalSubjectId())
                 .collect(java.util.stream.Collectors.toSet());
@@ -156,7 +166,7 @@ public class UserManagementService {
             RoleName role,
             int page,
             int size) {
-        requireRole(RoleName.ROLE_PLATFORM_ADMIN);
+        requirePlatformPermission(TransportPermission.PLATFORM_USER_VIEW);
         Specification<AppUser> specification = Specification.allOf(
                 UserSpecifications.keyword(keyword),
                 UserSpecifications.tenantId(tenantId),
@@ -172,7 +182,7 @@ public class UserManagementService {
             RoleName role,
             int page,
             int size) {
-        String tenantId = requireCompanyAdminTenantId();
+        String tenantId = requireCompanyAdminTenantId(TransportPermission.USER_VIEW);
         Specification<AppUser> specification = Specification.allOf(
                 UserSpecifications.keyword(keyword),
                 UserSpecifications.tenantId(tenantId),
@@ -184,23 +194,26 @@ public class UserManagementService {
 
     @Transactional(readOnly = true)
     public UserResponse getPlatformUser(Long userId) {
-        requireRole(RoleName.ROLE_PLATFORM_ADMIN);
+        requirePlatformPermission(TransportPermission.PLATFORM_USER_VIEW);
         return toResponse(findUser(userId));
     }
 
     @Transactional(readOnly = true)
     public UserResponse getCompanyUser(Long userId) {
-        AppUser user = findUserForCompanyScope(userId);
+        AppUser user = findUserForCompanyScope(userId, TransportPermission.USER_VIEW);
         return toResponse(user);
     }
 
     @Transactional
     public UserResponse createPlatformUser(UserUpsertRequest request) {
-        requireRole(RoleName.ROLE_PLATFORM_ADMIN);
+        requirePlatformWritePermission(TransportPermission.PLATFORM_USER_CREATE);
+        requirePlatformWritePermission(TransportPermission.PLATFORM_USER_ASSIGN_ROLE);
         AppUser user = new AppUser();
         applyUserValues(user, request, AdminScope.PLATFORM, true);
         if (user.getTenantId() != null) entitlements.requireCapacity(user.getTenantId(), com.transportplatform.tms.features.saas.application.TenantEntitlementService.Resource.USERS);
         AppUser saved = appUserRepository.save(user);
+        staffRbacService.synchronizeLegacyRoles(saved,
+                currentAuthenticatedUserService.requireCurrentUser().id(), RoleAssignmentReason.RESPONSIBILITY_CHANGE);
         syncPortalScope(saved, request, true);
         recordUserCreated(saved);
         return toResponse(saved);
@@ -208,11 +221,14 @@ public class UserManagementService {
 
     @Transactional
     public UserResponse createCompanyUser(UserUpsertRequest request) {
-        requireCompanyAdminTenantId();
+        requireCompanyWriteTenantId(TransportPermission.USER_CREATE);
+        requireCompanyWriteTenantId(TransportPermission.USER_ASSIGN_ROLE);
         AppUser user = new AppUser();
         applyUserValues(user, request, AdminScope.COMPANY, true);
         if (user.getTenantId() != null) entitlements.requireCapacity(user.getTenantId(), com.transportplatform.tms.features.saas.application.TenantEntitlementService.Resource.USERS);
         AppUser saved = appUserRepository.save(user);
+        staffRbacService.synchronizeLegacyRoles(saved,
+                currentAuthenticatedUserService.requireCurrentUser().id(), RoleAssignmentReason.RESPONSIBILITY_CHANGE);
         syncPortalScope(saved, request, true);
         recordUserCreated(saved);
         notificationEventService.publishCompanyUserCreated(saved);
@@ -221,12 +237,18 @@ public class UserManagementService {
 
     @Transactional
     public UserResponse updatePlatformUser(Long userId, UserUpsertRequest request) {
-        requireRole(RoleName.ROLE_PLATFORM_ADMIN);
+        requirePlatformWritePermission(TransportPermission.PLATFORM_USER_UPDATE);
         AppUser user = findUser(userId);
+        requirePlatformStatusPermission(request.status(), user.getStatus());
+        if (!user.getRoles().equals(new LinkedHashSet<>(request.roles()))) {
+            requirePlatformWritePermission(TransportPermission.PLATFORM_USER_ASSIGN_ROLE);
+        }
         var oldSnapshot = snapshot(user);
         Set<RoleName> previousRoles = new LinkedHashSet<>(user.getRoles());
         applyUserValues(user, request, AdminScope.PLATFORM, false);
         AppUser saved = appUserRepository.save(user);
+        staffRbacService.synchronizeLegacyRoles(saved,
+                currentAuthenticatedUserService.requireCurrentUser().id(), RoleAssignmentReason.JOB_ROLE_CHANGE);
         authSessionService.revokeAllForUser(saved.getId());
         syncPortalScope(saved, request, false);
         recordUserUpdated(saved, oldSnapshot, previousRoles);
@@ -235,11 +257,18 @@ public class UserManagementService {
 
     @Transactional
     public UserResponse updateCompanyUser(Long userId, UserUpsertRequest request) {
-        AppUser user = findUserForCompanyScope(userId);
+        requireCompanyWriteTenantId(TransportPermission.USER_UPDATE);
+        AppUser user = findUserForCompanyScope(userId, TransportPermission.USER_UPDATE);
+        requireCompanyStatusPermission(request.status(), user.getStatus());
+        if (!user.getRoles().equals(new LinkedHashSet<>(request.roles()))) {
+            requireCompanyWriteTenantId(TransportPermission.USER_ASSIGN_ROLE);
+        }
         var oldSnapshot = snapshot(user);
         Set<RoleName> previousRoles = new LinkedHashSet<>(user.getRoles());
         applyUserValues(user, request, AdminScope.COMPANY, false);
         AppUser saved = appUserRepository.save(user);
+        staffRbacService.synchronizeLegacyRoles(saved,
+                currentAuthenticatedUserService.requireCurrentUser().id(), RoleAssignmentReason.JOB_ROLE_CHANGE);
         authSessionService.revokeAllForUser(saved.getId());
         syncPortalScope(saved, request, false);
         recordUserUpdated(saved, oldSnapshot, previousRoles);
@@ -248,20 +277,20 @@ public class UserManagementService {
 
     @Transactional
     public UserResponse resetPlatformUserPassword(Long userId, AdminResetPasswordRequest request) {
-        requireRole(RoleName.ROLE_PLATFORM_ADMIN);
-        AppUser user = findUser(userId);
-        return resetUserPassword(user, request.password());
+        requirePlatformWritePermission(TransportPermission.PLATFORM_USER_RESET_PASSWORD);
+        return resetUserPassword(findUser(userId), request.password());
     }
 
     @Transactional
     public UserResponse resetCompanyUserPassword(Long userId, AdminResetPasswordRequest request) {
-        AppUser user = findUserForCompanyScope(userId);
-        return resetUserPassword(user, request.password());
+        requireCompanyWriteTenantId(TransportPermission.USER_RESET_PASSWORD);
+        return resetUserPassword(findUserForCompanyScope(userId, TransportPermission.USER_RESET_PASSWORD),
+                request.password());
     }
 
     @Transactional
     public UserResponse activatePlatformUser(Long userId) {
-        requireRole(RoleName.ROLE_PLATFORM_ADMIN);
+        requirePlatformWritePermission(TransportPermission.PLATFORM_USER_UPDATE);
         AppUser user = findUser(userId);
         UserStatusWorkflow.ensureCanActivate(user.getStatus());
         return updateStatus(user, UserStatus.ACTIVE);
@@ -269,7 +298,7 @@ public class UserManagementService {
 
     @Transactional
     public UserResponse suspendPlatformUser(Long userId) {
-        requireRole(RoleName.ROLE_PLATFORM_ADMIN);
+        requirePlatformWritePermission(TransportPermission.PLATFORM_USER_SUSPEND);
         AppUser user = findUser(userId);
         UserStatusWorkflow.ensureCanSuspend(user.getStatus());
         return updateStatus(user, UserStatus.SUSPENDED);
@@ -277,7 +306,7 @@ public class UserManagementService {
 
     @Transactional
     public UserResponse deactivatePlatformUser(Long userId) {
-        requireRole(RoleName.ROLE_PLATFORM_ADMIN);
+        requirePlatformWritePermission(TransportPermission.PLATFORM_USER_DEACTIVATE);
         AppUser user = findUser(userId);
         UserStatusWorkflow.ensureCanDeactivate(user.getStatus());
         return updateStatus(user, UserStatus.DEACTIVATED);
@@ -285,21 +314,24 @@ public class UserManagementService {
 
     @Transactional
     public UserResponse activateCompanyUser(Long userId) {
-        AppUser user = findUserForCompanyScope(userId);
+        requireCompanyWriteTenantId(TransportPermission.USER_REACTIVATE);
+        AppUser user = findUserForCompanyScope(userId, TransportPermission.USER_REACTIVATE);
         UserStatusWorkflow.ensureCanActivate(user.getStatus());
         return updateStatus(user, UserStatus.ACTIVE);
     }
 
     @Transactional
     public UserResponse suspendCompanyUser(Long userId) {
-        AppUser user = findUserForCompanyScope(userId);
+        requireCompanyWriteTenantId(TransportPermission.USER_SUSPEND);
+        AppUser user = findUserForCompanyScope(userId, TransportPermission.USER_SUSPEND);
         UserStatusWorkflow.ensureCanSuspend(user.getStatus());
         return updateStatus(user, UserStatus.SUSPENDED);
     }
 
     @Transactional
     public UserResponse deactivateCompanyUser(Long userId) {
-        AppUser user = findUserForCompanyScope(userId);
+        requireCompanyWriteTenantId(TransportPermission.USER_DEACTIVATE);
+        AppUser user = findUserForCompanyScope(userId, TransportPermission.USER_DEACTIVATE);
         UserStatusWorkflow.ensureCanDeactivate(user.getStatus());
         return updateStatus(user, UserStatus.DEACTIVATED);
     }
@@ -410,7 +442,9 @@ public class UserManagementService {
                 "An administrator reset the user's password.",
                 null,
                 Map.of("userId", saved.getId(), "email", saved.getEmail(), "mustChangePassword", true)));
-        notificationEventService.publishCompanyUserCreated(saved);
+        if (saved.getTenantId() != null) {
+            notificationEventService.publishCompanyUserCreated(saved);
+        }
         return toResponse(saved);
     }
 
@@ -512,7 +546,7 @@ public class UserManagementService {
 
     private String resolveTenantId(AdminScope scope, String requestedTenantId) {
         if (scope == AdminScope.COMPANY) {
-            return requireCompanyAdminTenantId();
+            return currentAuthenticatedUserService.requireCurrentUser().tenantId();
         }
 
         String normalizedTenantId = normalizeTenantId(requestedTenantId);
@@ -533,15 +567,15 @@ public class UserManagementService {
                         "The requested user could not be found."));
     }
 
-    private AppUser findUserForCompanyScope(Long userId) {
-        String tenantId = requireCompanyAdminTenantId();
+    private AppUser findUserForCompanyScope(Long userId, TransportPermission permission) {
+        String tenantId = requireCompanyAdminTenantId(permission);
         return appUserRepository.findByIdAndTenantId(userId, tenantId)
                 .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, HttpStatus.NOT_FOUND,
                         "The requested user could not be found."));
     }
 
-    private String requireCompanyAdminTenantId() {
-        AuthenticatedUser user = requireRole(RoleName.ROLE_TENANT_ADMIN);
+    private String requireCompanyAdminTenantId(TransportPermission permission) {
+        AuthenticatedUser user = requirePermission(permission);
         if (user.tenantId() == null || user.tenantId().isBlank()) {
             throw new ApiException(
                     ErrorCode.FORBIDDEN,
@@ -551,15 +585,64 @@ public class UserManagementService {
         return user.tenantId();
     }
 
-    private AuthenticatedUser requireRole(RoleName roleName) {
+    private AuthenticatedUser requirePlatformPermission(TransportPermission permission) {
+        AuthenticatedUser user = requirePermission(permission);
+        if (user.tenantId() != null) {
+            throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
+                    "Platform-scope account access is required.");
+        }
+        return user;
+    }
+
+    private void requirePlatformStatusPermission(UserStatus requested, UserStatus current) {
+        if (requested == null || requested == current) return;
+        if (requested == UserStatus.SUSPENDED) {
+            requirePlatformWritePermission(TransportPermission.PLATFORM_USER_SUSPEND);
+        } else if (requested == UserStatus.DEACTIVATED) {
+            requirePlatformWritePermission(TransportPermission.PLATFORM_USER_DEACTIVATE);
+        } else {
+            requirePlatformWritePermission(TransportPermission.PLATFORM_USER_UPDATE);
+        }
+    }
+
+    private void requireCompanyStatusPermission(UserStatus requested, UserStatus current) {
+        if (requested == null || requested == current) return;
+        if (requested == UserStatus.SUSPENDED) {
+            requireCompanyWriteTenantId(TransportPermission.USER_SUSPEND);
+        } else if (requested == UserStatus.DEACTIVATED) {
+            requireCompanyWriteTenantId(TransportPermission.USER_DEACTIVATE);
+        } else {
+            requireCompanyWriteTenantId(TransportPermission.USER_REACTIVATE);
+        }
+    }
+
+    private AuthenticatedUser requirePermission(TransportPermission permission) {
         AuthenticatedUser user = currentAuthenticatedUserService.requireCurrentUser();
-        boolean hasRole = user.getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals(roleName.name()));
-        if (!hasRole) {
+        boolean hasPermission = user.getAuthorities().stream().anyMatch(authority ->
+                authority.getAuthority().equals("PERMISSION_" + permission.name()));
+        if (!hasPermission) {
             throw new ApiException(
                     ErrorCode.FORBIDDEN,
                     HttpStatus.FORBIDDEN,
-                    "The current user does not have permission to perform this action.");
+                    "The current user does not have the permission required for this action.");
+        }
+        return user;
+    }
+
+    private String requireCompanyWriteTenantId(TransportPermission permission) {
+        AuthenticatedUser user = transactionalAuthorization.requirePermission(permission);
+        if (user.tenantId() == null || user.tenantId().isBlank()) {
+            throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
+                    "A tenant-scoped user-management permission is required.");
+        }
+        return user.tenantId();
+    }
+
+    private AuthenticatedUser requirePlatformWritePermission(TransportPermission permission) {
+        AuthenticatedUser user = transactionalAuthorization.requirePermission(permission);
+        if (user.tenantId() != null) {
+            throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
+                    "A platform user-management permission is required.");
         }
         return user;
     }

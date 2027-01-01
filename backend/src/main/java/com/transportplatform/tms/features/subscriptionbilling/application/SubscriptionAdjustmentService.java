@@ -1,10 +1,11 @@
 package com.transportplatform.tms.features.subscriptionbilling.application;
 
 import com.transportplatform.tms.common.exception.*;
-import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
 import com.transportplatform.tms.common.privacy.PhiCipher;
 import com.transportplatform.tms.features.audit.application.*;
 import com.transportplatform.tms.features.billing.application.FinancialRequestService;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.subscriptionbilling.api.SubscriptionBillingRecords.*;
 import java.math.BigDecimal;
 import java.sql.Statement;
@@ -17,17 +18,20 @@ import org.springframework.transaction.annotation.*;
 
 @Service
 public class SubscriptionAdjustmentService {
-    private final JdbcTemplate db;private final CurrentAuthenticatedUserService users;private final FinancialRequestService requests;
+    private final JdbcTemplate db;private final FinancialRequestService requests;
     private final SubscriptionBillingService billing;private final AuditLogService audit;private final PhiCipher privacy;
-    public SubscriptionAdjustmentService(JdbcTemplate db,CurrentAuthenticatedUserService users,FinancialRequestService requests,
-            SubscriptionBillingService billing,AuditLogService audit,PhiCipher privacy) {
-        this.db=db;this.users=users;this.requests=requests;this.billing=billing;this.audit=audit;this.privacy=privacy;
+    private final TransactionalStaffAuthorizationService transactionalAuthorization;
+    public SubscriptionAdjustmentService(JdbcTemplate db,FinancialRequestService requests,
+            SubscriptionBillingService billing,AuditLogService audit,PhiCipher privacy,
+            TransactionalStaffAuthorizationService transactionalAuthorization) {
+        this.db=db;this.requests=requests;this.billing=billing;this.audit=audit;this.privacy=privacy;
+        this.transactionalAuthorization=transactionalAuthorization;
     }
     @Transactional(isolation=Isolation.READ_COMMITTED)
     public InvoiceDetail adjust(long invoiceId,AdjustmentRequest request,String key) {
-        var user=users.requireCurrentUser();
-        if(user.getAuthorities().stream().noneMatch(a->a.getAuthority().equals("ROLE_PLATFORM_ADMIN")))
-            throw new ApiException(ErrorCode.FORBIDDEN,HttpStatus.FORBIDDEN,"A platform administrator is required.");
+        var user=transactionalAuthorization.requirePermission(TransportPermission.SUBSCRIPTION_BILLING_INVOICE_ADJUST);
+        if(user.tenantId()!=null)
+            throw new ApiException(ErrorCode.FORBIDDEN,HttpStatus.FORBIDDEN,"Platform subscription invoice adjustment permission is required.");
         String tenant=billing.invoice(invoiceId,null).tenantId();
         requests.execute(tenant,key,"SUBSCRIPTION_ADJUSTMENT",List.of(invoiceId,request),()->{
             db.queryForList("SELECT id FROM platform_subscription_invoices WHERE id=? AND tenant_id=? FOR UPDATE",invoiceId,tenant);

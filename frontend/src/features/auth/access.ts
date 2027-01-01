@@ -20,6 +20,55 @@ const canonicalRoleAliases: Record<string, string[]> = {
   ROLE_VIEWER: ["ROLE_VIEWER", "VIEWER"],
 };
 
+export const PLATFORM_WORKSPACE_PERMISSIONS = [
+  "PLATFORM_DASHBOARD_VIEW",
+  "PLATFORM_TENANT_VIEW",
+  "COMPANY_APPLICATION_VIEW",
+  "PLATFORM_USER_VIEW",
+  "ROLE_VIEW",
+  "SUBSCRIPTION_PLAN_VIEW",
+  "PRIVACY_RETENTION_VIEW",
+  "PLATFORM_LEGAL_DOCUMENT_VIEW",
+  "SUBSCRIPTION_BILLING_VIEW",
+  "TENANT_SUBSCRIPTION_VIEW",
+  "FEATURE_FLAG_VIEW",
+  "AUDIT_LOG_VIEW",
+  "PLATFORM_TRANSPORT_COMPLIANCE_VIEW",
+  "NOTIFICATION_DELIVERY_HEALTH_VIEW",
+] as const;
+
+export const COMPANY_WORKSPACE_PERMISSIONS = [
+  "DASHBOARD_VIEW",
+  "NOTIFICATION_VIEW",
+  "RIDER_VIEW",
+  "GUARDIAN_VIEW",
+  "DRIVER_VIEW",
+  "VEHICLE_VIEW",
+  "RIDE_VIEW",
+  "RECURRING_RIDE_VIEW",
+  "DISPATCH_BOARD_VIEW",
+  "ROUTE_VIEW",
+  "ORGANIZATION_VIEW",
+  "CONTRACT_VIEW",
+  "SERVICE_AREA_VIEW",
+  "PRICING_RULE_VIEW",
+  "SUBSCRIPTION_BILLING_VIEW",
+  "INVOICE_VIEW",
+  "PAYMENT_VIEW",
+  "DRIVER_EARNINGS_VIEW",
+  "RECEIVABLES_VIEW",
+  "USER_VIEW",
+  "ROLE_VIEW",
+  "NOTIFICATION_TEMPLATE_VIEW",
+  "COMPLIANCE_VIEW",
+  "TENANT_TRANSPORT_COMPLIANCE_VIEW",
+  "INCIDENT_VIEW",
+  "REPORT_VIEW",
+  "PRIVACY_RETENTION_VIEW",
+  "COMPANY_SETTINGS_VIEW",
+  "AUDIT_LOG_VIEW",
+] as const;
+
 const privateScopeRoots: Record<PrivateAppScope, string> = {
   platform: "/platform",
   company: "/company",
@@ -95,12 +144,30 @@ export function hasAnyRole(session: AuthSession | null, roles: string[]) {
   return roles.some((role) => hasRole(session, role));
 }
 
+export function hasPermission(session: AuthSession | null, permission: string) {
+  return session?.identity.effectivePermissions.includes(permission) ?? false;
+}
+
+export function hasAnyPermission(
+  session: AuthSession | null,
+  permissions: readonly string[],
+) {
+  return permissions.some((permission) => hasPermission(session, permission));
+}
+
+export function hasAllPermissions(
+  session: AuthSession | null,
+  permissions: readonly string[],
+) {
+  return permissions.every((permission) => hasPermission(session, permission));
+}
+
 export function isMobileOnlyAccount(session: AuthSession | null) {
   return hasAnyRole(session, ["ROLE_DRIVER", "ROLE_RIDER", "ROLE_GUARDIAN"]);
 }
 
 export function isPlatformAdmin(session: AuthSession | null) {
-  return hasRole(session, "ROLE_PLATFORM_ADMIN");
+  return session?.identity.tenantId === null && hasRole(session, "ROLE_PLATFORM_ADMIN");
 }
 
 export function isCompanyAdmin(session: AuthSession | null) {
@@ -122,10 +189,7 @@ export function isComplianceAdmin(session: AuthSession | null) {
 export function canAccessCompanyWorkspace(session: AuthSession | null) {
   return (
     hasTenantWorkspace(session) &&
-    (isCompanyAdmin(session) ||
-      isDispatcher(session) ||
-      isBillingAdmin(session) ||
-      isComplianceAdmin(session))
+    hasAnyPermission(session, COMPANY_WORKSPACE_PERMISSIONS)
   );
 }
 
@@ -178,14 +242,22 @@ export function canAccessScope(
   if (isMobileOnlyAccount(session)) return false;
   switch (scope) {
     case "platform":
-      return isPlatformAdmin(session);
+      return isPlatformAdmin(session) &&
+        hasAnyPermission(session, PLATFORM_WORKSPACE_PERMISSIONS);
     case "company":
       return canAccessCompanyWorkspace(session);
     case "driver":
     case "rider":
       return false;
     case "organization":
-      return isOrganizationPortalUser(session);
+      return isOrganizationPortalUser(session) &&
+        hasAnyPermission(session, [
+          "ORGANIZATION_PORTAL_TRIP_VIEW",
+          "ORGANIZATION_PORTAL_PROFILE_UPDATE",
+          "ORGANIZATION_PORTAL_CONTRACT_VIEW",
+          "ORGANIZATION_PORTAL_INVOICE_VIEW",
+          "ORGANIZATION_PORTAL_PAYMENT_VIEW",
+        ]);
     default:
       return false;
   }
@@ -195,25 +267,55 @@ export function getDefaultRoute(session: AuthSession | null) {
   if (isMobileOnlyAccount(session)) return "/unauthorized";
   if (session?.identity.mustChangePassword) return "/account/password";
   if (session?.identity.mfaEnrollmentRequired) return "/account/authenticator";
-  if (session?.identity.subscriptionRecovery) return "/company/subscription-billing";
+  if (
+    session?.identity.subscriptionRecovery &&
+    hasAllPermissions(session, [
+      "SUBSCRIPTION_BILLING_VIEW",
+      "SUBSCRIPTION_BILLING_INVOICE_VIEW",
+    ])
+  ) {
+    return "/company/subscription-billing";
+  }
   if (isPlatformAdmin(session)) {
-    return "/platform";
+    const platformRoutes: ReadonlyArray<readonly [string, string]> = [
+      ["PLATFORM_DASHBOARD_VIEW", "/platform"],
+      ["PLATFORM_TENANT_VIEW", "/platform/tenants"],
+      ["COMPANY_APPLICATION_VIEW", "/platform/company-applications"],
+      ["PLATFORM_USER_VIEW", "/platform/users"],
+      ["ROLE_VIEW", "/platform/roles"],
+      ["SUBSCRIPTION_PLAN_VIEW", "/platform/subscription-plans"],
+      ["PRIVACY_RETENTION_VIEW", "/platform/privacy-retention"],
+      ["PLATFORM_LEGAL_DOCUMENT_VIEW", "/platform/legal-documents"],
+      ["SUBSCRIPTION_BILLING_VIEW", "/platform/subscription-billing"],
+      ["TENANT_SUBSCRIPTION_VIEW", "/platform/tenant-subscriptions"],
+      ["FEATURE_FLAG_VIEW", "/platform/feature-flags"],
+      ["AUDIT_LOG_VIEW", "/platform/audit-logs"],
+    ];
+    return platformRoutes.find(([permission]) => hasPermission(session, permission))?.[1]
+      ?? "/unauthorized";
   }
-  if (isCompanyAdmin(session)) {
-    return "/company";
-  }
-  if (isDispatcher(session)) {
-    return "/company/dispatch";
-  }
-  if (isBillingAdmin(session)) {
-    return "/company/invoices";
-  }
-  if (isComplianceAdmin(session)) {
-    return "/company/compliance";
-  }
-  if (isOrganizationPortalUser(session)) {
+  if (isOrganizationPortalUser(session) && canAccessScope(session, "organization")) {
     return "/portal/organization";
   }
+  const companyRoutes: ReadonlyArray<readonly [string, string]> = [
+    ["DASHBOARD_VIEW", "/company"],
+    ["DISPATCH_BOARD_VIEW", "/company/dispatch"],
+    ["RIDE_VIEW", "/company/rides"],
+    ["INVOICE_VIEW", "/company/invoices"],
+    ["DRIVER_VIEW", "/company/drivers"],
+    ["COMPLIANCE_VIEW", "/company/compliance"],
+    ["REPORT_VIEW", "/company/reports"],
+    ["USER_VIEW", "/company/users"],
+    ["ROLE_VIEW", "/company/roles"],
+    ["COMPANY_SETTINGS_VIEW", "/company/settings"],
+    ["SUBSCRIPTION_BILLING_VIEW", "/company/subscription-billing"],
+    ["PRIVACY_RETENTION_VIEW", "/company/privacy-retention"],
+    ["AUDIT_LOG_VIEW", "/company/audit-logs"],
+  ];
+  const companyRoute = companyRoutes.find(([permission]) =>
+    hasPermission(session, permission),
+  )?.[1];
+  if (companyRoute) return companyRoute;
   return session ? "/unauthorized" : "/login";
 }
 

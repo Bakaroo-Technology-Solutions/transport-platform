@@ -1,4 +1,8 @@
 jest.mock('@components/TripDeliveryEvidence', () => ({TripDeliveryEvidence: () => null}));
+jest.mock('@auth/AuthContext', () => ({ useAuth: () => ({
+  hasPermission: (permission: string) => ['RIDER_PORTAL_TRIP_VIEW', 'RIDER_PORTAL_BOOKING_CANCEL',
+    'GUARDIAN_PORTAL_TRIP_VIEW'].includes(permission),
+}) }));
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';

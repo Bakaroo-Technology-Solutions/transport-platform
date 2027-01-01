@@ -41,6 +41,8 @@ import {
   type FeatureFlagRecord,
 } from "../api/saasAdminApi";
 import { getApiErrorMessage } from "../../../shared/api/client";
+import { hasPermission } from "../../auth/access";
+import { useAuth } from "../../auth/context/AuthContext";
 
 const featureFlagStatuses = ["", "ACTIVE", "INACTIVE"];
 const moduleKeys = [
@@ -71,6 +73,17 @@ function createEmptyFeatureFlag(): FeatureFlagPayload {
 }
 
 export function FeatureFlagManagementPage() {
+  const { session } = useAuth();
+  const canView = hasPermission(session, "FEATURE_FLAG_VIEW");
+  const canCreate = hasPermission(session, "FEATURE_FLAG_CREATE");
+  const canUpdate = hasPermission(session, "FEATURE_FLAG_UPDATE");
+  const canActivate = hasPermission(session, "FEATURE_FLAG_ACTIVATE");
+  const canDeactivate = hasPermission(session, "FEATURE_FLAG_DEACTIVATE");
+  const canSetTenantOverride = hasPermission(
+    session,
+    "FEATURE_FLAG_SET_TENANT_OVERRIDE",
+  );
+  const canViewTenants = hasPermission(session, "PLATFORM_TENANT_VIEW");
   const { showError, showSuccess } = useToast();
   const [items, setItems] = useState<FeatureFlagRecord[]>([]);
   const [tenants, setTenants] = useState<Tenant[]>([]);
@@ -100,6 +113,10 @@ export function FeatureFlagManagementPage() {
   const [overrideNotes, setOverrideNotes] = useState("");
 
   async function loadTenants() {
+    if (!canViewTenants) {
+      setTenants([]);
+      return;
+    }
     try {
       const response = await tenantsApi.search({
         keyword: "",
@@ -114,6 +131,13 @@ export function FeatureFlagManagementPage() {
   }
 
   async function loadFeatureFlags() {
+    if (!canView) {
+      setItems([]);
+      setTotal(0);
+      setError(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -135,19 +159,25 @@ export function FeatureFlagManagementPage() {
 
   useEffect(() => {
     void loadTenants();
-  }, []);
+  }, [canViewTenants]);
 
   useEffect(() => {
     void loadFeatureFlags();
-  }, [keyword, status, moduleKey, page, size]);
+  }, [canView, keyword, status, moduleKey, page, size]);
 
   function openCreateDialog() {
+    if (!canCreate) {
+      return;
+    }
     setSelectedFlag(null);
     setForm(createEmptyFeatureFlag());
     setDialogOpen(true);
   }
 
   function openEditDialog(flag: FeatureFlagRecord) {
+    if (!canUpdate) {
+      return;
+    }
     setSelectedFlag(flag);
     setForm({
       flagCode: flag.flagCode,
@@ -162,6 +192,9 @@ export function FeatureFlagManagementPage() {
   }
 
   async function handleSubmit() {
+    if (selectedFlag ? !canUpdate : !canCreate) {
+      return;
+    }
     try {
       const payload: FeatureFlagPayload = {
         ...form,
@@ -185,7 +218,11 @@ export function FeatureFlagManagementPage() {
   }
 
   async function handleActionConfirm() {
-    if (!actionFlag || !actionType) {
+    if (
+      !actionFlag ||
+      !actionType ||
+      (actionType === "activate" ? !canActivate : !canDeactivate)
+    ) {
       return;
     }
     setActionLoading(true);
@@ -207,7 +244,7 @@ export function FeatureFlagManagementPage() {
   }
 
   async function handleOverrideSubmit() {
-    if (!selectedFlag) {
+    if (!selectedFlag || !canSetTenantOverride) {
       return;
     }
     try {
@@ -230,13 +267,13 @@ export function FeatureFlagManagementPage() {
         title="Feature Flags"
         description="Control commercial entitlements, staged rollouts, and per-tenant overrides for operational modules and portals."
       >
-        <Button
+        {canCreate ? <Button
           startIcon={<AddRoundedIcon />}
           variant="contained"
           onClick={openCreateDialog}
         >
           New Feature Flag
-        </Button>
+        </Button> : null}
       </SectionHeader>
 
       <AdminFilterBar>
@@ -277,14 +314,14 @@ export function FeatureFlagManagementPage() {
           <Typography color="error">{error}</Typography>
         </PageCard>
       ) : null}
-      {!loading && !error && items.length === 0 ? (
+      {canView && !loading && !error && items.length === 0 ? (
         <EmptyState
           title="No feature flags found"
           description="Create feature flags to control entitlements, rollouts, and tenant-specific overrides."
         />
       ) : null}
 
-      {!loading && !error && items.length > 0 ? (
+      {canView && !loading && !error && items.length > 0 ? (
         <PageCard sx={{ p: 0 }}>
           <Paper sx={{ overflowX: "auto", backgroundColor: "transparent" }}>
             <Table>
@@ -329,13 +366,13 @@ export function FeatureFlagManagementPage() {
                     </TableCell>
                     <TableCell>{formatDateTime(item.updatedAt)}</TableCell>
                     <TableCell align="right">
-                      <TableActionButton
+                      {canUpdate ? <TableActionButton
                         title="Edit feature flag"
                         onClick={() => openEditDialog(item)}
                       >
                         <EditRoundedIcon />
-                      </TableActionButton>
-                      <TableActionButton
+                      </TableActionButton> : null}
+                      {canSetTenantOverride ? <TableActionButton
                         title="Configure tenant override"
                         onClick={() => {
                           setSelectedFlag(item);
@@ -346,8 +383,8 @@ export function FeatureFlagManagementPage() {
                         }}
                       >
                         <TuneRoundedIcon />
-                      </TableActionButton>
-                      {item.status !== "ACTIVE" ? (
+                      </TableActionButton> : null}
+                      {item.status !== "ACTIVE" && canActivate ? (
                         <TableActionButton
                           title="Activate feature flag"
                           onClick={() => {
@@ -357,7 +394,7 @@ export function FeatureFlagManagementPage() {
                         >
                           <PlayCircleRoundedIcon />
                         </TableActionButton>
-                      ) : (
+                      ) : item.status === "ACTIVE" && canDeactivate ? (
                         <TableActionButton
                           title="Deactivate feature flag"
                           onClick={() => {
@@ -367,7 +404,7 @@ export function FeatureFlagManagementPage() {
                         >
                           <PauseCircleRoundedIcon />
                         </TableActionButton>
-                      )}
+                      ) : null}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -389,7 +426,7 @@ export function FeatureFlagManagementPage() {
       ) : null}
 
       <Dialog
-        open={dialogOpen}
+        open={dialogOpen && (selectedFlag ? canUpdate : canCreate)}
         onClose={() => setDialogOpen(false)}
         fullWidth
         maxWidth="md"
@@ -499,14 +536,18 @@ export function FeatureFlagManagementPage() {
           <Button color="inherit" onClick={() => setDialogOpen(false)}>
             Cancel
           </Button>
-          <Button variant="contained" onClick={handleSubmit}>
+          <Button
+            variant="contained"
+            disabled={selectedFlag ? !canUpdate : !canCreate}
+            onClick={handleSubmit}
+          >
             {selectedFlag ? "Save Changes" : "Create Feature Flag"}
           </Button>
         </DialogActions>
       </Dialog>
 
       <Dialog
-        open={overrideOpen}
+        open={overrideOpen && canSetTenantOverride}
         onClose={() => setOverrideOpen(false)}
         fullWidth
         maxWidth="sm"
@@ -552,14 +593,22 @@ export function FeatureFlagManagementPage() {
           <Button color="inherit" onClick={() => setOverrideOpen(false)}>
             Cancel
           </Button>
-          <Button variant="contained" onClick={handleOverrideSubmit}>
+          <Button
+            variant="contained"
+            disabled={!canSetTenantOverride || !canViewTenants}
+            onClick={handleOverrideSubmit}
+          >
             Save Override
           </Button>
         </DialogActions>
       </Dialog>
 
       <ConfirmDialog
-        open={Boolean(actionFlag && actionType)}
+        open={Boolean(
+          actionFlag &&
+            actionType &&
+            (actionType === "activate" ? canActivate : canDeactivate),
+        )}
         title="Confirm feature flag action"
         description={`Are you sure you want to ${actionType} ${actionFlag?.name ?? "this feature flag"}?`}
         confirmLabel={

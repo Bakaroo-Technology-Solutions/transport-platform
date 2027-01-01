@@ -10,9 +10,34 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SubscriptionBillingPage } from "./SubscriptionBillingPage";
 import { subscriptionBillingApi as api } from "../api/subscriptionBillingApi";
-const auth = vi.hoisted(() => ({ roles: ["ROLE_PLATFORM_ADMIN"] }));
+const auth = vi.hoisted(() => ({
+  roles: ["ROLE_PLATFORM_ADMIN"],
+  permissions: [
+    "SUBSCRIPTION_BILLING_VIEW",
+    "SUBSCRIPTION_BILLING_INVOICE_VIEW",
+    "SUBSCRIPTION_BILLING_ACCOUNT_UPDATE",
+    "SUBSCRIPTION_BILLING_INVOICE_GENERATE",
+    "SUBSCRIPTION_BILLING_PAYMENT_RECORD",
+    "SUBSCRIPTION_BILLING_RECONCILE",
+    "SUBSCRIPTION_BILLING_INVOICE_ADJUST",
+    "TENANT_SUBSCRIPTION_VIEW",
+  ],
+  companyPermissions: [
+    "SUBSCRIPTION_BILLING_VIEW",
+    "SUBSCRIPTION_BILLING_INVOICE_VIEW",
+  ],
+}));
 vi.mock("../../auth/context/AuthContext", () => ({
-  useAuth: () => ({ session: { identity: { roles: auth.roles } } }),
+  useAuth: () => ({
+    session: {
+      identity: {
+        roles: auth.roles,
+        tenantId: auth.roles.includes("ROLE_PLATFORM_ADMIN") ? null : "tenant-a",
+        effectivePermissions: auth.permissions,
+      },
+    },
+    hasPermission: (permission: string) => auth.permissions.includes(permission),
+  }),
 }));
 vi.mock("../api/subscriptionBillingApi", () => ({
   subscriptionBillingApi: {
@@ -67,6 +92,16 @@ const invoice = {
 beforeEach(() => {
   vi.clearAllMocks();
   auth.roles = ["ROLE_PLATFORM_ADMIN"];
+  auth.permissions = [
+    "SUBSCRIPTION_BILLING_VIEW",
+    "SUBSCRIPTION_BILLING_INVOICE_VIEW",
+    "SUBSCRIPTION_BILLING_ACCOUNT_UPDATE",
+    "SUBSCRIPTION_BILLING_INVOICE_GENERATE",
+    "SUBSCRIPTION_BILLING_PAYMENT_RECORD",
+    "SUBSCRIPTION_BILLING_RECONCILE",
+    "SUBSCRIPTION_BILLING_INVOICE_ADJUST",
+    "TENANT_SUBSCRIPTION_VIEW",
+  ];
   vi.mocked(api.accounts).mockResolvedValue({
     items: [account],
     totalElements: 21,
@@ -96,6 +131,7 @@ async function open() {
 }
 it("tells company admins how subscription payments are handled without checkout", async () => {
   auth.roles = ["ROLE_TENANT_ADMIN"];
+  auth.permissions = auth.companyPermissions;
   await open();
   expect(screen.getByText(/Online checkout is not configured/)).toBeTruthy();
 });
@@ -145,6 +181,7 @@ it("records funds received with a unique reference and permits partial payments"
 });
 it("shows companies their own subscription invoices without billing mutation controls", async () => {
   auth.roles = ["ROLE_TENANT_ADMIN"];
+  auth.permissions = auth.companyPermissions;
   await open();
   expect(api.accounts).toHaveBeenCalledWith(false, 0, 10);
   expect(api.invoices).toHaveBeenCalledWith(false, 0, 10);

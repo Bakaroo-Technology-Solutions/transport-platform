@@ -9,9 +9,26 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PrivacyRetentionPage } from "./PrivacyRetentionPage";
 import { apiClient } from "../../../shared/api/client";
-const auth = vi.hoisted(() => ({ roles: ["ROLE_PLATFORM_ADMIN"] }));
+const auth = vi.hoisted(() => ({
+  roles: ["ROLE_PLATFORM_ADMIN"],
+  permissions: [
+    "PRIVACY_RETENTION_VIEW",
+    "PRIVACY_RETENTION_POLICY_UPDATE",
+    "PRIVACY_RETENTION_CANDIDATE_VIEW",
+    "PRIVACY_RETENTION_REVIEW",
+  ],
+}));
 vi.mock("../../auth/context/AuthContext", () => ({
-  useAuth: () => ({ session: { identity: { roles: auth.roles } } }),
+  useAuth: () => ({
+    session: {
+      identity: {
+        roles: auth.roles,
+        tenantId: auth.roles.includes("ROLE_PLATFORM_ADMIN") ? null : "tenant-a",
+        effectivePermissions: auth.permissions,
+      },
+    },
+    hasPermission: (permission: string) => auth.permissions.includes(permission),
+  }),
 }));
 vi.mock("../../../shared/api/client", () => ({
   apiClient: { get: vi.fn(), put: vi.fn(), post: vi.fn() },
@@ -29,6 +46,12 @@ const platform = {
 beforeEach(() => {
   vi.clearAllMocks();
   auth.roles = ["ROLE_PLATFORM_ADMIN"];
+  auth.permissions = [
+    "PRIVACY_RETENTION_VIEW",
+    "PRIVACY_RETENTION_POLICY_UPDATE",
+    "PRIVACY_RETENTION_CANDIDATE_VIEW",
+    "PRIVACY_RETENTION_REVIEW",
+  ];
   vi.mocked(apiClient.get).mockImplementation(async (url) => ({
     data: {
       data: String(url).endsWith("review-candidates")
@@ -76,6 +99,7 @@ it("requires explicit confirmation before enabling irreversible secondary-record
 });
 it("shows inherited tenant durations and preserves a platform legal hold", async () => {
   auth.roles = ["ROLE_TENANT_ADMIN"];
+  auth.permissions = ["PRIVACY_RETENTION_VIEW", "PRIVACY_RETENTION_POLICY_UPDATE"];
   vi.mocked(apiClient.get).mockImplementation(async (url) => ({
     data: {
       data: String(url).endsWith("review-candidates")

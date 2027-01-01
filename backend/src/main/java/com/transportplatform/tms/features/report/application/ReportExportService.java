@@ -40,10 +40,12 @@ public class ReportExportService {
     private final AppUserRepository users;
     private final TenantRepository tenants;
     private final ReportService reports;
+    private final com.transportplatform.tms.features.role.application.EffectivePermissionService permissions;
     private final Clock clock;
     public ReportExportService(JdbcTemplate jdbc,ObjectMapper mapper,CurrentAuthenticatedUserService current,
-            AppUserRepository users,TenantRepository tenants,ReportService reports,Clock clock) {
-        this.jdbc=jdbc;this.mapper=mapper;this.current=current;this.users=users;this.tenants=tenants;this.reports=reports;this.clock=clock;
+            AppUserRepository users,TenantRepository tenants,ReportService reports,
+            com.transportplatform.tms.features.role.application.EffectivePermissionService permissions,Clock clock) {
+        this.jdbc=jdbc;this.mapper=mapper;this.current=current;this.users=users;this.tenants=tenants;this.reports=reports;this.permissions=permissions;this.clock=clock;
     }
     @org.springframework.beans.factory.annotation.Autowired private ReportAccessService access;
     @org.springframework.beans.factory.annotation.Autowired private com.transportplatform.tms.common.concurrency.WorkflowLockService locks;
@@ -55,6 +57,7 @@ public class ReportExportService {
         LocalDate from=date(request.filters(),"fromDate"), to=date(request.filters(),"toDate");
         if(from==null || to==null || to.isBefore(from) || from.plusDays(366).isBefore(to)) throw invalid("Choose a date range of up to 366 days.");
         access.requireReport(request.reportType());
+        access.requireExportPermission();
         validateFilters(request);
         locks.lock(owner.tenantId(), "REPORT_EXPORT", owner.id());
         Long pending=jdbc.queryForObject("SELECT COUNT(*) FROM report_export_jobs WHERE tenant_id=? AND user_id=? AND status IN ('PENDING','RUNNING')",Long.class,owner.tenantId(),owner.id());
@@ -86,6 +89,7 @@ public class ReportExportService {
     private Map<String,Object> owned(String id) {
         var owner=current.requireCurrentUser();
         access.requireReportUser();
+        access.requireExportPermission();
         var rows=jdbc.queryForList("SELECT id,status,progress,error_message,expires_at FROM report_export_jobs WHERE id=? AND tenant_id=? AND user_id=? AND expires_at>?",id,owner.tenantId(),owner.id(),Timestamp.from(clock.instant()));
         if(rows.isEmpty()) throw new ApiException(ErrorCode.RESOURCE_NOT_FOUND,HttpStatus.NOT_FOUND,"Export not found or expired.");
         String payload=jdbc.queryForObject("SELECT request_json FROM report_export_jobs WHERE id=? AND tenant_id=? AND user_id=?",String.class,id,owner.tenantId(),owner.id());
@@ -119,6 +123,7 @@ public class ReportExportService {
                 authenticate(row);
                 Request request=mapper.readValue(privacy.decrypt((String)row.get("request_json"),"text"),Request.class);
                 access.requireReport(request.reportType());
+                access.requireExportPermission();
                 String table = switch(request.reportType()) {
                     case DRIVER -> "drivers"; case VEHICLE -> "vehicles"; case RIDER -> "riders"; case RIDE -> "rides";
                     case ROUTE -> "routes"; case INVOICE -> "invoices"; case PAYMENT -> "payments";
@@ -164,9 +169,9 @@ public class ReportExportService {
         var user=users.findById(((Number)row.get("user_id")).longValue()).orElseThrow(() -> invalid("Export owner unavailable."));
         String tenant=(String)row.get("tenant_id");
         entitlements.requireOperational(tenant);
-        if(!user.isActiveForLogin() || !Objects.equals(tenant,user.getTenantId()) || user.getRoles().stream().noneMatch(r -> Set.of(RoleName.ROLE_TENANT_ADMIN,RoleName.ROLE_BILLING_ADMIN,RoleName.ROLE_COMPLIANCE_ADMIN).contains(r))
+        if(!user.isActiveForLogin() || !Objects.equals(tenant,user.getTenantId())
             || tenants.findById(tenant).map(t->t.getStatus()!=TenantStatus.ACTIVE).orElse(true)) throw invalid("Export access is no longer available.");
-        var authorities=user.getRoles().stream().map(role->new SimpleGrantedAuthority(role.name())).toList();
+        var authorities=permissions.resolveAuthorities(user.getId(), tenant);
         var principal=new AuthenticatedUser(user.getId(),tenant,user.getEmail(),user.getFirstName(),user.getLastName(),"",true,true,user.isMustChangePassword(),authorities);
         var context=SecurityContextHolder.createEmptyContext();context.setAuthentication(new UsernamePasswordAuthenticationToken(principal,null,authorities));SecurityContextHolder.setContext(context);
     }

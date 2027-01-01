@@ -36,7 +36,7 @@ import ShieldRoundedIcon from "@mui/icons-material/ShieldRounded";
 import SettingsRoundedIcon from "@mui/icons-material/SettingsRounded";
 import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import { Link as RouterLink } from "react-router-dom";
-import { isCompanyAdmin, isPlatformAdmin } from "../../auth/access";
+import { isPlatformAdmin } from "../../auth/access";
 import { useAuth } from "../../auth/context/AuthContext";
 import { MetricCard } from "../../../shared/components/MetricCard";
 import { PageCard } from "../../../shared/components/PageCard";
@@ -57,8 +57,11 @@ type SummaryCard = {
 };
 
 export function DashboardPage() {
-  const { session } = useAuth();
+  const { session, hasPermission, hasAnyPermission } = useAuth();
   const platformAdmin = isPlatformAdmin(session);
+  const canViewDashboard = hasPermission(
+    platformAdmin ? "PLATFORM_DASHBOARD_VIEW" : "DASHBOARD_VIEW",
+  );
   const [platformSummary, setPlatformSummary] =
     useState<PlatformDashboardSummary | null>(null);
   const [companySummary, setCompanySummary] =
@@ -519,6 +522,12 @@ export function DashboardPage() {
 
   useEffect(() => {
     let active = true;
+    if (!canViewDashboard) {
+      setPlatformSummary(null);
+      setCompanySummary(null);
+      setError("You do not have permission to view this dashboard.");
+      return () => { active = false; };
+    }
     const request = platformAdmin
       ? dashboardApi.getPlatformSummary()
       : dashboardApi.getCompanySummary();
@@ -551,7 +560,7 @@ export function DashboardPage() {
     return () => {
       active = false;
     };
-  }, [platformAdmin]);
+  }, [canViewDashboard, platformAdmin]);
 
   const priorities = [
     "totalRides",
@@ -567,9 +576,61 @@ export function DashboardPage() {
         ),
         ...companyCards.filter((card) => !priorities.includes(card.key)),
       ];
+  const visibleSummaryCards = summaryCards.filter((card) => {
+    const key = card.key;
+    let permissions: readonly string[];
+    if (platformAdmin) {
+      permissions = /tenant/i.test(key)
+        ? ["PLATFORM_TENANT_VIEW"]
+        : /application/i.test(key)
+          ? ["COMPANY_APPLICATION_VIEW"]
+          : /user/i.test(key)
+            ? ["PLATFORM_USER_VIEW"]
+            : /featureFlag/i.test(key)
+              ? ["FEATURE_FLAG_VIEW"]
+              : /plan/i.test(key)
+                ? ["SUBSCRIPTION_PLAN_VIEW"]
+                : /subscription/i.test(key)
+                  ? ["TENANT_SUBSCRIPTION_VIEW"]
+                  : [];
+    } else {
+      permissions = /rider/i.test(key)
+        ? ["RIDER_VIEW"]
+        : /guardian/i.test(key)
+          ? ["GUARDIAN_VIEW"]
+          : /driver/i.test(key)
+            ? ["DRIVER_VIEW"]
+            : /vehicle/i.test(key)
+              ? ["VEHICLE_VIEW"]
+              : /invoice|payment|billed|collected|balance|receivable|overdue|aging/i.test(key)
+                ? ["INVOICE_VIEW", "PAYMENT_VIEW", "RECEIVABLES_VIEW"]
+                : /ride/i.test(key)
+                  ? ["RIDE_VIEW"]
+                  : /route/i.test(key)
+                    ? ["ROUTE_VIEW"]
+                    : /recurr/i.test(key)
+                      ? ["RECURRING_RIDE_VIEW"]
+                      : /organization/i.test(key)
+                        ? ["ORGANIZATION_VIEW", "CONTRACT_VIEW", "SERVICE_AREA_VIEW"]
+                        : /notification/i.test(key)
+                          ? ["NOTIFICATION_VIEW"]
+                          : /compliance/i.test(key)
+                            ? ["COMPLIANCE_VIEW"]
+                            : /incident/i.test(key)
+                              ? ["INCIDENT_VIEW"]
+                              : /report/i.test(key)
+                                ? ["REPORT_VIEW"]
+                                : /settings/i.test(key)
+                                  ? ["COMPANY_SETTINGS_VIEW"]
+                                  : /user/i.test(key)
+                                    ? ["USER_VIEW"]
+                                    : [];
+    }
+    return hasAnyPermission(permissions);
+  });
   const metricGroups = [
     ...new Set(
-      summaryCards.slice(4).map((card) => dashboardMetricGroup(card.key)),
+      visibleSummaryCards.slice(4).map((card) => dashboardMetricGroup(card.key)),
     ),
   ];
   const summary = platformAdmin ? platformSummary : companySummary;
@@ -584,21 +645,25 @@ export function DashboardPage() {
           label: "Active tenants",
           value: metricValue("activeTenants"),
           color: "success" as const,
+          permission: "PLATFORM_TENANT_VIEW",
         },
         {
           label: "Pending applications",
           value: metricValue("pendingApplications"),
           color: "warning" as const,
+          permission: "COMPANY_APPLICATION_VIEW",
         },
         {
           label: "Active subscriptions",
           value: metricValue("activeSubscriptions"),
           color: "primary" as const,
+          permission: "TENANT_SUBSCRIPTION_VIEW",
         },
         {
           label: "Suspended tenants",
           value: metricValue("suspendedTenants"),
           color: "error" as const,
+          permission: "PLATFORM_TENANT_VIEW",
         },
       ]
     : [
@@ -606,21 +671,25 @@ export function DashboardPage() {
           label: "Active riders",
           value: metricValue("activeRiders"),
           color: "primary" as const,
+          permission: "RIDER_VIEW",
         },
         {
           label: "Active drivers",
           value: metricValue("activeDrivers"),
           color: "success" as const,
+          permission: "DRIVER_VIEW",
         },
         {
           label: "Active vehicles",
           value: metricValue("activeVehicles"),
           color: "secondary" as const,
+          permission: "VEHICLE_VIEW",
         },
         {
           label: "Open compliance issues",
           value: metricValue("openComplianceIssues"),
           color: "warning" as const,
+          permission: "COMPLIANCE_VIEW",
         },
       ];
 
@@ -653,65 +722,65 @@ export function DashboardPage() {
         >
           {platformAdmin ? (
             <>
-              <Button
+              {hasPermission("COMPANY_APPLICATION_VIEW") ? <Button
                 component={RouterLink}
                 to="/platform/company-applications"
                 variant="contained"
               >
                 Review Company Applications
-              </Button>
-              <Button
+              </Button> : null}
+              {hasPermission("PLATFORM_USER_VIEW") ? <Button
                 component={RouterLink}
                 to="/platform/users"
                 variant="outlined"
               >
                 Manage Users
-              </Button>
-              <Button
+              </Button> : null}
+              {hasPermission("PLATFORM_TENANT_VIEW") ? <Button
                 component={RouterLink}
                 to="/platform/tenants"
                 variant="outlined"
               >
                 View tenants
-              </Button>
+              </Button> : null}
             </>
           ) : (
             <>
-              <Button
+              {hasPermission("USER_VIEW") ? <Button
                 component={RouterLink}
                 to="/company/users"
                 variant="contained"
               >
                 Manage Users
-              </Button>
-              <Button
+              </Button> : null}
+              {hasPermission("DRIVER_VIEW") ? <Button
                 component={RouterLink}
                 to="/company/drivers"
                 variant="outlined"
               >
                 Manage Drivers
-              </Button>
-              <Button
+              </Button> : null}
+              {hasPermission("DISPATCH_BOARD_VIEW") ? <Button
                 component={RouterLink}
                 to="/company/dispatch"
                 variant="outlined"
               >
                 Open Dispatch Board
-              </Button>
-              <Button
+              </Button> : null}
+              {hasPermission("RIDE_VIEW") ? <Button
                 component={RouterLink}
                 to="/company/rides"
                 variant="outlined"
               >
                 Manage rides
-              </Button>
-              <Button
+              </Button> : null}
+              {hasPermission("INCIDENT_VIEW") ? <Button
                 component={RouterLink}
                 to="/company/incidents"
                 variant="outlined"
               >
                 Review incidents
-              </Button>
+              </Button> : null}
             </>
           )}
         </Box>
@@ -739,7 +808,7 @@ export function DashboardPage() {
             },
           }}
         >
-          {summaryCards.slice(0, 4).map((card) => (
+          {visibleSummaryCards.slice(0, 4).map((card) => (
             <MetricCard
               key={`primary-${card.key}`}
               icon={card.icon}
@@ -764,7 +833,9 @@ export function DashboardPage() {
               ? "Live distribution across core governance signals."
               : "Current staff, vehicle and compliance counts."
           }
-          items={pulseItems}
+          items={pulseItems
+            .filter((item) => hasPermission(item.permission))
+            .map(({ permission: _permission, ...item }) => item)}
         />
       </Box>
 
@@ -794,7 +865,7 @@ export function DashboardPage() {
                   },
                 }}
               >
-                {summaryCards
+                {visibleSummaryCards
                   .slice(4)
                   .filter(
                     (card) =>
@@ -824,7 +895,7 @@ export function DashboardPage() {
         ))}
       </Stack>
 
-      {platformAdmin || isCompanyAdmin(session) ? (
+      {hasPermission("AUDIT_LOG_VIEW") ? (
         <Button
           component={RouterLink}
           to={platformAdmin ? "/platform/audit-logs" : "/company/audit-logs"}
@@ -844,7 +915,7 @@ export function DashboardPage() {
           },
         }}
       >
-        <RecentActivityList
+        {hasPermission("AUDIT_LOG_VIEW") ? <RecentActivityList
           title={
             platformAdmin
               ? "Recent Platform Activity"
@@ -856,7 +927,7 @@ export function DashboardPage() {
               : "Recent tenant-scoped operational, relationship, financial and administrative activity. Open all historical activity for the complete recorded trail."
           }
           items={recentActivity}
-        />
+        /> : null}
         <PageCard>
           <Stack spacing={2.5}>
             <Stack spacing={0.5}>
@@ -870,145 +941,145 @@ export function DashboardPage() {
             <Stack sx={{ display: "grid", gap: 1, gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" }, "& > .MuiButton-root": { justifyContent: "flex-start", textAlign: "left", fontSize: ".78rem" }, "& > .MuiButton-root:first-of-type": { gridColumn: "1 / -1" } }}>
               {platformAdmin ? (
                 <>
-                  <Button
+                  {hasPermission("PLATFORM_TENANT_VIEW") ? <Button
                     component={RouterLink}
                     to="/platform/tenants"
                     variant="contained"
                     startIcon={<ApartmentRoundedIcon />}
                   >
                     Review Tenant Portfolio
-                  </Button>
-                  <Button
+                  </Button> : null}
+                  {hasPermission("COMPANY_APPLICATION_VIEW") ? <Button
                     component={RouterLink}
                     to="/platform/company-applications"
                     variant="outlined"
                     startIcon={<AssignmentTurnedInRoundedIcon />}
                   >
                     Clear Application Queue
-                  </Button>
-                  <Button
+                  </Button> : null}
+                  {hasPermission("AUDIT_LOG_VIEW") ? <Button
                     component={RouterLink}
                     to="/platform/audit-logs"
                     variant="outlined"
                     startIcon={<ShieldRoundedIcon />}
                   >
                     Inspect Governance Trail
-                  </Button>
+                  </Button> : null}
                 </>
               ) : (
                 <>
-                  <Button
+                  {hasPermission("DISPATCH_BOARD_VIEW") ? <Button
                     component={RouterLink}
                     to="/company/dispatch"
                     variant="contained"
                     startIcon={<DirectionsCarFilledRoundedIcon />}
                   >
                     Open Dispatch Board
-                  </Button>
-                  <Button
+                  </Button> : null}
+                  {hasPermission("ROUTE_VIEW") ? <Button
                     component={RouterLink}
                     to="/company/routes"
                     variant="outlined"
                     startIcon={<RouteRoundedIcon />}
                   >
                     Review Routes
-                  </Button>
-                  <Button
+                  </Button> : null}
+                  {hasPermission("RIDER_VIEW") ? <Button
                     component={RouterLink}
                     to="/company/riders"
                     variant="outlined"
                     startIcon={<AccessibleRoundedIcon />}
                   >
                     Manage Riders
-                  </Button>
-                  <Button
+                  </Button> : null}
+                  {hasPermission("GUARDIAN_VIEW") ? <Button
                     component={RouterLink}
                     to="/company/guardians"
                     variant="outlined"
                     startIcon={<ContactPhoneRoundedIcon />}
                   >
                     Manage Guardians
-                  </Button>
-                  <Button
+                  </Button> : null}
+                  {hasPermission("USER_VIEW") ? <Button
                     component={RouterLink}
                     to="/company/users"
                     variant="outlined"
                     startIcon={<GroupsRoundedIcon />}
                   >
                     Review Tenant Users
-                  </Button>
-                  <Button
+                  </Button> : null}
+                  {hasPermission("DRIVER_VIEW") ? <Button
                     component={RouterLink}
                     to="/company/drivers"
                     variant="outlined"
                     startIcon={<BadgeRoundedIcon />}
                   >
                     Review Drivers
-                  </Button>
-                  <Button
+                  </Button> : null}
+                  {hasPermission("PRICING_RULE_VIEW") ? <Button
                     component={RouterLink}
                     to="/company/pricing-rules"
                     variant="outlined"
                     startIcon={<AttachMoneyRoundedIcon />}
                   >
                     Manage Pricing Rules
-                  </Button>
-                  <Button
+                  </Button> : null}
+                  {hasPermission("INVOICE_VIEW") ? <Button
                     component={RouterLink}
                     to="/company/invoices"
                     variant="outlined"
                     startIcon={<ReceiptLongRoundedIcon />}
                   >
                     Manage Invoices
-                  </Button>
-                  <Button
+                  </Button> : null}
+                  {hasPermission("VEHICLE_VIEW") ? <Button
                     component={RouterLink}
                     to="/company/vehicles"
                     variant="outlined"
                     startIcon={<DirectionsCarFilledRoundedIcon />}
                   >
                     Manage Vehicles
-                  </Button>
-                  <Button
+                  </Button> : null}
+                  {hasPermission("VEHICLE_DOCUMENT_VIEW") ? <Button
                     component={RouterLink}
                     to="/company/vehicles"
                     variant="outlined"
                     startIcon={<DescriptionRoundedIcon />}
                   >
                     Manage Vehicle Documents
-                  </Button>
-                  <Button
+                  </Button> : null}
+                  {hasPermission("INCIDENT_VIEW") ? <Button
                     component={RouterLink}
                     to="/company/incidents"
                     variant="outlined"
                     startIcon={<ReportProblemRoundedIcon />}
                   >
                     Review Incidents
-                  </Button>
-                  <Button
+                  </Button> : null}
+                  {hasPermission("REPORT_VIEW") ? <Button
                     component={RouterLink}
                     to="/company/reports"
                     variant="outlined"
                     startIcon={<ReceiptLongRoundedIcon />}
                   >
                     Run Reports
-                  </Button>
-                  <Button
+                  </Button> : null}
+                  {hasPermission("COMPANY_SETTINGS_VIEW") ? <Button
                     component={RouterLink}
                     to="/company/settings"
                     variant="outlined"
                     startIcon={<SettingsRoundedIcon />}
                   >
                     Review Settings
-                  </Button>
-                  <Button
+                  </Button> : null}
+                  {hasPermission("AUDIT_LOG_VIEW") ? <Button
                     component={RouterLink}
                     to="/company/audit-logs"
                     variant="outlined"
                     startIcon={<ShieldRoundedIcon />}
                   >
                     Inspect Audit Trail
-                  </Button>
+                  </Button> : null}
                 </>
               )}
             </Stack>
