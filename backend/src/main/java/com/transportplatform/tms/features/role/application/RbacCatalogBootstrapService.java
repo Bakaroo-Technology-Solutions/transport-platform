@@ -43,6 +43,12 @@ public class RbacCatalogBootstrapService {
             RoleName.ROLE_DISPATCHER,
             RoleName.ROLE_BILLING_ADMIN,
             RoleName.ROLE_COMPLIANCE_ADMIN);
+    private static final Set<RoleName> PORTAL_TEMPLATE_ROLES = Set.of(
+            RoleName.ROLE_DRIVER,
+            RoleName.ROLE_RIDER,
+            RoleName.ROLE_GUARDIAN,
+            RoleName.ROLE_ORGANIZATION_USER,
+            RoleName.ROLE_VIEWER);
 
     private final PermissionRecordRepository permissionRepository;
     private final StaffRoleRepository roleRepository;
@@ -75,7 +81,8 @@ public class RbacCatalogBootstrapService {
     @Transactional
     public void synchronizeAtStartup() {
         verifyMigrationPreflight();
-        synchronizeCatalog();
+        Map<String, PermissionRecord> permissions = synchronizeCatalog();
+        ensureSystemRole(SystemRoleTemplate.PLATFORM_ADMIN, null, RoleScopeType.PLATFORM, permissions);
         tenantRepository.findAll().forEach(tenant -> ensureTenantRoleTemplates(tenant.getId()));
         synchronizeLegacyAssignments();
     }
@@ -94,7 +101,7 @@ public class RbacCatalogBootstrapService {
     @Transactional
     public void ensureTenantRoleTemplates(String tenantId) {
         Map<String, PermissionRecord> permissions = synchronizeCatalog();
-        for (SystemRoleTemplate template : staffTemplates()) {
+        for (SystemRoleTemplate template : tenantTemplates()) {
             if (template.role() == RoleName.ROLE_PLATFORM_ADMIN) {
                 continue;
             }
@@ -113,8 +120,8 @@ public class RbacCatalogBootstrapService {
             ensureTenantRoleTemplates(user.getTenantId());
             systemRoles = systemRolesFor(user.getTenantId());
         }
-        Set<RoleName> desiredStaffRoles = user.getRoles().stream()
-                .filter(STAFF_TEMPLATE_ROLES::contains)
+        Set<RoleName> desiredSystemRoles = user.getRoles().stream()
+                .filter(role -> STAFF_TEMPLATE_ROLES.contains(role) || PORTAL_TEMPLATE_ROLES.contains(role))
                 .filter(role -> role == RoleName.ROLE_PLATFORM_ADMIN
                         ? user.getTenantId() == null
                         : user.getTenantId() != null)
@@ -124,7 +131,8 @@ public class RbacCatalogBootstrapService {
             StaffRole role = assignment.getRole();
             if (role.isSystemRole() && role.getTemplateKey() != null) {
                 RoleName template = roleName(role.getTemplateKey());
-                if (template != null && !desiredStaffRoles.contains(template)
+                if (template != null && (STAFF_TEMPLATE_ROLES.contains(template)
+                        || PORTAL_TEMPLATE_ROLES.contains(template)) && !desiredSystemRoles.contains(template)
                         && assignment.getStatus() == RoleAssignmentStatus.ACTIVE) {
                     assignment.deactivate(reason, "Synchronized from the legacy user role set.", actorId, clock.instant());
                     audit(assignment, actorId, RoleAssignmentAuditEvent.REVOKED,
@@ -134,7 +142,7 @@ public class RbacCatalogBootstrapService {
             }
         }
 
-        for (RoleName roleName : desiredStaffRoles) {
+        for (RoleName roleName : desiredSystemRoles) {
             StaffRole role = systemRoles.get(roleName);
             if (role == null) {
                 throw new IllegalStateException("Missing database system role template for " + roleName);
@@ -157,7 +165,8 @@ public class RbacCatalogBootstrapService {
 
     @Transactional
     public Map<RoleName, StaffRole> systemRolesFor(String tenantId) {
-        Map<RoleName, StaffRole> roles = staffTemplates().stream()
+        List<SystemRoleTemplate> templates = tenantId == null ? staffTemplates() : tenantTemplates();
+        Map<RoleName, StaffRole> roles = templates.stream()
                 .filter(template -> template.role() == RoleName.ROLE_PLATFORM_ADMIN
                         ? tenantId == null
                         : tenantId != null)
@@ -229,6 +238,13 @@ public class RbacCatalogBootstrapService {
     private List<SystemRoleTemplate> staffTemplates() {
         return Arrays.stream(SystemRoleTemplate.values())
                 .filter(template -> STAFF_TEMPLATE_ROLES.contains(template.role()))
+                .toList();
+    }
+
+    private List<SystemRoleTemplate> tenantTemplates() {
+        return Arrays.stream(SystemRoleTemplate.values())
+                .filter(template -> STAFF_TEMPLATE_ROLES.contains(template.role())
+                        || PORTAL_TEMPLATE_ROLES.contains(template.role()))
                 .toList();
     }
 

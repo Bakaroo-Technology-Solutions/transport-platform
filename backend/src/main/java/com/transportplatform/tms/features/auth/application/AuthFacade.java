@@ -189,6 +189,9 @@ public class AuthFacade {
             throw expiredResetToken();
         }
         applyPassword(user, request.password(), false);
+        if (user.getStatus() == UserStatus.INVITED) {
+            user.setStatus(UserStatus.ACTIVE);
+        }
         clearPasswordResetState(user);
         authSessionService.revokeAllForUser(user.getId());
         auditLogService.record(new AuditLogCommand(

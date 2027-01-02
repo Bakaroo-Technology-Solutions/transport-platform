@@ -9,8 +9,9 @@ import org.springframework.stereotype.Component;
 public class ProductionDeliveryValidator {
     public ProductionDeliveryValidator(Environment environment) {
         if (!environment.acceptsProfiles(Profiles.of("prod"))) return;
+        String emailProvider = environment.getProperty("app.email.provider");
         if (!environment.getProperty("app.email.enabled", Boolean.class, false)
-                || !"microsoft-graph".equals(environment.getProperty("app.email.provider"))) {
+                || !("graph".equals(emailProvider) || "microsoft-graph".equals(emailProvider))) {
             throw new IllegalStateException("Production requires configured email delivery; disabled/logging email is development-only.");
         }
         if (!environment.getProperty("app.push.enabled", Boolean.class, false)

@@ -15,7 +15,7 @@ export function AppCard({ children, style, noBorder, density = 'comfortable', va
   const styles = useThemedStyles(useCallback(colors => ({
     card: {
       backgroundColor: colors.surface,
-      borderRadius: Radius.lg,
+      borderRadius: Radius.xl,
       borderWidth: 1,
       borderColor: colors.border,
       ...Shadow.card,
@@ -45,7 +45,7 @@ export function AppCard({ children, style, noBorder, density = 'comfortable', va
     <View
       style={[
         styles.card,
-        { padding: adaptivePadding, borderRadius: Radius.lg },
+        { padding: adaptivePadding, borderRadius: Radius.xl },
         variant === 'subtle' && styles.subtle,
         noBorder && styles.noBorder,
         style,

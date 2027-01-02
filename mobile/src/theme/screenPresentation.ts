@@ -9,7 +9,7 @@ export function screenPresentation(colors: BrandColors) {
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
-      borderRadius: Radius.lg,
+      borderRadius: Radius.xl,
       padding: Spacing.lg,
       gap: Spacing.sm,
     },

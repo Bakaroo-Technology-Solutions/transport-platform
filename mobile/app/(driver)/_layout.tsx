@@ -46,9 +46,7 @@ export default function DriverLayout() {
       <Tabs.Screen name="notifications" options={{ href: null }} />
       <Tabs.Screen
         name="compliance"
-        options={{
-          href: hasPermission('DRIVER_PORTAL_COMPLIANCE_VIEW') ? undefined : null,
-        }}
+        options={{ href: null }}
       />
       <Tabs.Screen
         name="profile"
@@ -58,7 +56,7 @@ export default function DriverLayout() {
           tabBarIcon: ({ color, size }) => <Ionicons name="person-outline" size={size} color={color} />,
         }}
       />
-      <Tabs.Screen name="vehicle" options={{ href: hasPermission('DRIVER_PORTAL_VEHICLE_VIEW') ? undefined : null }} />
+      <Tabs.Screen name="vehicle" options={{ href: null }} />
     </Tabs></RoleShell>
   );
 }

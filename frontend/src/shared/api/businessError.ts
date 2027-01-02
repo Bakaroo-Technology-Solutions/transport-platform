@@ -1,5 +1,6 @@
 import axios from "axios";
 import type { ApiErrorResponse } from "./types";
+import { getCorrelationHeaderName } from "../observability/correlationId";
 
 export type BusinessErrorKind = "validation" | "authentication" | "authorization" | "conflict" | "not-found" | "network" | "rate-limit" | "server" | "unknown";
 
@@ -11,6 +12,14 @@ export interface BusinessError {
   status?: number;
   details: Record<string, unknown>;
   retryable: boolean;
+  referenceId?: string;
+}
+
+function headerValue(headers: unknown, name: string): string | undefined {
+  if (!headers || typeof headers !== "object") return undefined;
+  const source = headers as { get?: (key: string) => unknown; [key: string]: unknown };
+  const value = source.get?.(name) ?? source[name] ?? source[name.toLowerCase()];
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
 
 const titles: Record<BusinessErrorKind, string> = {
@@ -71,6 +80,8 @@ export function normalizeBusinessError(error: unknown, fallback: string): Busine
         ? formatFieldErrors(details)
         : undefined;
     const headers = error.response?.headers;
+    const referenceId = headerValue(headers, getCorrelationHeaderName())
+      ?? headerValue(error.config?.headers, getCorrelationHeaderName());
     const header = typeof headers?.get === 'function' ? headers.get('Retry-After') : headers?.['retry-after'] ?? headers?.['Retry-After'];
     const wait = Number(details.retryAfterSeconds ?? (/^\d+$/.test(String(header)) ? header : NaN));
     return {
@@ -89,6 +100,7 @@ export function normalizeBusinessError(error: unknown, fallback: string): Busine
       status,
       details,
       retryable: kind === "network" || kind === "server" || kind === "rate-limit",
+      referenceId,
     };
   }
   const kind: BusinessErrorKind = "unknown";

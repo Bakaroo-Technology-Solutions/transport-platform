@@ -67,7 +67,7 @@ export function AppButton({
   const dim = sizeMap[size];
   const isDisabled = disabled || loading;
   const variantStyles = getVariantStyles(variant, styles, colors);
-  const tint = variant === 'primary' ? { backgroundColor: colors.accent }
+  const tint = variant === 'primary' ? { backgroundColor: colors.primary }
     : variant === 'secondary' ? { backgroundColor: colors.secondary }
     : variant === 'outlined' ? { borderColor: colors.primary, backgroundColor: colors.surface }
     : variant === 'ghost' ? { backgroundColor: 'transparent' }
@@ -81,7 +81,7 @@ export function AppButton({
       disabled={isDisabled}
       style={({ pressed }) => [
         styles.base,
-        { minHeight: Math.max(48, dim.height), paddingVertical: 8, paddingHorizontal: dim.px, borderRadius: Radius.md },
+        { minHeight: Math.max(47, dim.height), paddingVertical: 8, paddingHorizontal: dim.px, borderRadius: Radius.input },
         variantStyles.container,
         tint,
         fullWidth && styles.fullWidth,

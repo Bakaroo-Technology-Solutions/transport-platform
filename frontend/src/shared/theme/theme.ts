@@ -43,7 +43,7 @@ export function createAppTheme(
   const rawPrimary = publicSite ? '#FF8A00' : resolved?.primaryColor || DEFAULT_PRIMARY;
   const rawSecondary = publicSite ? '#12263e' : resolved?.secondaryColor || DEFAULT_SECONDARY;
   const rawAccent = publicSite ? DEFAULT_ACCENT : resolved?.accentColor || DEFAULT_ACCENT;
-  const backgroundDefault = darkMode ? '#111a23' : publicSite ? '#faf9f6' : lighten(rawPrimary, .96);
+  const backgroundDefault = darkMode ? '#111a23' : publicSite ? '#faf9f6' : '#f4f6f9';
   const backgroundPaper = darkMode ? '#1b2733' : '#fff';
   const primary = readableColor(rawPrimary, backgroundPaper, darkMode);
   const secondary = readableColor(rawSecondary, backgroundPaper, darkMode);
@@ -101,7 +101,7 @@ export function createAppTheme(
       MuiIconButton: { styleOverrides: { root: { borderRadius: 8 } } },
       MuiTextField: { defaultProps: { fullWidth: true, size: publicSite ? 'medium' : 'small' } },
       MuiOutlinedInput: { styleOverrides: {
-        root: { borderRadius: 8, backgroundColor: backgroundPaper, fontSize: '.9rem', '& .MuiOutlinedInput-notchedOutline': { borderColor: controlBorder }, '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: darkMode ? '#90a5b8' : '#9aaabc' } },
+        root: { borderRadius: 8, backgroundColor: backgroundPaper, fontSize: '.9rem', '& .MuiOutlinedInput-notchedOutline': { borderColor: controlBorder }, '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: darkMode ? '#90a5b8' : '#9aaabc' }, '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderWidth: 2, borderColor: primary } },
         input: { padding: '14px 14px', '&.MuiInputBase-inputSizeSmall': { padding: publicSite ? '10px 14px' : '10px 12px' } },
       } },
       MuiInputLabel: { styleOverrides: { root: { fontSize: '.9rem' } } },

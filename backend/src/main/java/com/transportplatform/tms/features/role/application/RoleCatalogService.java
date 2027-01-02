@@ -26,7 +26,9 @@ public class RoleCatalogService {
         this.authorizationService = authorizationService;
     }
 
-    @Transactional(readOnly = true)
+    // Permission validation takes a pessimistic lock so revocation cannot race an authorized read.
+    // Keep this transaction writable even though the catalog data itself is read-only.
+    @Transactional
     public List<RoleCatalogItemResponse> getPlatformRoleCatalog() {
         requirePlatformScope();
         return Arrays.stream(RoleName.values())
@@ -34,7 +36,7 @@ public class RoleCatalogService {
                 .toList();
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<RoleCatalogItemResponse> getCompanyRoleCatalog() {
         String tenantId = requireTenantScope();
         return Arrays.stream(RoleName.values())
@@ -43,13 +45,13 @@ public class RoleCatalogService {
                 .toList();
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<PermissionCatalogItemResponse> getPlatformPermissionCatalog() {
         requirePlatformScope();
         return permissionCatalog();
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<PermissionCatalogItemResponse> getCompanyPermissionCatalog() {
         requireTenantScope();
         Set<PermissionDomain> nonStaffDomains = Set.of(

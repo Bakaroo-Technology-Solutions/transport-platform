@@ -2,9 +2,12 @@ package com.transportplatform.tms.features.auth.application;
 
 import com.transportplatform.tms.features.auth.domain.*;
 import com.transportplatform.tms.features.notification.application.NotificationEmailSender;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -26,7 +29,7 @@ public class DeploymentPlatformAdminBootstrapService {
     private final Clock clock;
     private final boolean emailEnabled;
     private final String provider;
-    private final String loginUrl;
+    private final String setupBaseUrl;
 
     public DeploymentPlatformAdminBootstrapService(AppUserRepository users, PasswordEncoder encoder,
             NotificationEmailSender mail, Clock clock,
@@ -35,7 +38,7 @@ public class DeploymentPlatformAdminBootstrapService {
             @Value("${app.auth.password-reset-base-url:http://localhost:3008/reset-password}") String resetUrl) {
         this.users = users; this.encoder = encoder; this.mail = mail; this.clock = clock;
         this.emailEnabled = emailEnabled; this.provider = provider;
-        this.loginUrl = java.net.URI.create(resetUrl).resolve("/login").toString();
+        this.setupBaseUrl = resetUrl;
     }
 
     @Transactional
@@ -43,31 +46,32 @@ public class DeploymentPlatformAdminBootstrapService {
         String email = normalizeEmail(rawEmail);
         // Never promote, reactivate, reset, or resend an existing identity.
         if (users.findForAuthenticationByEmail(email).isPresent()) return false;
-        if (!emailEnabled || !"microsoft-graph".equals(provider)) {
+        if (!emailEnabled || !("graph".equals(provider) || "microsoft-graph".equals(provider))) {
             throw new IllegalStateException("Administrator email bootstrap requires enabled Microsoft Graph email delivery.");
         }
-        String password = generatePassword();
+        String rawToken = generateSetupToken();
         AppUser admin = new AppUser();
         admin.setEmail(email);
         admin.setFirstName("System");
         admin.setLastName("Administrator");
-        admin.setPasswordHash(encoder.encode(password));
+        admin.setPasswordHash(encoder.encode(generatePassword()));
         admin.setTenantId(null);
-        admin.setStatus(UserStatus.ACTIVE);
+        admin.setStatus(UserStatus.INVITED);
         admin.setRoles(Set.of(RoleName.ROLE_PLATFORM_ADMIN));
-        admin.setMustChangePassword(true);
-        admin.setTemporaryPasswordExpiresAt(clock.instant().plus(Duration.ofHours(24)));
+        admin.setMustChangePassword(false);
+        admin.setPasswordResetTokenHash(hashToken(rawToken));
+        admin.setPasswordResetRequestedAt(clock.instant());
+        admin.setPasswordResetTokenExpiresAt(clock.instant().plus(Duration.ofHours(24)));
         users.saveAndFlush(admin);
         try {
             var result = mail.send(new NotificationEmailSender.NotificationEmailCommand(email,
                     "Your Transport system administrator account", "System administrator access",
-                    String.join("\n", "Your Transport system administrator account is ready.",
-                            "Sign in: " + loginUrl, "Email: " + email, "Temporary password: " + password, "",
-                            "Sign in within 24 hours. You must choose a new password at first login.",
-                            "If this password expires, use Forgot password on the sign-in page.")));
+                    String.join("\n", "You have been invited to administer Transport.",
+                            "Set your password within 24 hours: " + setupLink(rawToken),
+                            "This one-time link expires after it is used.")));
             if (result == null || !result.sent()) throw deliveryFailure();
         } catch (RuntimeException ignored) {
-            // Never retain the provider exception: its text may include the password.
+            // Never retain the provider exception: its text may include the invitation token.
             throw deliveryFailure();
         }
         return true;
@@ -94,6 +98,26 @@ public class DeploymentPlatformAdminBootstrapService {
         password.append('-');
         for (int digit = 0; digit < 4; digit++) password.append(random.nextInt(8) + 2);
         return password.toString();
+    }
+
+    private String generateSetupToken() {
+        byte[] bytes = new byte[32];
+        random.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private static String hashToken(String token) {
+        try {
+            return Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256")
+                    .digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is unavailable.", exception);
+        }
+    }
+
+    private String setupLink(String token) {
+        String encodedToken = java.net.URLEncoder.encode(token, java.nio.charset.StandardCharsets.UTF_8);
+        return setupBaseUrl + (setupBaseUrl.contains("#") ? "&token=" : "#token=") + encodedToken;
     }
 
     private IllegalStateException deliveryFailure() {

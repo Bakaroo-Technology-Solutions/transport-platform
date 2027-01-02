@@ -126,7 +126,10 @@ module.exports = () => {
         : {}),
     },
     plugins: [
-      ['expo-build-properties', { ios: { enableSceneSupport: true } }],
+      ['expo-build-properties', {
+        ios: { enableSceneSupport: true },
+        android: { usesCleartextTraffic: process.env.TRANSPORT_ALLOW_CLEARTEXT === 'true' },
+      }],
       ...(expo.plugins || []),
       ...(googleMapsApiKey
         ? [[
@@ -144,6 +147,7 @@ module.exports = () => {
       ...(expo.extra || {}),
       releaseId: releaseId(),
       apiBaseUrl,
+      localBackendEnabled: process.env.TRANSPORT_LOCAL_BACKEND === 'true',
       simulatorSessionStorage,
       eas: {
         ...((expo.extra && expo.extra.eas) || {}),

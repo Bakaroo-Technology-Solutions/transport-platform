@@ -12,12 +12,17 @@ class DeploymentPlatformAdminBootstrapRunnerTest {
         assertThatThrownBy(() -> runner.run(null)).isInstanceOf(IllegalArgumentException.class);
         verifyNoInteractions(service);
     }
-    @Test void normalizesAndDeduplicatesTheTwoAddresses() {
+    @Test void normalizesTheTwoAddresses() {
         properties.setEmailEnabled(true);
-        properties.setEmails(" Apps@bakaroo.com ,equarhishe@gmail.com,apps@bakaroo.com");
+        properties.setEmails(" Apps@bakaroo.com ,equarhishe@gmail.com");
         runner.run(null);
         verify(service).bootstrap("apps@bakaroo.com"); verify(service).bootstrap("equarhishe@gmail.com");
         verifyNoMoreInteractions(service);
+    }
+    @Test void rejectsDuplicateAddressesBeforeCreatingAnyAccount() {
+        properties.setEmailEnabled(true); properties.setEmails("Admin@example.test,admin@example.test");
+        assertThatThrownBy(() -> runner.run(null)).isInstanceOf(IllegalStateException.class);
+        verifyNoInteractions(service);
     }
     @Test void rejectsSimultaneousLegacyBootstrap() {
         properties.setEmailEnabled(true); properties.setEnabled(true);

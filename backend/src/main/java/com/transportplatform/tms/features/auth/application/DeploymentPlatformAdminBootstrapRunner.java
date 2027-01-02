@@ -26,7 +26,10 @@ public class DeploymentPlatformAdminBootstrapRunner implements ApplicationRunner
         if (emails == null || emails.isBlank()) throw new IllegalStateException("Configure platform administrator bootstrap emails.");
         // Validate the entire list before creating any account.
         var identities = Arrays.stream(emails.split(",", -1))
-                .map(DeploymentPlatformAdminBootstrapService::normalizeEmail).distinct().toList();
+                .map(DeploymentPlatformAdminBootstrapService::normalizeEmail).toList();
+        if (identities.size() > 2 || identities.stream().distinct().count() != identities.size()) {
+            throw new IllegalStateException("Configure one or two distinct platform administrator email addresses.");
+        }
         int created = 0;
         for (String email : identities) if (service.bootstrap(email)) created++;
         LOG.info("System administrator bootstrap completed: {} created, {} existing identities skipped.", created, identities.size() - created);

@@ -3,6 +3,7 @@ import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
 import React from 'react';
 import { View, Image, Text, StyleSheet } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTenantIdentity } from '@hooks/useTenantIdentity';
 import { Spacing, Radius, Typography } from '@theme/tokens';
 
@@ -24,8 +25,12 @@ export function TenantHeader({ tenantId, variant = 'inline', pageTitle }: Props)
   if (variant === 'appHeader') {
     const businessName = name?.trim() || (tenantId ? 'Your transport provider' : 'Provider not assigned');
     const headerTitle = pageTitle ?? businessName;
-    return <View style={styles.appHeader} accessible accessibilityRole="header" accessibilityLabel={headerTitle}>
-      <Text style={styles.businessName} numberOfLines={2} ellipsizeMode="tail">{headerTitle}</Text>
+    return <View style={[styles.appHeader, pageTitle ? styles.pageHeader : null]} accessible accessibilityRole="header" accessibilityLabel={pageTitle ? `${headerTitle}, ${businessName}` : headerTitle}>
+      {logo ? <Image accessible={false} source={{ uri: logo }} style={styles.appHeaderLogo} resizeMode="contain" /> : <View style={[styles.appHeaderLogo, styles.appHeaderLogoFallback, { backgroundColor: colors.primarySoft }]}><MaterialCommunityIcons accessible={false} name="domain" size={17} color={colors.primary} /></View>}
+      <View style={styles.appHeaderText}>
+        <Text style={[styles.businessName, pageTitle ? styles.pageTitle : null]} numberOfLines={1} ellipsizeMode="tail">{headerTitle}</Text>
+        {pageTitle ? <Text style={styles.providerCaption} numberOfLines={1} ellipsizeMode="tail">{businessName}</Text> : null}
+      </View>
     </View>;
   }
 
@@ -56,8 +61,14 @@ export function TenantHeader({ tenantId, variant = 'inline', pageTitle }: Props)
 }
 
 const createStyles = (colors: BrandColors) => StyleSheet.create({
-  appHeader: { alignItems: 'center', justifyContent: 'center', width: '100%', minHeight: 46, gap: 2 },
-  businessName: { fontFamily: Typography.fontBodyBold, fontSize: 18, lineHeight: 23, color: colors.white, textAlign: 'center' },
+  appHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', width: '100%', minHeight: 46, gap: Spacing.sm },
+  pageHeader: { justifyContent: 'flex-start' },
+  appHeaderLogo: { width: 30, height: 30, borderRadius: Radius.md, backgroundColor: colors.surface, flexShrink: 0 },
+  appHeaderLogoFallback: { alignItems: 'center', justifyContent: 'center' },
+  appHeaderText: { minWidth: 0, flexShrink: 1, alignItems: 'center' },
+  businessName: { fontFamily: Typography.fontHeading, fontSize: 18, lineHeight: 22, color: colors.textPrimary, textAlign: 'center' },
+  pageTitle: { textAlign: 'left', fontSize: 20, lineHeight: 23 },
+  providerCaption: { alignSelf: 'flex-start', fontFamily: Typography.fontBody, fontSize: Typography.sizeXs, lineHeight: 15, color: colors.textSecondary },
   container: {
     marginTop: Spacing.sm,
     flexDirection: 'row',

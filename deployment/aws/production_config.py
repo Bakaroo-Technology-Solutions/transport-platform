@@ -167,8 +167,8 @@ def settings(environ=None, target='all', require_ssh=True):
         if env['APP_EMAIL_ENABLED'] != 'true':
             raise ValueError('Email administrator bootstrap requires enabled email delivery')
     if env['APP_EMAIL_ENABLED'] == 'true':
-        if env['APP_EMAIL_PROVIDER'] != 'microsoft-graph':
-            raise ValueError('Enabled email requires the implemented microsoft-graph provider')
+        if env['APP_EMAIL_PROVIDER'] not in ('graph', 'microsoft-graph'):
+            raise ValueError('Enabled email requires the implemented Graph provider')
         for key in ('APP_EMAIL_FROM', 'MICROSOFT_GRAPH_CLIENT_ID', 'MICROSOFT_GRAPH_TENANT_ID', 'MICROSOFT_GRAPH_CLIENT_SECRET'):
             required(env, key)
     elif env['APP_EMAIL_PROVIDER'] != 'logging':

@@ -46,7 +46,7 @@ class DeploymentPlatformAdminBootstrapMySqlIntegrationTest {
         when(encoder.encode(anyString())).thenReturn("encoded-password");
         when(mail.send(any())).thenReturn(new NotificationEmailSender.DeliveryResult(true, null));
     }
-    @Test void createsIndependentGlobalAdminsWithExpiringPasswordsAndSkipsReruns() {
+    @Test void createsIndependentInvitedGlobalAdminsWithExpiringSetupLinksAndSkipsReruns() {
         String a = "admin-a-"+UUID.randomUUID()+"@example.test";
         String b = "admin-b-"+UUID.randomUUID()+"@example.test";
         assertThat(service.bootstrap(" " + a.toUpperCase(Locale.ROOT) + " ")).isTrue();
@@ -55,18 +55,21 @@ class DeploymentPlatformAdminBootstrapMySqlIntegrationTest {
         var admin = users.findForAuthenticationByEmail(a).orElseThrow();
         assertThat(admin.getTenantId()).isNull();
         assertThat(admin.getRoles()).containsExactly(RoleName.ROLE_PLATFORM_ADMIN);
-        assertThat(admin.isActiveForLogin()).isTrue();
-        assertThat(admin.isMustChangePassword()).isTrue();
+        assertThat(admin.getStatus()).isEqualTo(UserStatus.INVITED);
+        assertThat(admin.isActiveForLogin()).isFalse();
+        assertThat(admin.isMustChangePassword()).isFalse();
         assertThat(admin.getPasswordHash()).isEqualTo("encoded-password");
-        assertThat(admin.getTemporaryPasswordExpiresAt()).isEqualTo(Instant.parse("2026-11-07T12:00:00Z"));
-        assertThat(admin.isTemporaryPasswordExpired(Instant.parse("2026-11-07T12:00:00Z"))).isTrue();
+        assertThat(admin.getPasswordResetTokenHash()).isNotBlank();
+        assertThat(admin.getPasswordResetTokenExpiresAt()).isEqualTo(Instant.parse("2026-11-07T12:00:00Z"));
         var passwords = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(encoder, times(2)).encode(passwords.capture());
         assertThat(passwords.getAllValues()).doesNotHaveDuplicates().allMatch(value -> value.matches("(?:[A-Z][a-z]{3}-){6}[2-9]{4}"));
         var deliveries = org.mockito.ArgumentCaptor.forClass(NotificationEmailSender.NotificationEmailCommand.class);
         verify(mail, times(2)).send(deliveries.capture());
         assertThat(deliveries.getAllValues()).extracting(NotificationEmailSender.NotificationEmailCommand::recipientEmail).containsExactly(a,b);
-        assertThat(deliveries.getAllValues().getFirst().body()).contains("https://admin.transport.example.test/login", passwords.getAllValues().getFirst());
+        assertThat(deliveries.getAllValues().getFirst().body())
+                .contains("https://admin.transport.example.test/reset-password#token=")
+                .doesNotContain(passwords.getAllValues().getFirst());
     }
     @Test void deliveryFailureRollsBackAndCanRetryWithoutLeakingProviderError() {
         String email = "retry-"+UUID.randomUUID()+"@example.test";

@@ -10,6 +10,8 @@ spring:
     locations: classpath:db/migration
 
 app:
+  dev-seed:
+    enabled: ${APP_DEV_SEED_ENABLED:false}
   bootstrap:
     platform-admin:
       enabled: ${APP_BOOTSTRAP_PLATFORM_ADMIN_ENABLED:false}
