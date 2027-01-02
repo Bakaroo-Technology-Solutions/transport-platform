@@ -34,6 +34,8 @@ import com.transportplatform.tms.features.route.domain.RouteStatus;
 import com.transportplatform.tms.features.route.domain.RouteStop;
 import com.transportplatform.tms.features.route.domain.RouteStopRepository;
 import com.transportplatform.tms.features.route.domain.RouteStopStatus;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.vehicle.application.VehicleComplianceSummaryService;
 import com.transportplatform.tms.features.vehicle.domain.Vehicle;
 import com.transportplatform.tms.features.vehicle.domain.VehicleComplianceStatus;
@@ -75,6 +77,7 @@ public class RouteService {
     private final RideEventService rideEventService;
     private final AuditLogService auditLogService;
     private final NotificationEventService notifications;
+    private final TransactionalStaffAuthorizationService transactionalAuthorizationService;
 
     public RouteService(TenantRepository dispatchTenants,
             DispatchAssignmentValidationService dispatchValidation,
@@ -92,7 +95,8 @@ public class RouteService {
             RideEventService rideEventService,
             AuditLogService auditLogService,
             NotificationEventService notifications,
-            com.transportplatform.tms.features.billing.application.RouteInvoiceService routeInvoices) {
+            com.transportplatform.tms.features.billing.application.RouteInvoiceService routeInvoices,
+            TransactionalStaffAuthorizationService transactionalAuthorizationService) {
         this.routeInvoices = routeInvoices;
         this.dispatchTenants=dispatchTenants;this.dispatchValidation=dispatchValidation;
         this.routeRepository = routeRepository;
@@ -109,6 +113,7 @@ public class RouteService {
         this.rideEventService = rideEventService;
         this.auditLogService = auditLogService;
         this.notifications = notifications;
+        this.transactionalAuthorizationService = transactionalAuthorizationService;
     }
 
     @Transactional(readOnly = true)
@@ -189,6 +194,7 @@ public class RouteService {
 
     @Transactional
     public RouteResponse assignCompanyRouteResources(Long routeId, AssignRouteResourcesRequest request) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.ROUTE_ASSIGN_RESOURCES);
         dispatchTenants.lockForDispatch(routeAccessService.requireCompanyTenantId()).orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND,HttpStatus.NOT_FOUND,"Company not found."));
         Route route = routeAccessService.findRouteForCompanyScope(routeId);
         RouteStatusWorkflow.ensureCanEdit(route.getStatus());
@@ -218,6 +224,7 @@ public class RouteService {
 
     @Transactional
     public RouteResponse unassignCompanyRouteDriver(Long routeId) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.ROUTE_ASSIGN_RESOURCES);
         dispatchTenants.lockForDispatch(routeAccessService.requireCompanyTenantId()).orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND,HttpStatus.NOT_FOUND,"Company not found."));
         Route route = routeAccessService.findRouteForCompanyScope(routeId);
         RouteStatusWorkflow.ensureCanEdit(route.getStatus());
@@ -234,6 +241,7 @@ public class RouteService {
 
     @Transactional
     public RouteResponse unassignCompanyRouteVehicle(Long routeId) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.ROUTE_ASSIGN_RESOURCES);
         dispatchTenants.lockForDispatch(routeAccessService.requireCompanyTenantId()).orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND,HttpStatus.NOT_FOUND,"Company not found."));
         Route route = routeAccessService.findRouteForCompanyScope(routeId);
         RouteStatusWorkflow.ensureCanEdit(route.getStatus());

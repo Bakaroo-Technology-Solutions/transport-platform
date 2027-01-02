@@ -18,39 +18,39 @@ public class PrivacyRetentionController {
   }
 
   @GetMapping("/platform/privacy-retention")
-  @PreAuthorize("hasRole('PLATFORM_ADMIN')")
+  @PreAuthorize("hasAuthority('PERMISSION_PRIVACY_RETENTION_VIEW') and authentication.principal.tenantId() == null")
   public ApiResponse<PrivacyRetentionView> platform() {
     return ApiResponse.success(service.view("PLATFORM"));
   }
 
   @PutMapping("/platform/privacy-retention")
-  @PreAuthorize("hasRole('PLATFORM_ADMIN')")
+  @PreAuthorize("hasAuthority('PERMISSION_PRIVACY_RETENTION_POLICY_UPDATE') and authentication.principal.tenantId() == null")
   public ApiResponse<PrivacyRetentionView> platformSave(
       @Valid @RequestBody PrivacyRetentionRequest request) {
     return ApiResponse.success(service.save("PLATFORM", request));
   }
 
   @GetMapping("/company/privacy-retention")
-  @PreAuthorize("hasRole('TENANT_ADMIN')")
+  @PreAuthorize("hasAuthority('PERMISSION_PRIVACY_RETENTION_VIEW')")
   public ApiResponse<PrivacyRetentionView> company() {
     return ApiResponse.success(service.view(service.tenant()));
   }
 
   @PutMapping("/company/privacy-retention")
-  @PreAuthorize("hasRole('TENANT_ADMIN')")
+  @PreAuthorize("hasAuthority('PERMISSION_PRIVACY_RETENTION_POLICY_UPDATE')")
   public ApiResponse<PrivacyRetentionView> companySave(
       @Valid @RequestBody PrivacyRetentionRequest request) {
     return ApiResponse.success(service.save(service.tenant(), request));
   }
 
   @GetMapping("/company/privacy-retention/review-candidates")
-  @PreAuthorize("hasRole('TENANT_ADMIN')")
+  @PreAuthorize("hasAuthority('PERMISSION_PRIVACY_RETENTION_CANDIDATE_VIEW')")
   public ApiResponse<List<PrivacyReviewCandidate>> review() {
     return ApiResponse.success(service.reviewCandidates(service.tenant()));
   }
 
   @PostMapping("/company/privacy-retention/reviews")
-  @PreAuthorize("hasRole('TENANT_ADMIN')")
+  @PreAuthorize("hasAuthority('PERMISSION_PRIVACY_RETENTION_REVIEW')")
   public ApiResponse<String> reviewed(@Valid @RequestBody PrivacyReviewRequest request) {
     service.review(service.tenant(), request);
     return ApiResponse.success("Retention review recorded.");

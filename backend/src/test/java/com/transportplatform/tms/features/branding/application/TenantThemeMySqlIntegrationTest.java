@@ -40,7 +40,9 @@ class TenantThemeMySqlIntegrationTest {
         createTenant("brand-a"); createTenant("brand-b");
         var current = mock(CurrentAuthenticatedUserService.class);
         when(current.requireCurrentUser()).thenReturn(new AuthenticatedUser(1L, null, "admin@example.com", "Admin", "", "", true, true, false,
-                List.of(new SimpleGrantedAuthority("ROLE_PLATFORM_ADMIN"))));
+                List.of(new SimpleGrantedAuthority("ROLE_PLATFORM_ADMIN"),
+                        new SimpleGrantedAuthority("PERMISSION_PLATFORM_TENANT_UPDATE"),
+                        new SimpleGrantedAuthority("PERMISSION_PLATFORM_TENANT_VIEW"))));
         var service = new TenantBrandingService(current, tenants, settings, compliance, mock(AuditLogService.class));
         service.apply("brand-a", "FOREST");
         entityManager.flush(); entityManager.clear();

@@ -9,7 +9,7 @@ import com.transportplatform.tms.common.security.AuthenticatedUser;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
 import com.transportplatform.tms.features.audit.application.AuditLogCommand;
 import com.transportplatform.tms.features.audit.application.AuditLogService;
-import com.transportplatform.tms.features.auth.domain.RoleName;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.driver.domain.DriverDocumentType;
 import com.transportplatform.tms.features.notification.domain.NotificationChannel;
 import com.transportplatform.tms.features.organization.domain.ServiceType;
@@ -75,14 +75,14 @@ public class TenantServiceConfigurationService {
 
     @Transactional(readOnly = true)
     public TenantServiceConfigurationResponse getForCurrentTenant() {
-        Tenant tenant = requireTenantAdmin();
+        Tenant tenant = requireTenantAdmin(TransportPermission.COMPANY_SETTINGS_VIEW);
         return toResponse(tenant.getId(), load(tenant.getId()), null, null);
     }
 
     @Transactional
     public TenantServiceConfigurationResponse updateForCurrentTenant(
             TenantServiceConfigurationRequest request) {
-        Tenant tenant = requireTenantAdmin();
+        Tenant tenant = requireTenantAdmin(TransportPermission.COMPANY_SETTINGS_UPDATE);
         tenantRepository.lockForDispatch(tenant.getId())
                 .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, HttpStatus.NOT_FOUND,
                         "Tenant was not found."));
@@ -328,13 +328,13 @@ public class TenantServiceConfigurationService {
                 updatedAt != null ? updatedAt : entity == null ? null : entity.getUpdatedAt());
     }
 
-    private Tenant requireTenantAdmin() {
+    private Tenant requireTenantAdmin(TransportPermission permission) {
         AuthenticatedUser user = currentUserService.requireCurrentUser();
-        boolean tenantAdmin = user.getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals(RoleName.ROLE_TENANT_ADMIN.name()));
-        if (!tenantAdmin || user.tenantId() == null || user.tenantId().isBlank()) {
+        boolean authorized = user.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("PERMISSION_" + permission.name()));
+        if (!authorized || user.tenantId() == null || user.tenantId().isBlank()) {
             throw new ApiException(ErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
-                    "A tenant administrator account is required for service profile settings.");
+                    "Company settings permission is required for service profile settings.");
         }
         return tenantRepository.findById(user.tenantId())
                 .orElseThrow(() -> new ApiException(ErrorCode.RESOURCE_NOT_FOUND, HttpStatus.NOT_FOUND,

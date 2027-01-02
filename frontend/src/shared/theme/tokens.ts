@@ -4,23 +4,23 @@ export const layoutTokens = {
 };
 
 export const surfaceTokens = {
-  canvasTop: "#f4f6f9",
-  canvasBottom: "#f4f6f9",
+  canvasTop: "#F6F8F7",
+  canvasBottom: "#F6F8F7",
   overlaySoft: "transparent",
-  shellSidebarTop: "#14283f",
-  shellSidebarBottom: "#14283f",
-  shellSidebarBase: "#14283f",
+  shellSidebarTop: "#0C5258",
+  shellSidebarBottom: "#0C5258",
+  shellSidebarBase: "#0C5258",
   shellCardBg: "rgba(255,255,255,.08)",
-  shellCardBorder: "rgba(255,255,255,.08)",
-  shellSelectedBg: "rgba(255,255,255,.10)",
-  shellSelectedBgHover: "rgba(255,255,255,.15)",
+  shellCardBorder: "rgba(255,255,255,.16)",
+  shellSelectedBg: "rgba(255,255,255,.14)",
+  shellSelectedBgHover: "rgba(255,255,255,.20)",
   shellHoverBg: "rgba(255,255,255,.09)",
   shellAppBar: "rgba(255,255,255,.97)",
 };
 
 export const borderTokens = {
-  subtle: "#e5e9ee",
-  table: "#dce5f1",
+  subtle: "#DFE8E5",
+  table: "#DFE8E5",
 };
 
 export const shadowTokens = {

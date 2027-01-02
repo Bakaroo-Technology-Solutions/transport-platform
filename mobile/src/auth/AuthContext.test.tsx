@@ -6,7 +6,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { AuthProvider, useAuth } from './AuthContext';
 import { legalApi } from '@api/legalApi';
 import { stopTripTracking } from '../tracking/activeTrip';
-const mockSession = { accessToken: 'token', refreshToken: 'refresh', tokenType: 'Bearer', expiresInSeconds: 3600, identity: { id: 1, tenantId: 'tenant', email: 'driver@example.test', firstName: 'Taylor', lastName: 'Reed', status: 'ACTIVE', roles: ['ROLE_DRIVER'], mustChangePassword: false } };
+const mockSession = { accessToken: 'token', refreshToken: 'refresh', tokenType: 'Bearer', expiresInSeconds: 3600, identity: { id: 1, tenantId: 'tenant', email: 'driver@example.test', firstName: 'Taylor', lastName: 'Reed', status: 'ACTIVE', roles: ['ROLE_DRIVER'], effectivePermissions: ['DRIVER_PORTAL_ASSIGNMENT_VIEW', 'NOTIFICATION_VIEW'], mustChangePassword: false } };
 let mockStored: string | null;
 let mockRefresh: ((session: AuthSession) => void) | undefined;
 let mockConsentRequired: (() => void) | undefined;
@@ -92,6 +92,21 @@ it('clears access if a refreshed identity gains ambiguous mobile roles', async (
   act(() => mockRefresh?.({ ...mockSession, identity: { ...mockSession.identity, roles: ['ROLE_DRIVER', 'ROLE_GUARDIAN'] } }));
   await waitFor(() => expect(screen.getByText('Signed out')).toBeTruthy());
   expect(mockStored).toBeNull();
+});
+
+it('keeps mobile access when staff roles are added to the same mobile identity', async () => {
+  mockStored = JSON.stringify(mockSession);
+  render(<AuthProvider><Probe /></AuthProvider>);
+  await waitFor(() => expect(screen.getByText('Signed in')).toBeTruthy());
+  act(() => mockRefresh?.({
+    ...mockSession,
+    identity: {
+      ...mockSession.identity,
+      roles: ['ROLE_DRIVER', 'ROLE_TENANT_ADMIN'],
+    },
+  }));
+  await waitFor(() => expect(screen.getByText('Signed in')).toBeTruthy());
+  expect(screen.queryByText('Signed out')).toBeNull();
 });
 
 it('revokes the newly issued rider session if secure storage cannot save it', async () => {

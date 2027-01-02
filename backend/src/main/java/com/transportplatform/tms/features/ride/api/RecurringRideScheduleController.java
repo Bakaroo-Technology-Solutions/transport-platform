@@ -35,7 +35,7 @@ public class RecurringRideScheduleController {
     }
 
     @GetMapping("/company/recurring-rides")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_RECURRING_RIDE_VIEW')")
     public ApiResponse<PageResponse<RecurringRideScheduleResponse>> searchCompanyRecurringRideSchedules(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) RideRecurrenceStatus status,
@@ -69,13 +69,13 @@ public class RecurringRideScheduleController {
     }
 
     @GetMapping("/company/recurring-rides/{recurrenceId}")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_RECURRING_RIDE_VIEW')")
     public ApiResponse<RecurringRideScheduleResponse> getCompanyRecurringRideSchedule(@PathVariable Long recurrenceId) {
         return ApiResponse.success(recurringRideScheduleService.getCompanyRecurringRideSchedule(recurrenceId));
     }
 
     @PostMapping("/company/recurring-rides")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_RECURRING_RIDE_CREATE')")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<RecurringRideScheduleResponse> createCompanyRecurringRideSchedule(
             @Valid @RequestBody RecurringRideScheduleUpsertRequest request) {
@@ -83,7 +83,7 @@ public class RecurringRideScheduleController {
     }
 
     @PutMapping("/company/recurring-rides/{recurrenceId}")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_RECURRING_RIDE_UPDATE')")
     public ApiResponse<RecurringRideScheduleResponse> updateCompanyRecurringRideSchedule(
             @PathVariable Long recurrenceId,
             @Valid @RequestBody RecurringRideScheduleUpsertRequest request) {
@@ -92,28 +92,28 @@ public class RecurringRideScheduleController {
     }
 
     @PostMapping("/company/recurring-rides/{recurrenceId}/activate")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_RECURRING_RIDE_UPDATE')")
     public ApiResponse<RecurringRideScheduleResponse> activateCompanyRecurringRideSchedule(
             @PathVariable Long recurrenceId) {
         return ApiResponse.success(recurringRideScheduleService.activateCompanyRecurringRideSchedule(recurrenceId));
     }
 
     @PostMapping("/company/recurring-rides/{recurrenceId}/pause")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_RECURRING_RIDE_UPDATE')")
     public ApiResponse<RecurringRideScheduleResponse> pauseCompanyRecurringRideSchedule(
             @PathVariable Long recurrenceId) {
         return ApiResponse.success(recurringRideScheduleService.pauseCompanyRecurringRideSchedule(recurrenceId));
     }
 
     @PostMapping("/company/recurring-rides/{recurrenceId}/deactivate")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_RECURRING_RIDE_UPDATE')")
     public ApiResponse<RecurringRideScheduleResponse> deactivateCompanyRecurringRideSchedule(
             @PathVariable Long recurrenceId) {
         return ApiResponse.success(recurringRideScheduleService.deactivateCompanyRecurringRideSchedule(recurrenceId));
     }
 
     @PostMapping("/company/recurring-rides/{recurrenceId}/generate")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'DISPATCHER')")
+    @PreAuthorize("hasAuthority('PERMISSION_RECURRING_RIDE_GENERATE')")
     public ApiResponse<RideGenerationResultResponse> generateCompanyRecurringRideInstances(
             @PathVariable Long recurrenceId,
             @Valid @RequestBody GenerateRecurringRideInstancesRequest request) {

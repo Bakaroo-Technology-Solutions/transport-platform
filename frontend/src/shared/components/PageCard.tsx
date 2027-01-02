@@ -11,17 +11,19 @@ interface PageCardProps extends PropsWithChildren {
 export function PageCard({ children, sx, variant = "default" }: PageCardProps) {
   const variantSx: Record<NonNullable<PageCardProps["variant"]>, Record<string, unknown>> = {
     default: {
-      border: 0,
+      border: "1px solid",
+      borderColor: "divider",
       boxShadow: "none",
     },
     outlined: {
       border: "1px solid",
-      borderColor: "rgba(23,43,64,.10)",
+      borderColor: "divider",
       boxShadow: "none",
     },
     elevated: {
-      border: 0,
-      boxShadow: "none",
+      border: "1px solid",
+      borderColor: "divider",
+      boxShadow: "0 8px 24px rgba(12,82,88,.07)",
     },
   };
 

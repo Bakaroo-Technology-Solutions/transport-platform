@@ -17,6 +17,8 @@ import static org.mockito.Mockito.*;
 class TenantAuthenticationBoundaryTest {
     AppUserRepository users = mock(AppUserRepository.class);
     TenantRepository tenants = mock(TenantRepository.class);
+    com.transportplatform.tms.features.role.domain.UserRoleAssignmentRepository roleAssignments =
+            mock(com.transportplatform.tms.features.role.domain.UserRoleAssignmentRepository.class);
     SecurityProperties properties = new SecurityProperties();
     JwtService tokens;
     JwtAuthenticationFilter filter;
@@ -25,7 +27,10 @@ class TenantAuthenticationBoundaryTest {
     @BeforeEach void setup() {
         properties.getJwt().setSecret("tenant-isolation-test-signing-key-at-least-32-bytes-long");
         tokens = new JwtService(properties, Clock.systemUTC(), new ObjectMapper());
-        filter = new JwtAuthenticationFilter(tokens, tenants, users, new TenantProperties(), new RestAccessDeniedHandler(new ObjectMapper()));
+        filter = new JwtAuthenticationFilter(tokens, tenants, users,
+                new com.transportplatform.tms.features.role.application.EffectivePermissionService(roleAssignments),
+                new TenantProperties(),
+                new RestAccessDeniedHandler(new ObjectMapper()));
         org.springframework.test.util.ReflectionTestUtils.setField(filter,"mfa",mock(com.transportplatform.tms.features.auth.application.MfaService.class));
         user = new AppUser(); ReflectionTestUtils.setField(user, "id", 1L);
         user.setTenantId("tenant-a"); user.setEmail("admin@example.test"); user.setStatus(UserStatus.ACTIVE);
@@ -69,6 +74,33 @@ class TenantAuthenticationBoundaryTest {
     @Test void roleChangeRejectsStaleAuthorityClaims() throws Exception {
         String previous = token(); user.setRoles(Set.of(RoleName.ROLE_DISPATCHER));
         assertEquals(401, request(previous, null, "/company/rides").getStatus());
+    }
+    @Test void activeDatabaseAssignmentsAddPermissionAuthoritiesAtRequestTime() throws Exception {
+        when(roleAssignments.findEffectivePermissionKeys(1L, "tenant-a")).thenReturn(List.of("RIDE_VIEW"));
+        String accessToken = token();
+        assertEquals(200, request(accessToken, null, "/company/rides").getStatus());
+        assertTrue(SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("PERMISSION_RIDE_VIEW")));
+        when(roleAssignments.findEffectivePermissionKeys(1L, "tenant-a")).thenReturn(List.of());
+        assertEquals(200, request(accessToken, null, "/company/rides").getStatus());
+        assertFalse(SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("PERMISSION_RIDE_VIEW")));
+    }
+    @Test void databaseRoleAssignmentsCanAuthorizeAStaffAccountWithoutLegacyRoleClaims() throws Exception {
+        user.setRoles(Set.of());
+        when(roleAssignments.findEffectivePermissionKeys(1L, "tenant-a")).thenReturn(List.of("RIDE_VIEW"));
+
+        assertEquals(200, request(token(), null, "/company/rides").getStatus());
+        assertTrue(SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("PERMISSION_RIDE_VIEW")));
+    }
+    @Test void jwtDoesNotCarryDatabasePermissionAuthoritiesAsClaims() {
+        AuthenticatedUser principal = new AuthenticatedUser(1L, "tenant-a", user.getEmail(), "A", "User", "",
+                true, true, false, List.of(
+                        new SimpleGrantedAuthority("ROLE_TENANT_ADMIN"),
+                        new SimpleGrantedAuthority("PERMISSION_RIDE_VIEW")));
+        assertEquals(Set.of("ROLE_TENANT_ADMIN"),
+                tokens.parseAccessToken(tokens.generateAccessToken(principal)).roles());
     }
     @Test void tenantMoveInvalidatesOldJwt() throws Exception {
         String previous = token(); user.setTenantId("tenant-b");

@@ -11,6 +11,7 @@ import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService
 import com.transportplatform.tms.features.auth.domain.RoleName;
 import com.transportplatform.tms.features.route.domain.RouteRepository;
 import com.transportplatform.tms.features.route.domain.RouteStopRepository;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -24,7 +25,7 @@ class RouteAccessServiceTest {
     @Test
     void dispatcherCanManageRoutesInTheirTenant() {
         AuthenticatedUser dispatcher = user("tenant-a", RoleName.ROLE_DISPATCHER);
-        when(currentUser.requireCurrentUser()).thenReturn(dispatcher);
+        when(currentUser.requirePermission(TransportPermission.ROUTE_VIEW)).thenReturn(dispatcher);
 
         assertSame(dispatcher, service.requireCompanyUser());
         org.junit.jupiter.api.Assertions.assertEquals("tenant-a", service.requireCompanyTenantId());
@@ -32,14 +33,16 @@ class RouteAccessServiceTest {
 
     @Test
     void dispatcherWithoutTenantIsDenied() {
-        when(currentUser.requireCurrentUser()).thenReturn(user(null, RoleName.ROLE_DISPATCHER));
+        when(currentUser.requirePermission(TransportPermission.ROUTE_VIEW))
+                .thenReturn(user(null, RoleName.ROLE_DISPATCHER));
 
         assertThrows(ApiException.class, service::requireCompanyUser);
     }
 
     @Test
-    void unrelatedRoleIsDenied() {
-        when(currentUser.requireCurrentUser()).thenReturn(user("tenant-a", RoleName.ROLE_BILLING_ADMIN));
+    void missingTenantIsDeniedEvenWhenPermissionIsPresent() {
+        when(currentUser.requirePermission(TransportPermission.ROUTE_VIEW))
+                .thenReturn(user(null, RoleName.ROLE_BILLING_ADMIN));
 
         assertThrows(ApiException.class, service::requireCompanyUser);
     }

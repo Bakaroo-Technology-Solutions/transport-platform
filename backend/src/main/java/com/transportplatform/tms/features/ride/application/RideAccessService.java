@@ -4,7 +4,7 @@ import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.exception.ErrorCode;
 import com.transportplatform.tms.common.security.AuthenticatedUser;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
-import com.transportplatform.tms.features.auth.domain.RoleName;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.ride.domain.RecurringRideSchedule;
 import com.transportplatform.tms.features.ride.domain.RecurringRideScheduleRepository;
 import com.transportplatform.tms.features.ride.domain.Ride;
@@ -28,11 +28,8 @@ public class RideAccessService {
     }
 
     public AuthenticatedUser requireCompanyUser() {
-        AuthenticatedUser user = currentAuthenticatedUserService.requireCurrentUser();
-        boolean companyAdmin = user.getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals(RoleName.ROLE_TENANT_ADMIN.name())
-                        || authority.getAuthority().equals(RoleName.ROLE_DISPATCHER.name()));
-        if (!companyAdmin || user.tenantId() == null || user.tenantId().isBlank()) {
+        AuthenticatedUser user = currentAuthenticatedUserService.requirePermission(TransportPermission.RIDE_VIEW);
+        if (user.tenantId() == null || user.tenantId().isBlank()) {
             throw new ApiException(
                     ErrorCode.FORBIDDEN,
                     HttpStatus.FORBIDDEN,

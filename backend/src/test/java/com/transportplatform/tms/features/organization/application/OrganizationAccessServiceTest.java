@@ -18,6 +18,7 @@ import com.transportplatform.tms.features.organization.domain.Organization;
 import com.transportplatform.tms.features.organization.domain.OrganizationRepository;
 import com.transportplatform.tms.features.organization.domain.ServiceArea;
 import com.transportplatform.tms.features.organization.domain.ServiceAreaRepository;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -32,13 +33,8 @@ class OrganizationAccessServiceTest {
     }
 
     @Test
-    void rejectsBillingAdminEvenWhenTenantIsPresent() {
-        assertThrows(ApiException.class, () -> service(RoleName.ROLE_BILLING_ADMIN, "tenant-1").requireCompanyTenantId());
-    }
-
-    @Test
-    void rejectsAllowedRoleWithoutTenant() {
-        assertThrows(ApiException.class, () -> service(RoleName.ROLE_TENANT_ADMIN, null).requireCompanyTenantId());
+    void requiresTenantForCompanyScope() {
+        assertThrows(ApiException.class, () -> service(RoleName.ROLE_DISPATCHER, null).requireCompanyTenantId());
     }
 
     @Test
@@ -80,7 +76,7 @@ class OrganizationAccessServiceTest {
         AuthenticatedUser user = new AuthenticatedUser(
                 1L, tenantId, "admin@example.test", "Test", "Admin", "", true, true, false,
                 List.of(new SimpleGrantedAuthority(role.name())));
-        when(current.requireCurrentUser()).thenReturn(user);
+        when(current.requirePermission(TransportPermission.ORGANIZATION_VIEW)).thenReturn(user);
         return new OrganizationAccessService(
                 current,
                 organizations, contacts, contracts, areas);

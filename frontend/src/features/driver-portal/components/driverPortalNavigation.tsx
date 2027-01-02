@@ -16,43 +16,43 @@ export interface DriverPortalNavigationItem {
 
 export const driverPortalNavigationItems: DriverPortalNavigationItem[] = [
   {
-    label: "Dashboard",
+    label: "Home",
     description: "Today’s rides, route readiness, and urgent actions.",
     to: "/portal/driver",
     icon: <DashboardRoundedIcon fontSize="small" />,
   },
   {
-    label: "My Profile",
+    label: "Profile",
     description: "Contact details, emergency contact, and availability.",
     to: "/portal/driver/profile",
     icon: <BadgeRoundedIcon fontSize="small" />,
   },
   {
-    label: "My Rides",
+    label: "Trips",
     description: "Assigned trips, pickup times, and ride status updates.",
     to: "/portal/driver/rides",
     icon: <CalendarMonthRoundedIcon fontSize="small" />,
   },
   {
-    label: "My Routes",
+    label: "Routes",
     description: "Route manifests, stops, and route progress.",
     to: "/portal/driver/routes",
     icon: <RouteRoundedIcon fontSize="small" />,
   },
   {
-    label: "My Compliance",
+    label: "Compliance",
     description: "Document status, expirations, and open issues.",
     to: "/portal/driver/compliance",
     icon: <FactCheckRoundedIcon fontSize="small" />,
   },
   {
-    label: "Payments",
+    label: "Earnings",
     description: "Trip earnings, payment calculation, and adjustments.",
     to: "/portal/driver/payments",
     icon: <PaymentsRoundedIcon fontSize="small" />,
   },
   {
-    label: "My Notifications",
+    label: "Alerts",
     description: "Unread operational alerts and account messages.",
     to: "/portal/driver/notifications",
     icon: <NotificationsRoundedIcon fontSize="small" />,

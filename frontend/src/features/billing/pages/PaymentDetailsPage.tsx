@@ -15,6 +15,8 @@ import { useToast } from "../../../shared/providers/ToastProvider";
 import { formatDateTime } from "../../../shared/utils/format";
 import { billingApi, type PaymentRecord } from "../api/billingApi";
 import { getApiErrorMessage } from "../../../shared/api/client";
+import { hasPermission } from "../../auth/access";
+import { useAuth } from "../../auth/context/AuthContext";
 
 function formatCurrency(value: number, currency: string) {
   return new Intl.NumberFormat("en-US", {
@@ -35,6 +37,11 @@ export function PaymentDetailsPage() {
   const { paymentId } = useParams();
   const resolvedPaymentId = Number(paymentId);
   const navigate = useNavigate();
+  const { session } = useAuth();
+  const canViewPayment = hasPermission(session, "PAYMENT_VIEW");
+  const canApplyPayment = hasPermission(session, "PAYMENT_APPLY");
+  const canVoidPayment = hasPermission(session, "PAYMENT_VOID");
+  const canViewInvoice = hasPermission(session, "INVOICE_VIEW");
   const { showError, showSuccess } = useToast();
   const [payment, setPayment] = useState<PaymentRecord | null>(null);
   const [loading, setLoading] = useState(true);
@@ -44,6 +51,11 @@ export function PaymentDetailsPage() {
   const [voidReason, setVoidReason] = useState("");
 
   async function loadPage() {
+    if (!canViewPayment) {
+      setPayment(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -64,12 +76,13 @@ export function PaymentDetailsPage() {
       return;
     }
     void loadPage();
-  }, [resolvedPaymentId]);
+  }, [canViewPayment, resolvedPaymentId]);
 
   async function handleActionConfirm() {
     if (!payment || !action) {
       return;
     }
+    if (action === "apply" ? !canApplyPayment : !canVoidPayment) return;
     if (action === "void" && !voidReason.trim()) {
       showError("A void reason is required.");
       return;
@@ -117,13 +130,13 @@ export function PaymentDetailsPage() {
           >
             Back to Payments
           </Button>
-          <Button
+          {canViewInvoice ? <Button
             variant="outlined"
             onClick={() => navigate(`/company/invoices/${payment.invoiceId}`)}
           >
             Open Invoice
-          </Button>
-          {payment.status === "RECORDED" ? (
+          </Button> : null}
+          {payment.status === "RECORDED" && canApplyPayment ? (
             <Button
               variant="contained"
               startIcon={<PublishRoundedIcon />}
@@ -132,7 +145,7 @@ export function PaymentDetailsPage() {
               Apply Payment
             </Button>
           ) : null}
-          {payment.status !== "VOID" ? (
+          {payment.status !== "VOID" && canVoidPayment ? (
             <Button
               variant="outlined"
               color="error"

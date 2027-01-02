@@ -150,7 +150,7 @@ const createStyles = (colors: ReturnType<typeof useBrandingColors>) => StyleShee
     borderRadius: Radius.input,
     backgroundColor: colors.surface,
     paddingHorizontal: Spacing.md,
-    minHeight: 52,
+    minHeight: 51,
   },
   inputContainerDense: {
     minHeight: 44,

@@ -16,6 +16,8 @@ import com.transportplatform.tms.features.incident.domain.IncidentRepository;
 import com.transportplatform.tms.features.incident.domain.IncidentSeverity;
 import com.transportplatform.tms.features.incident.domain.IncidentStatus;
 import com.transportplatform.tms.features.incident.domain.IncidentType;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -44,6 +46,7 @@ public class IncidentService {
     private final IncidentMapper incidentMapper;
     private final AuditLogService auditLogService;
     private final Clock clock;
+    private final TransactionalStaffAuthorizationService transactionalAuthorizationService;
 
     public IncidentService(IncidentRepository incidentRepository,
             IncidentAccessService incidentAccessService,
@@ -51,7 +54,8 @@ public class IncidentService {
             IncidentCodeGenerator incidentCodeGenerator,
             IncidentMapper incidentMapper,
             AuditLogService auditLogService,
-            Clock clock) {
+            Clock clock,
+            TransactionalStaffAuthorizationService transactionalAuthorizationService) {
         this.incidentRepository = incidentRepository;
         this.incidentAccessService = incidentAccessService;
         this.incidentReferenceValidationService = incidentReferenceValidationService;
@@ -59,6 +63,7 @@ public class IncidentService {
         this.incidentMapper = incidentMapper;
         this.auditLogService = auditLogService;
         this.clock = clock;
+        this.transactionalAuthorizationService = transactionalAuthorizationService;
     }
 
     @Transactional(readOnly = true)
@@ -100,6 +105,10 @@ public class IncidentService {
 
     @Transactional
     public IncidentDetailResponse createCompanyIncident(IncidentUpsertRequest request) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.INCIDENT_CREATE);
+        if (request.assignedToUserId() != null) {
+            transactionalAuthorizationService.requirePermission(TransportPermission.INCIDENT_ASSIGN);
+        }
         AuthenticatedUser user = incidentAccessService.requireCompanyAdmin();
         validateUpsertRequest(request, true);
         incidentReferenceValidationService.validate(
@@ -125,7 +134,11 @@ public class IncidentService {
 
     @Transactional
     public IncidentDetailResponse updateCompanyIncident(Long incidentId, IncidentUpsertRequest request) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.INCIDENT_UPDATE);
         Incident incident = incidentAccessService.findCompanyIncident(incidentId);
+        if (!java.util.Objects.equals(incident.getAssignedToUserId(), request.assignedToUserId())) {
+            transactionalAuthorizationService.requirePermission(TransportPermission.INCIDENT_ASSIGN);
+        }
         IncidentStatusWorkflow.ensureCanUpdate(incident);
         validateUpsertRequest(request, false);
         incidentReferenceValidationService.validate(
@@ -148,6 +161,7 @@ public class IncidentService {
 
     @Transactional
     public IncidentDetailResponse moveToInReview(Long incidentId, IncidentStatusActionRequest request) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.INCIDENT_UPDATE);
         Incident incident = incidentAccessService.findCompanyIncident(incidentId);
         IncidentStatusWorkflow.ensureCanMoveToInReview(incident);
         return changeStatus(incident, IncidentStatus.IN_REVIEW, "MOVED_TO_IN_REVIEW", request);
@@ -155,6 +169,7 @@ public class IncidentService {
 
     @Transactional
     public IncidentDetailResponse escalate(Long incidentId, IncidentStatusActionRequest request) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.INCIDENT_UPDATE);
         Incident incident = incidentAccessService.findCompanyIncident(incidentId);
         IncidentStatusWorkflow.ensureCanEscalate(incident);
         return changeStatus(incident, IncidentStatus.ESCALATED, "ESCALATED", request);
@@ -162,6 +177,7 @@ public class IncidentService {
 
     @Transactional
     public IncidentDetailResponse resolve(Long incidentId, IncidentStatusActionRequest request) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.INCIDENT_UPDATE);
         Incident incident = incidentAccessService.findCompanyIncident(incidentId);
         IncidentStatusWorkflow.ensureCanResolve(incident);
         if (request == null || request.resolutionSummary() == null || request.resolutionSummary().isBlank()) {
@@ -173,6 +189,7 @@ public class IncidentService {
 
     @Transactional
     public IncidentDetailResponse close(Long incidentId, IncidentStatusActionRequest request) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.INCIDENT_CLOSE);
         Incident incident = incidentAccessService.findCompanyIncident(incidentId);
         IncidentStatusWorkflow.ensureCanClose(incident);
         return changeStatus(incident, IncidentStatus.CLOSED, "CLOSED", request);
@@ -180,6 +197,7 @@ public class IncidentService {
 
     @Transactional
     public IncidentDetailResponse dismiss(Long incidentId, IncidentStatusActionRequest request) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.INCIDENT_CLOSE);
         Incident incident = incidentAccessService.findCompanyIncident(incidentId);
         IncidentStatusWorkflow.ensureCanDismiss(incident);
         return changeStatus(incident, IncidentStatus.DISMISSED, "DISMISSED", request);
@@ -187,6 +205,7 @@ public class IncidentService {
 
     @Transactional
     public IncidentDetailResponse reopen(Long incidentId, IncidentStatusActionRequest request) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.INCIDENT_UPDATE);
         Incident incident = incidentAccessService.findCompanyIncident(incidentId);
         IncidentStatusWorkflow.ensureCanReopen(incident);
         return changeStatus(incident, IncidentStatus.IN_REVIEW, "REOPENED", request);

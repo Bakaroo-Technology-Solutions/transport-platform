@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.util.Base64;
 import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -21,6 +22,7 @@ import com.transportplatform.tms.common.security.AuthenticatedUser;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
 import com.transportplatform.tms.common.security.JwtClaims;
 import com.transportplatform.tms.common.security.JwtService;
+import com.transportplatform.tms.features.role.application.EffectivePermissionService;
 import com.transportplatform.tms.features.audit.application.AuditLogCommand;
 import com.transportplatform.tms.features.audit.application.AuditLogService;
 import com.transportplatform.tms.features.auth.api.request.ChangePasswordRequest;
@@ -30,6 +32,7 @@ import com.transportplatform.tms.features.auth.api.request.ResetPasswordRequest;
 import com.transportplatform.tms.features.auth.api.response.AuthTokensResponse;
 import com.transportplatform.tms.features.auth.domain.AppUser;
 import com.transportplatform.tms.features.auth.domain.AppUserRepository;
+import com.transportplatform.tms.features.auth.domain.RoleName;
 import com.transportplatform.tms.features.auth.domain.UserStatus;
 import com.transportplatform.tms.features.notification.application.NotificationEmailSender;
 import com.transportplatform.tms.features.companyapplication.application.TenantEmailVerificationService;
@@ -49,6 +52,7 @@ public class AuthFacade {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AuthSessionService authSessionService;
+    private final EffectivePermissionService effectivePermissionService;
     private final CurrentAuthenticatedUserService currentAuthenticatedUserService;
     private final TenantRepository tenantRepository;
     private final AuditLogService auditLogService;
@@ -60,6 +64,7 @@ public class AuthFacade {
     public AuthFacade(AppUserRepository appUserRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
+            EffectivePermissionService effectivePermissionService,
             AuthSessionService authSessionService,
             CurrentAuthenticatedUserService currentAuthenticatedUserService,
             TenantRepository tenantRepository,
@@ -70,6 +75,7 @@ public class AuthFacade {
         this.appUserRepository = appUserRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.effectivePermissionService = effectivePermissionService;
         this.authSessionService = authSessionService;
         this.currentAuthenticatedUserService = currentAuthenticatedUserService;
         this.tenantRepository = tenantRepository;
@@ -183,6 +189,9 @@ public class AuthFacade {
             throw expiredResetToken();
         }
         applyPassword(user, request.password(), false);
+        if (user.getStatus() == UserStatus.INVITED) {
+            user.setStatus(UserStatus.ACTIVE);
+        }
         clearPasswordResetState(user);
         authSessionService.revokeAllForUser(user.getId());
         auditLogService.record(new AuditLogCommand(
@@ -218,10 +227,19 @@ public class AuthFacade {
                         mfa.required(appUser) && appUser.getMfaSecret() == null,
                         appUser.getTenantId() != null && entitlements.isPaymentRestricted(appUser.getTenantId()),
                         user.getAuthorities().stream().map(authority -> authority.getAuthority())
-                                .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new))));
+                                .filter(authority -> authority.startsWith("ROLE_"))
+                                .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new)),
+                        effectivePermissionService.resolvePermissionKeys(user.id(), user.tenantId())));
     }
 
     private AuthenticatedUser toPrincipal(AppUser user) {
+        java.util.List<SimpleGrantedAuthority> authorities = new java.util.ArrayList<>();
+        if (user.getRoles() != null) {
+            user.getRoles().stream()
+                    .map(role -> new SimpleGrantedAuthority(role.name()))
+                    .forEach(authorities::add);
+        }
+        authorities.addAll(effectivePermissionService.resolveAuthorities(user.getId(), user.getTenantId()));
         return new AuthenticatedUser(
                 user.getId(),
                 user.getTenantId(),
@@ -232,7 +250,8 @@ public class AuthFacade {
                 user.isEnabled(),
                 !user.isLocked(),
                 user.isMustChangePassword(),
-                user.getRoles().stream().map(role -> new SimpleGrantedAuthority(role.name())).toList(), user.getSecurityVersion());
+                java.util.List.copyOf(authorities),
+                user.getSecurityVersion());
     }
 
     private void ensureClientAllowed(AppUser user, String clientType, boolean revokeSessionsOnFailure) {
@@ -256,7 +275,12 @@ public class AuthFacade {
             }
             throw invalidCredentials();
         }
-        if (user.getRoles() == null || user.getRoles().isEmpty()) {
+        Set<String> effectivePermissions = user.getId() == null
+                ? Set.of()
+                : effectivePermissionService.resolvePermissionKeys(user.getId(), user.getTenantId());
+        Set<RoleName> currentRoles =
+                user.getRoles() == null ? Set.of() : user.getRoles();
+        if (currentRoles.isEmpty() && effectivePermissions.isEmpty()) {
             if (revokeSessionsOnFailure) {
                 authSessionService.revokeAllForUser(user.getId());
             }
@@ -265,9 +289,12 @@ public class AuthFacade {
                     HttpStatus.FORBIDDEN,
                     "This account has no assigned role. Contact an administrator.");
         }
-        boolean platform = user.getRoles().contains(com.transportplatform.tms.features.auth.domain.RoleName.ROLE_PLATFORM_ADMIN);
-        if ((platform && (user.getTenantId() != null || user.getRoles().size() != 1))
-                || (!platform && (user.getTenantId() == null || user.getTenantId().isBlank()))) throw invalidCredentials();
+        boolean platform = currentRoles.contains(RoleName.ROLE_PLATFORM_ADMIN);
+        boolean platformPermissionAccount = user.getTenantId() == null
+                && effectivePermissions.contains("PLATFORM_TENANT_VIEW");
+        if ((platform && (user.getTenantId() != null || currentRoles.size() != 1))
+                || (!platform && !platformPermissionAccount
+                        && (user.getTenantId() == null || user.getTenantId().isBlank()))) throw invalidCredentials();
     }
 
     private void preparePasswordReset(AppUser user) {

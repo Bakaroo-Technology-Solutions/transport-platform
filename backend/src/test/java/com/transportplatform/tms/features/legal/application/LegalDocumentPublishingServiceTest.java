@@ -13,7 +13,10 @@ import static org.mockito.Mockito.when;
 
 import tools.jackson.databind.ObjectMapper;
 import com.transportplatform.tms.common.exception.ApiException;
+import com.transportplatform.tms.common.security.AuthenticatedUser;
 import com.transportplatform.tms.features.legal.api.LegalDocumentDraftRequest;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
@@ -25,17 +28,39 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 @ExtendWith(MockitoExtension.class)
 class LegalDocumentPublishingServiceTest {
     @Mock private JdbcTemplate db;
+    @Mock private TransactionalStaffAuthorizationService authorization;
     private LegalDocumentPublishingService service;
 
     @BeforeEach
     void setUp() {
         var mapper = new ObjectMapper();
         var consentService = new LegalConsentService(db, mapper, Clock.systemUTC());
-        service = new LegalDocumentPublishingService(db, mapper, Clock.systemUTC(), consentService);
+        service = new LegalDocumentPublishingService(db, mapper, Clock.systemUTC(), consentService, authorization);
+        org.mockito.Mockito.lenient().when(authorization.requirePermission(any()))
+                .thenReturn(new AuthenticatedUser(1L, null, "admin@example.test", "Platform", "Admin", "",
+                        true, true, false,
+                        List.of(new SimpleGrantedAuthority("PERMISSION_PLATFORM_LEGAL_DOCUMENT_PUBLISH"))));
+    }
+
+    @Test
+    void stalePrincipalCannotPublishAfterTheTransactionalGrantWasRevoked() {
+        when(authorization.requirePermission(TransportPermission.PLATFORM_LEGAL_DOCUMENT_PUBLISH))
+                .thenThrow(new ApiException(
+                        com.transportplatform.tms.common.exception.ErrorCode.FORBIDDEN,
+                        org.springframework.http.HttpStatus.FORBIDDEN,
+                        "The required permission is no longer assigned."));
+
+        assertThrows(ApiException.class, () -> service.publish(
+                "PRIVACY_POLICY",
+                new com.transportplatform.tms.features.legal.api.PublishLegalDocumentRequest(2L, "current"),
+                41L));
+
+        org.mockito.Mockito.verifyNoInteractions(db);
     }
 
     @Test

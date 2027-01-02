@@ -32,7 +32,7 @@ public class SubscriptionBillingWorker {
         cursor = id;
         try {
           for (int n = 0; n < 12; n++) {
-            Long invoice = billing.generateRenewal(id);
+            Long invoice = billing.generateRenewalScheduled(id);
             if (invoice == null) break;
           }
         } catch (RuntimeException e) {
@@ -48,7 +48,7 @@ public class SubscriptionBillingWorker {
       for (long id : ids) {
         cursor = id;
         try {
-          automatic.collect(id);
+          automatic.collectScheduled(id);
         } catch (RuntimeException e) {
           LoggerFactory.getLogger(getClass())
               .warn("Subscription collection unavailable invoiceId={}", id);

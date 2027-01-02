@@ -4,7 +4,7 @@ import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.exception.ErrorCode;
 import com.transportplatform.tms.common.security.AuthenticatedUser;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
-import com.transportplatform.tms.features.auth.domain.RoleName;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.organization.domain.Contract;
 import com.transportplatform.tms.features.organization.domain.ContractRepository;
 import com.transportplatform.tms.features.organization.domain.Organization;
@@ -38,11 +38,8 @@ public class OrganizationAccessService {
     }
 
     public String requireCompanyTenantId() {
-        AuthenticatedUser user = currentAuthenticatedUserService.requireCurrentUser();
-        boolean companyOperator = user.getAuthorities().stream()
-                .anyMatch(authority -> authority.getAuthority().equals(RoleName.ROLE_TENANT_ADMIN.name())
-                        || authority.getAuthority().equals(RoleName.ROLE_DISPATCHER.name()));
-        if (!companyOperator || user.tenantId() == null || user.tenantId().isBlank()) {
+        AuthenticatedUser user = currentAuthenticatedUserService.requirePermission(TransportPermission.ORGANIZATION_VIEW);
+        if (user.tenantId() == null || user.tenantId().isBlank()) {
             throw new ApiException(
                     ErrorCode.FORBIDDEN,
                     HttpStatus.FORBIDDEN,

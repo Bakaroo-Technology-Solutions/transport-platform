@@ -76,7 +76,8 @@ class RideServiceTest {
                                 Clock.fixed(Instant.parse("2026-03-31T12:00:00Z"), ZoneOffset.UTC),
                                 mutationTenants(),
                                 org.mockito.Mockito.mock(com.transportplatform.tms.features.dispatch.application.DispatchAssignmentValidationService.class),
-                                driverEarningsService, org.mockito.Mockito.mock(com.transportplatform.tms.features.tripevidence.application.TripEvidenceService.class));
+                                driverEarningsService, org.mockito.Mockito.mock(com.transportplatform.tms.features.tripevidence.application.TripEvidenceService.class),
+                                org.mockito.Mockito.mock(com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService.class));
 
                 org.springframework.test.util.ReflectionTestUtils.setField(rideService, "routeCompletion", org.mockito.Mockito.mock(com.transportplatform.tms.features.route.application.AutomaticRouteCompletionService.class));
                 Rider rider = buildRider();
@@ -111,7 +112,8 @@ class RideServiceTest {
                                 Clock.fixed(Instant.parse("2026-03-31T12:00:00Z"), ZoneOffset.UTC),
                                 mutationTenants(),
                                 org.mockito.Mockito.mock(com.transportplatform.tms.features.dispatch.application.DispatchAssignmentValidationService.class),
-                                driverEarningsService, org.mockito.Mockito.mock(com.transportplatform.tms.features.tripevidence.application.TripEvidenceService.class));
+                                driverEarningsService, org.mockito.Mockito.mock(com.transportplatform.tms.features.tripevidence.application.TripEvidenceService.class),
+                                org.mockito.Mockito.mock(com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService.class));
 
                 org.springframework.test.util.ReflectionTestUtils.setField(rideService, "routeCompletion", org.mockito.Mockito.mock(com.transportplatform.tms.features.route.application.AutomaticRouteCompletionService.class));
                 Rider rider = buildRider();
@@ -142,7 +144,8 @@ class RideServiceTest {
                                 Clock.fixed(Instant.parse("2026-03-31T12:00:00Z"), ZoneOffset.UTC),
                                 mutationTenants(),
                                 org.mockito.Mockito.mock(com.transportplatform.tms.features.dispatch.application.DispatchAssignmentValidationService.class),
-                                driverEarningsService, org.mockito.Mockito.mock(com.transportplatform.tms.features.tripevidence.application.TripEvidenceService.class));
+                                driverEarningsService, org.mockito.Mockito.mock(com.transportplatform.tms.features.tripevidence.application.TripEvidenceService.class),
+                                org.mockito.Mockito.mock(com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService.class));
 
                 org.springframework.test.util.ReflectionTestUtils.setField(rideService, "routeCompletion", org.mockito.Mockito.mock(com.transportplatform.tms.features.route.application.AutomaticRouteCompletionService.class));
                 Ride ride = new Ride();

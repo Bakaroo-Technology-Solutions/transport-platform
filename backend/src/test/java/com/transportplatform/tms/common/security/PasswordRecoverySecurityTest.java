@@ -25,6 +25,7 @@ class PasswordRecoverySecurityTest {
     @org.springframework.test.context.bean.override.mockito.MockitoBean com.transportplatform.tms.features.auth.application.MfaService mfa;
     @MockitoBean com.transportplatform.tms.features.legal.application.LegalConsentService legalConsentService;
     @MockitoBean com.transportplatform.tms.features.auth.application.AccountDeletionService accountDeletionService;
+    @MockitoBean com.transportplatform.tms.features.role.application.EffectivePermissionService effectivePermissionService;
 
     @org.springframework.test.context.bean.override.mockito.MockitoBean
     private com.transportplatform.tms.features.saas.application.TenantModulePolicy tenantModulePolicy;

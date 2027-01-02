@@ -16,6 +16,8 @@ import com.transportplatform.tms.features.ride.domain.RideRepository;
 import com.transportplatform.tms.features.ride.domain.RideStatus;
 import com.transportplatform.tms.features.ride.domain.RideTripType;
 import com.transportplatform.tms.features.rideevent.application.RideEventService;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -51,6 +53,7 @@ public class RideService {
     private final NotificationEventService notificationEventService;
     private final Clock clock;
     private final com.transportplatform.tms.features.driverearnings.application.DriverEarningsService driverEarningsService;
+    private final TransactionalStaffAuthorizationService transactionalAuthorizationService;
 
     public RideService(RideRepository rideRepository,
             RideAccessService rideAccessService,
@@ -62,8 +65,11 @@ public class RideService {
             NotificationEventService notificationEventService,
             Clock clock, com.transportplatform.tms.features.tenant.domain.TenantRepository dispatchTenants,
             com.transportplatform.tms.features.dispatch.application.DispatchAssignmentValidationService dispatchValidation,
-            com.transportplatform.tms.features.driverearnings.application.DriverEarningsService driverEarningsService, com.transportplatform.tms.features.tripevidence.application.TripEvidenceService evidence) {
+            com.transportplatform.tms.features.driverearnings.application.DriverEarningsService driverEarningsService,
+            com.transportplatform.tms.features.tripevidence.application.TripEvidenceService evidence,
+            TransactionalStaffAuthorizationService transactionalAuthorizationService) {
         this.evidence=evidence;
+        this.transactionalAuthorizationService = transactionalAuthorizationService;
         this.dispatchTenants=dispatchTenants;this.dispatchValidation=dispatchValidation;this.driverEarningsService=driverEarningsService;
         this.rideRepository = rideRepository;
         this.rideAccessService = rideAccessService;
@@ -260,6 +266,7 @@ public class RideService {
 
     @Transactional
     public RideResponse markCompanyRideAssigned(Long rideId) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.RIDE_ASSIGN);
         dispatchTenants.lockForDispatch(rideAccessService.requireCompanyTenantId()).orElseThrow();
         Ride ride = rideAccessService.findRideForCompanyScope(rideId);
         RideStatusWorkflow.ensureCanMarkAssigned(ride.getStatus());

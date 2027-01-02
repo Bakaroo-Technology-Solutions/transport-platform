@@ -21,7 +21,7 @@ import {
 } from "../../features/audit/api/auditLogsApi";
 import { AuditLogDetailsDialog } from "../../features/audit/components/AuditLogDetailsDialog";
 import { ridesApi, type RideRecord } from "../../features/rides/api/ridesApi";
-import { isCompanyAdmin, isPlatformAdmin } from "../../features/auth/access";
+import { hasPermission } from "../../features/auth/access";
 import { useAuth } from "../../features/auth/context/AuthContext";
 import { getApiErrorMessage } from "../api/client";
 import { formatDateTime } from "../utils/format";
@@ -41,7 +41,7 @@ export function RecordHistoryPanel(props: Props) {
       {props.entityType !== "RIDE" ? (
         <HistorySection {...props} kind="rides" />
       ) : null}
-      {isCompanyAdmin(session) || isPlatformAdmin(session) ? (
+      {hasPermission(session, "AUDIT_LOG_VIEW") ? (
         <HistorySection {...props} kind="audit" />
       ) : null}
     </Stack>

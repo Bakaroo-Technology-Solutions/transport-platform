@@ -8,12 +8,18 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SubscriptionPlanManagementPage } from "./SubscriptionPlanManagementPage";
 import { saasAdminApi as api } from "../api/saasAdminApi";
+const authState = vi.hoisted(() => ({ permissions: [] as string[] }));
 vi.mock("../api/saasAdminApi", () => ({
   saasAdminApi: {
     searchSubscriptionPlans: vi.fn(),
     getSubscriptionPlan: vi.fn(),
     updateSubscriptionPlan: vi.fn(),
   },
+}));
+vi.mock("../../auth/context/AuthContext", () => ({
+  useAuth: () => ({
+    session: { identity: { effectivePermissions: authState.permissions } },
+  }),
 }));
 vi.mock("../../../shared/providers/ToastProvider", () => ({
   useToast: () => ({ showError: vi.fn(), showSuccess: vi.fn() }),
@@ -41,6 +47,14 @@ const detail = {
 };
 beforeEach(() => {
   vi.clearAllMocks();
+  authState.permissions = [
+    "SUBSCRIPTION_PLAN_VIEW",
+    "SUBSCRIPTION_PLAN_CREATE",
+    "SUBSCRIPTION_PLAN_UPDATE",
+    "SUBSCRIPTION_PLAN_ACTIVATE",
+    "SUBSCRIPTION_PLAN_DEACTIVATE",
+    "SUBSCRIPTION_PLAN_RETIRE",
+  ];
   vi.mocked(api.searchSubscriptionPlans).mockResolvedValue({
     items: [summary],
     page: 0,
@@ -52,6 +66,26 @@ beforeEach(() => {
   vi.mocked(api.updateSubscriptionPlan).mockResolvedValue(detail);
 });
 afterEach(cleanup);
+it("does not query plans or expose actions without view permission", async () => {
+  authState.permissions = [];
+  render(<SubscriptionPlanManagementPage />);
+  await waitFor(() =>
+    expect(api.searchSubscriptionPlans).not.toHaveBeenCalled(),
+  );
+  expect(screen.queryByRole("button", { name: "New Plan" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Edit plan" })).toBeNull();
+});
+it("keeps plan controls hidden when the user has view permission only", async () => {
+  authState.permissions = ["SUBSCRIPTION_PLAN_VIEW"];
+  render(<SubscriptionPlanManagementPage />);
+  await screen.findByText("Starter");
+  expect(screen.queryByRole("button", { name: "New Plan" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Edit plan" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Activate plan" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Deactivate plan" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Retire plan" })).toBeNull();
+  expect(api.getSubscriptionPlan).not.toHaveBeenCalled();
+});
 async function edit() {
   render(<SubscriptionPlanManagementPage />);
   fireEvent.click(await screen.findByRole("button", { name: "Edit plan" }));

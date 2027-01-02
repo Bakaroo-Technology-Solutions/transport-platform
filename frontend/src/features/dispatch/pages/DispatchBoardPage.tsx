@@ -1,4 +1,5 @@
 import { useAuth } from "../../auth/context/AuthContext";
+import { hasPermission } from "../../auth/access";
 import {
   Alert,
   Checkbox,
@@ -143,6 +144,10 @@ export function parseDispatchFilters(
 
 export function DispatchBoardPage() {
   const { session } = useAuth();
+  const canAssign = hasPermission(session, "DISPATCH_ASSIGN");
+  const canReassign = hasPermission(session, "DISPATCH_REASSIGN");
+  const canUpdateRide = hasPermission(session, "RIDE_UPDATE");
+  const canCompleteRide = hasPermission(session, "RIDE_COMPLETE");
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { capabilities } = useRuntimeCapabilities();
@@ -201,7 +206,7 @@ export function DispatchBoardPage() {
   const unassigningRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    if (!dialogRide && !bulk) return;
+    if ((!dialogRide && !bulk) || (!canAssign && !canReassign)) return;
     let active = true;
     const timer = window.setTimeout(() => {
       void Promise.all([dispatchApi.listDriverOptions(driverSearch), dispatchApi.listVehicleOptions(vehicleSearch)])
@@ -211,7 +216,7 @@ export function DispatchBoardPage() {
         }).catch((_caughtError) => { if (active) setOptionError(getApiErrorMessage(_caughtError, 'Resource search is unavailable. Change the search text to retry.')); });
     }, 300);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [driverSearch, vehicleSearch, dialogRide?.rideId, bulk]);
+  }, [canAssign, canReassign, driverSearch, vehicleSearch, dialogRide?.rideId, bulk]);
 
   const selectedDriverOption =
     selectedDriverId === ""
@@ -321,7 +326,8 @@ export function DispatchBoardPage() {
   }
 
   async function handleBulk(preview: boolean) {
-    if (!preview && !bulkPreviewPassed) return;
+    if (!canAssign || !preview && !bulkPreviewPassed ||
+      !canReassign && items.some(item => selected.includes(item.rideId) && (item.driverId || item.vehicleId))) return;
     setSaving(true);
     try {
       const results = await dispatchApi.bulkResources({
@@ -340,14 +346,23 @@ export function DispatchBoardPage() {
     if (!dialogRide) {
       return;
     }
+    const hasExistingResources = Boolean(dialogRide.driverId || dialogRide.vehicleId);
+    if (hasExistingResources ? !canReassign : !canAssign) return;
     setSaving(true);
     try {
       const nextDriverId = selectedDriverId === "" ? null : selectedDriverId;
       const nextVehicleId = selectedVehicleId === "" ? null : selectedVehicleId;
 
-      await dispatchApi.replaceResources(dialogRide.rideId, {
-        driverId: nextDriverId, vehicleId: nextVehicleId, expectedVersion: dialogRide.version,
-      });
+      if (hasExistingResources) {
+        await dispatchApi.replaceResources(dialogRide.rideId, {
+          driverId: nextDriverId, vehicleId: nextVehicleId, expectedVersion: dialogRide.version,
+        });
+      } else {
+        await dispatchApi.assignResources(dialogRide.rideId, {
+          driverId: nextDriverId,
+          vehicleId: nextVehicleId,
+        });
+      }
       showSuccess("Dispatch assignment updated successfully.");
       setDialogRide(null);
       await loadBoard();
@@ -360,7 +375,7 @@ export function DispatchBoardPage() {
 
   async function handleLifecycleAction(item: DispatchRideRecord) {
     const action = lifecycleActions[item.status];
-    if (!action) return;
+    if (!action || (item.status === "DROPPED_OFF" ? !canCompleteRide : !canUpdateRide)) return;
     setTransitioningRideId(item.rideId);
     try {
       await action.run(item.rideId);
@@ -374,6 +389,7 @@ export function DispatchBoardPage() {
   }
 
   async function handleUnassign(type: "driver" | "vehicle", rideId: number) {
+    if (!canReassign) return;
     const actionKey = `${type}:${rideId}`;
     if (unassigningRef.current.has(actionKey)) return;
     unassigningRef.current.add(actionKey);
@@ -680,7 +696,7 @@ export function DispatchBoardPage() {
           borderColor: "divider",
         }}
       >
-        <Button disabled={!items.some(item => selected.includes(item.rideId))} onClick={() => { setBulk(true); setBulkResult(null); setSelectedDriverId(''); setSelectedVehicleId(''); }}>Assign selected rides</Button>
+        {canAssign ? <Button disabled={!items.some(item => selected.includes(item.rideId))} onClick={() => { setBulk(true); setBulkResult(null); setSelectedDriverId(''); setSelectedVehicleId(''); }}>Assign selected rides</Button> : null}
         <TableContainer sx={{ overflowX: "auto" }}><Table sx={{ minWidth: 800 }}>
           <TableHead>
             <TableRow>
@@ -695,7 +711,7 @@ export function DispatchBoardPage() {
           <TableBody>
             {items.map((item) => (
               <TableRow key={item.rideId} hover>
-                <TableCell><Checkbox disabled={!['SCHEDULED', 'ASSIGNED'].includes(item.status)} checked={selected.includes(item.rideId)} inputProps={{ 'aria-label': `Select ${item.rideNumber}` }} onChange={(_, checked) => setSelected(values => checked ? [...values, item.rideId] : values.filter(id => id !== item.rideId))} /></TableCell>
+                <TableCell><Checkbox disabled={!canAssign || !['SCHEDULED', 'ASSIGNED'].includes(item.status) || Boolean(item.driverId || item.vehicleId) && !canReassign} checked={selected.includes(item.rideId)} inputProps={{ 'aria-label': `Select ${item.rideNumber}` }} onChange={(_, checked) => setSelected(values => checked ? [...values, item.rideId] : values.filter(id => id !== item.rideId))} /></TableCell>
                 <TableCell>
                   <Stack spacing={0.5}>
                     <Typography fontWeight={700}>{item.rideNumber}</Typography>
@@ -775,7 +791,8 @@ export function DispatchBoardPage() {
                     >
                       <VisibilityRoundedIcon />
                     </TableActionButton>
-                    {lifecycleActions[item.status] ? (
+                    {lifecycleActions[item.status] &&
+                    (item.status === "DROPPED_OFF" ? canCompleteRide : canUpdateRide) ? (
                       <Button
                         size="small"
                         variant="contained"
@@ -787,7 +804,7 @@ export function DispatchBoardPage() {
                           : lifecycleActions[item.status]?.label}
                       </Button>
                     ) : null}
-                    <TableActionButton
+                    {(item.driverId || item.vehicleId ? canReassign : canAssign) ? <TableActionButton
                       title="Assign Resources"
                       onClick={() => {
                         setDialogRide(item);
@@ -796,8 +813,8 @@ export function DispatchBoardPage() {
                       }}
                     >
                       <AssignmentIndRoundedIcon />
-                    </TableActionButton>
-                    {item.driverId ? (
+                    </TableActionButton> : null}
+                    {item.driverId && canReassign ? (
                       <Button
                         size="small"
                         disabled={unassigning.has(`driver:${item.rideId}`)}
@@ -806,7 +823,7 @@ export function DispatchBoardPage() {
                         {unassigning.has(`driver:${item.rideId}`) ? "Removing…" : "Remove Driver"}
                       </Button>
                     ) : null}
-                    {item.vehicleId ? (
+                    {item.vehicleId && canReassign ? (
                       <Button
                         size="small"
                         disabled={unassigning.has(`vehicle:${item.rideId}`)}
@@ -886,11 +903,12 @@ export function DispatchBoardPage() {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => { setDialogRide(null); setBulk(false); }}>Close</Button>
-          {bulk ? <Button disabled={saving || selected.length === 0} onClick={() => void handleBulk(!bulkPreviewPassed)}>{bulkPreviewPassed ? 'Save assignments' : bulkResult ? 'Retry preview' : 'Preview assignments'}</Button> : <>
+          {bulk ? <Button disabled={!canAssign || saving || selected.length === 0} onClick={() => void handleBulk(!bulkPreviewPassed)}>{bulkPreviewPassed ? 'Save assignments' : bulkResult ? 'Retry preview' : 'Preview assignments'}</Button> : <>
           <Button
             variant="contained"
             onClick={() => void handleAssignmentSave()}
-            disabled={saving || !dialogRide || (
+            disabled={saving || !dialogRide ||
+              (Boolean(dialogRide?.driverId || dialogRide?.vehicleId) ? !canReassign : !canAssign) || (
               (selectedDriverId === "" ? null : selectedDriverId) === dialogRide.driverId &&
               (selectedVehicleId === "" ? null : selectedVehicleId) === dialogRide.vehicleId
             )}

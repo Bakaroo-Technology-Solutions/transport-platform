@@ -7,6 +7,7 @@ import com.transportplatform.tms.features.auth.domain.RoleName;
 import com.transportplatform.tms.features.auth.domain.UserStatus;
 import com.transportplatform.tms.features.settings.domain.TenantSettings;
 import com.transportplatform.tms.features.settings.domain.TenantSettingsRepository;
+import com.transportplatform.tms.features.role.application.RbacCatalogBootstrapService;
 import java.math.BigDecimal;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -16,14 +17,18 @@ public class TenantResourceProvisioningService {
 
     private final TenantSettingsRepository tenantSettingsRepository;
     private final AppUserRepository appUserRepository;
+    private final RbacCatalogBootstrapService rbacCatalogBootstrapService;
 
     public TenantResourceProvisioningService(TenantSettingsRepository tenantSettingsRepository,
-            AppUserRepository appUserRepository) {
+            AppUserRepository appUserRepository,
+            RbacCatalogBootstrapService rbacCatalogBootstrapService) {
         this.tenantSettingsRepository = tenantSettingsRepository;
         this.appUserRepository = appUserRepository;
+        this.rbacCatalogBootstrapService = rbacCatalogBootstrapService;
     }
 
     public void initialize(String tenantId) {
+        rbacCatalogBootstrapService.ensureTenantRoleTemplates(tenantId);
         if (tenantSettingsRepository.existsById(tenantId)) {
             return;
         }

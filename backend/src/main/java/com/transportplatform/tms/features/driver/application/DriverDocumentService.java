@@ -17,6 +17,8 @@ import com.transportplatform.tms.features.driver.domain.DriverDocumentType;
 import com.transportplatform.tms.features.driver.domain.DriverDocumentVerificationStatus;
 import com.transportplatform.tms.features.notification.application.NotificationEventService;
 import com.transportplatform.tms.features.compliance.application.ComplianceIssueSyncService;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -45,6 +47,7 @@ public class DriverDocumentService {
     private final DriverDocumentStorageService driverDocumentStorageService;
     private final ComplianceIssueSyncService complianceIssueSyncService;
     private final Clock clock;
+    private final TransactionalStaffAuthorizationService transactionalAuthorizationService;
 
     public DriverDocumentService(DriverDocumentRepository driverDocumentRepository,
             DriverAccessService driverAccessService,
@@ -54,7 +57,8 @@ public class DriverDocumentService {
             NotificationEventService notificationEventService,
             DriverDocumentStorageService driverDocumentStorageService,
             ComplianceIssueSyncService complianceIssueSyncService,
-            Clock clock) {
+            Clock clock,
+            TransactionalStaffAuthorizationService transactionalAuthorizationService) {
         this.driverDocumentRepository = driverDocumentRepository;
         this.driverAccessService = driverAccessService;
         this.driverDocumentMapper = driverDocumentMapper;
@@ -64,6 +68,7 @@ public class DriverDocumentService {
         this.driverDocumentStorageService = driverDocumentStorageService;
         this.complianceIssueSyncService = complianceIssueSyncService;
         this.clock = clock;
+        this.transactionalAuthorizationService = transactionalAuthorizationService;
     }
 
     @Transactional(readOnly = true)
@@ -109,6 +114,7 @@ public class DriverDocumentService {
 
     @Transactional
     public DriverDocumentResponse createCompanyDriverDocument(Long driverId, DriverDocumentUpsertRequest request) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.DRIVER_DOCUMENT_CREATE);
         Driver driver = driverAccessService.findDriverForCompanyScope(driverId);
         validateRequest(request);
         DriverDocument document = new DriverDocument();
@@ -135,6 +141,7 @@ public class DriverDocumentService {
             LocalDate expiryDate,
             String notes,
             MultipartFile file) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.DRIVER_DOCUMENT_UPLOAD);
         Driver driver = driverAccessService.findDriverForCompanyScope(driverId);
         if (issueDate != null && issueDate.isAfter(tenantTime.today(driver.getTenantId())))
             throw new ApiException(ErrorCode.VALIDATION_FAILED, HttpStatus.BAD_REQUEST, "Issue date cannot be in the future.");
@@ -170,6 +177,7 @@ public class DriverDocumentService {
 
     @Transactional
     public DriverDocumentResponse updateCompanyDriverDocument(Long documentId, DriverDocumentUpsertRequest request) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.DRIVER_DOCUMENT_UPDATE);
         DriverDocument document = findDocument(documentId);
         requireVersion(document, request.version());
         validateRequest(request);
@@ -185,6 +193,7 @@ public class DriverDocumentService {
 
     @Transactional
     public DriverDocumentResponse verifyCompanyDriverDocument(Long documentId, DriverDocumentReviewRequest request) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.DRIVER_DOCUMENT_REVIEW);
         DriverDocument document = findDocument(documentId);
         requireVersion(document, request.version());
         if (document.getDocumentType() != com.transportplatform.tms.features.driver.domain.DriverDocumentType.PROFILE_PHOTO) {
@@ -219,6 +228,7 @@ public class DriverDocumentService {
 
     @Transactional
     public DriverDocumentResponse rejectCompanyDriverDocument(Long documentId, DriverDocumentReviewRequest request) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.DRIVER_DOCUMENT_REVIEW);
         DriverDocument document = findDocument(documentId);
         requireVersion(document, request.version());
         DriverDocumentStatusWorkflow.ensureCanReject(document);
@@ -241,6 +251,7 @@ public class DriverDocumentService {
 
     @Transactional
     public DriverDocumentResponse activateCompanyDriverDocument(Long documentId) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.DRIVER_DOCUMENT_ACTIVATE);
         DriverDocument document = findDocument(documentId);
         DriverDocumentStatusWorkflow.ensureCanActivate(document);
         Object oldSnapshot = snapshot(document);
@@ -256,6 +267,7 @@ public class DriverDocumentService {
 
     @Transactional
     public DriverDocumentResponse archiveCompanyDriverDocument(Long documentId) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.DRIVER_DOCUMENT_ARCHIVE);
         DriverDocument document = findDocument(documentId);
         DriverDocumentStatusWorkflow.ensureCanArchive(document);
         Object oldSnapshot = snapshot(document);

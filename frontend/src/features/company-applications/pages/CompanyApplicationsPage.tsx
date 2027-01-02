@@ -23,6 +23,8 @@ import { normalizeBusinessError, type BusinessError } from "../../../shared/api/
 import { BusinessErrorState } from "../../../shared/components/BusinessErrorState";
 import { WorkspacePage } from "../../../shared/components/WorkspacePage";
 import { DataTableShell } from "../../../shared/components/DataTableShell";
+import { hasPermission } from "../../auth/access";
+import { useAuth } from "../../auth/context/AuthContext";
 import {
   companyApplicationsApi,
   type CompanyApplication,
@@ -41,6 +43,11 @@ const applicationStatuses = [
 ];
 
 export function CompanyApplicationsPage() {
+  const { session } = useAuth();
+  const canView = hasPermission(session, "COMPANY_APPLICATION_VIEW");
+  const canReview = hasPermission(session, "COMPANY_APPLICATION_REVIEW");
+  const canApprove = hasPermission(session, "COMPANY_APPLICATION_APPROVE");
+  const canReject = hasPermission(session, "COMPANY_APPLICATION_REJECT");
   const { showError, showSuccess } = useToast();
   const [items, setItems] = useState<CompanyApplication[]>([]);
   const [keyword, setKeyword] = useState("");
@@ -60,6 +67,12 @@ export function CompanyApplicationsPage() {
   const [applicationLoadingId, setApplicationLoadingId] = useState<number | null>(null);
 
   async function loadApplications() {
+    if (!canView) {
+      setItems([]);
+      setTotal(0);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -80,7 +93,7 @@ export function CompanyApplicationsPage() {
 
   useEffect(() => {
     void loadApplications();
-  }, [keyword, page, size, status]);
+  }, [canView, keyword, page, size, status]);
 
   async function refreshSelected(applicationId: number) {
     const refreshed = await companyApplicationsApi.getById(applicationId);
@@ -91,6 +104,12 @@ export function CompanyApplicationsPage() {
     applicationId: number,
     destination: "details" | "under-review" | "approve" | "reject",
   ) {
+    if (
+      destination === "details" && !canView ||
+      destination === "under-review" && !canReview ||
+      destination === "approve" && !canApprove ||
+      destination === "reject" && !canReject
+    ) return;
     setApplicationLoadingId(applicationId);
     try {
       const application = await companyApplicationsApi.getById(applicationId);
@@ -111,6 +130,11 @@ export function CompanyApplicationsPage() {
     if (!selectedApplication || !reviewMode) {
       return;
     }
+    if (
+      reviewMode === "under-review" && !canReview ||
+      reviewMode === "approve" && !canApprove ||
+      reviewMode === "reject" && !canReject
+    ) return;
 
     setReviewLoading(true);
     try {
@@ -235,7 +259,7 @@ export function CompanyApplicationsPage() {
                         >
                           <VisibilityRoundedIcon />
                         </TableActionButton>
-                        {application.status === "SUBMITTED" && application.emailVerifiedAt ? (
+                        {canReview && application.status === "SUBMITTED" && application.emailVerifiedAt ? (
                           <TableActionButton
                             title="Review application"
                             buttonProps={{ disabled: applicationLoadingId === application.id }}
@@ -244,8 +268,9 @@ export function CompanyApplicationsPage() {
                             <ChecklistRoundedIcon />
                           </TableActionButton>
                         ) : null}
-                        {application.status === "UNDER_REVIEW" && application.emailVerifiedAt ? (
+                        {application.status === "UNDER_REVIEW" && application.emailVerifiedAt && (canApprove || canReject) ? (
                           <>
+                            {canApprove ? (
                             <TableActionButton
                               title="Approve application"
                               buttonProps={{ disabled: applicationLoadingId === application.id }}
@@ -253,6 +278,8 @@ export function CompanyApplicationsPage() {
                             >
                               <CheckCircleRoundedIcon />
                             </TableActionButton>
+                            ) : null}
+                            {canReject ? (
                             <TableActionButton
                               title="Reject application"
                               buttonProps={{ disabled: applicationLoadingId === application.id }}
@@ -260,6 +287,7 @@ export function CompanyApplicationsPage() {
                             >
                               <CloseRoundedIcon />
                             </TableActionButton>
+                            ) : null}
                           </>
                         ) : null}
                       </TableCell>

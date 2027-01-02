@@ -44,7 +44,8 @@ export const evidence = fields({ milestones: list(fields({ id, milestone: text, 
   stops: optional(fields({ pickupLatitude: number, pickupLongitude: number, dropoffLatitude: number, dropoffLongitude: number })),
   confirmation: optional(fields({ confirmerName: text, subjectType: text, confirmedAt: text, signed: optional(flag) })) });
 export const tokens = fields({ accessToken: text, refreshToken: text, tokenType: text, expiresInSeconds: number,
-  user: fields({ id, tenantId: optional(text), roles: list(text), mustChangePassword: flag, mfaEnrollmentRequired: optional(flag) }) });
+  user: fields({ id, email: text, firstName: optional(text), lastName: optional(text), tenantId: optional(text), status: text,
+    roles: list(text), effectivePermissions: list(text), mustChangePassword: flag, mfaEnrollmentRequired: optional(flag), subscriptionRecovery: optional(flag) }) });
 export const rideActions: DataGuard = value => object(value) && Object.values(value as Record<string, unknown>).every(fields({
   action: value => typeof value === 'string' && ['driver-en-route', 'arrived', 'picked-up', 'dropped-off', 'complete', 'no-show', 'failed'].includes(value), label: text,
 }));

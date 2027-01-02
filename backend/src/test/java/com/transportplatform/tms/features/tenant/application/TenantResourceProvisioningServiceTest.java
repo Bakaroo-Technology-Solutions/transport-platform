@@ -11,6 +11,7 @@ import com.transportplatform.tms.features.auth.domain.RoleName;
 import com.transportplatform.tms.features.auth.domain.UserStatus;
 import com.transportplatform.tms.features.settings.domain.TenantSettings;
 import com.transportplatform.tms.features.settings.domain.TenantSettingsRepository;
+import com.transportplatform.tms.features.role.application.RbacCatalogBootstrapService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -26,6 +27,9 @@ class TenantResourceProvisioningServiceTest {
     @Mock
     private AppUserRepository appUserRepository;
 
+    @Mock
+    private RbacCatalogBootstrapService rbacCatalogBootstrapService;
+
     @InjectMocks
     private TenantResourceProvisioningService service;
 
@@ -36,6 +40,7 @@ class TenantResourceProvisioningServiceTest {
         service.initialize("tenant-1");
 
         verify(tenantSettingsRepository).save(org.mockito.ArgumentMatchers.any(TenantSettings.class));
+        verify(rbacCatalogBootstrapService).ensureTenantRoleTemplates("tenant-1");
     }
 
     @Test
@@ -53,5 +58,6 @@ class TenantResourceProvisioningServiceTest {
         when(tenantSettingsRepository.existsById("tenant-1")).thenReturn(true);
 
         assertDoesNotThrow(() -> service.ensureReadyForActivation("tenant-1"));
+        verify(rbacCatalogBootstrapService).ensureTenantRoleTemplates("tenant-1");
     }
 }

@@ -24,5 +24,5 @@ it('clears tenant capabilities on a background access denial', async () => {
   render(<RuntimeCapabilitiesProvider session={session}><Probe /></RuntimeCapabilitiesProvider>);
   await screen.findByText('#276442|ready');
   window.dispatchEvent(new Event('focus'));
-  await screen.findByText('#214e82|ready');
+  await screen.findByText('#126E71|ready');
 });

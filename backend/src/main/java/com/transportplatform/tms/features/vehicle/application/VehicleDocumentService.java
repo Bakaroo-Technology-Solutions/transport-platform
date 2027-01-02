@@ -16,6 +16,8 @@ import com.transportplatform.tms.features.vehicle.domain.VehicleDocumentStatus;
 import com.transportplatform.tms.features.vehicle.domain.VehicleDocumentType;
 import com.transportplatform.tms.features.vehicle.domain.VehicleDocumentVerificationStatus;
 import com.transportplatform.tms.features.notification.application.NotificationEventService;
+import com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -40,6 +42,7 @@ public class VehicleDocumentService {
     private final NotificationEventService notificationEventService;
     @org.springframework.beans.factory.annotation.Autowired private VehicleDocumentStorageService storage;
     private final Clock clock;
+    private final TransactionalStaffAuthorizationService transactionalAuthorizationService;
 
     public VehicleDocumentService(VehicleDocumentRepository vehicleDocumentRepository,
             VehicleAccessService vehicleAccessService,
@@ -47,7 +50,8 @@ public class VehicleDocumentService {
             CurrentAuthenticatedUserService currentAuthenticatedUserService,
             AuditLogService auditLogService,
             NotificationEventService notificationEventService,
-            Clock clock) {
+            Clock clock,
+            TransactionalStaffAuthorizationService transactionalAuthorizationService) {
         this.vehicleDocumentRepository = vehicleDocumentRepository;
         this.vehicleAccessService = vehicleAccessService;
         this.vehicleDocumentMapper = vehicleDocumentMapper;
@@ -55,6 +59,7 @@ public class VehicleDocumentService {
         this.auditLogService = auditLogService;
         this.notificationEventService = notificationEventService;
         this.clock = clock;
+        this.transactionalAuthorizationService = transactionalAuthorizationService;
     }
 
     @Transactional(readOnly = true)
@@ -80,6 +85,7 @@ public class VehicleDocumentService {
 
     @Transactional
     public VehicleDocumentResponse createCompanyVehicleDocument(Long vehicleId, VehicleDocumentUpsertRequest request) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.VEHICLE_DOCUMENT_CREATE);
         Vehicle vehicle = vehicleAccessService.findVehicleForCompanyScope(vehicleId);
         validateRequest(request);
         VehicleDocument document = new VehicleDocument();
@@ -101,6 +107,7 @@ public class VehicleDocumentService {
     public VehicleDocumentResponse uploadCompanyVehicleDocument(Long vehicleId, VehicleDocumentType type,
             String number, String authority, LocalDate issued, LocalDate expires, String notes,
             org.springframework.web.multipart.MultipartFile file) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.VEHICLE_DOCUMENT_UPLOAD);
         Vehicle vehicle = vehicleAccessService.findVehicleForCompanyScope(vehicleId);
         if (type != VehicleDocumentType.VEHICLE_PHOTO)
             com.transportplatform.tms.features.driver.application.DriverDocumentMetadata.requireComplete(number, authority, issued, expires);
@@ -131,6 +138,7 @@ public class VehicleDocumentService {
 
     @Transactional
     public VehicleDocumentResponse updateCompanyVehicleDocument(Long documentId, VehicleDocumentUpsertRequest request) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.VEHICLE_DOCUMENT_UPDATE);
         VehicleDocument document = findDocument(documentId);
         requireVersion(document, request.version());
         validateRequest(request);
@@ -146,6 +154,7 @@ public class VehicleDocumentService {
 
     @Transactional
     public VehicleDocumentResponse verifyCompanyVehicleDocument(Long documentId, VehicleDocumentReviewRequest request) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.VEHICLE_DOCUMENT_REVIEW);
         VehicleDocument document = findDocument(documentId);
         requireVersion(document, request.version());
         if (document.getDocumentType() != VehicleDocumentType.VEHICLE_PHOTO)
@@ -171,6 +180,7 @@ public class VehicleDocumentService {
 
     @Transactional
     public VehicleDocumentResponse rejectCompanyVehicleDocument(Long documentId, VehicleDocumentReviewRequest request) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.VEHICLE_DOCUMENT_REVIEW);
         VehicleDocument document = findDocument(documentId);
         requireVersion(document, request.version());
         VehicleDocumentStatusWorkflow.ensureCanReject(document);
@@ -192,6 +202,7 @@ public class VehicleDocumentService {
 
     @Transactional
     public VehicleDocumentResponse activateCompanyVehicleDocument(Long documentId) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.VEHICLE_DOCUMENT_ACTIVATE);
         VehicleDocument document = findDocument(documentId);
         VehicleDocumentStatusWorkflow.ensureCanActivate(document);
         Object oldSnapshot = snapshot(document);
@@ -207,6 +218,7 @@ public class VehicleDocumentService {
 
     @Transactional
     public VehicleDocumentResponse archiveCompanyVehicleDocument(Long documentId) {
+        transactionalAuthorizationService.requirePermission(TransportPermission.VEHICLE_DOCUMENT_ARCHIVE);
         VehicleDocument document = findDocument(documentId);
         VehicleDocumentStatusWorkflow.ensureCanArchive(document);
         Object oldSnapshot = snapshot(document);

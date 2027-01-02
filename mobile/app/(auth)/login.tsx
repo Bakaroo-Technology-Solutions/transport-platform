@@ -2,6 +2,7 @@ import { requestErrorMessage } from '@utils/requestError';
 import { useSubmissionGuard } from '@hooks/useSubmissionGuard';
 import { useEffect, useRef, useState } from 'react';
 import { useThemedStyles } from '@theme/ThemeProvider';
+import { useBrandingColors } from '@theme/BrandingContext';
 import type { BrandColors } from '@theme/branding';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -11,6 +12,7 @@ import { AuthFrame } from '@components/AuthFrame';
 import { AppInput, AppButton } from '@components/ui';
 import { Spacing, Typography } from '@theme/tokens';
 export default function LoginPage() {
+  const colors = useBrandingColors();
   const submission = useSubmissionGuard();
   const styles = useThemedStyles(createStyles);
   const { signIn } = useAuth();
@@ -60,7 +62,7 @@ export default function LoginPage() {
         <AppInput ref={codeInput} label="Authenticator or recovery code" value={mfaCode} onChangeText={setMfaCode} autoCapitalize="none" autoCorrect={false} autoComplete="one-time-code" returnKeyType="go" onSubmitEditing={() => void submit()} editable={!loading} hintText="Enter your authenticator code or an unused recovery code." />
       ) : null}
     </View>
-    <AppButton label="Sign in" onPress={() => void submit()} loading={loading} fullWidth size="lg" />
+    <AppButton label="Sign in" onPress={() => void submit()} loading={loading} fullWidth size="lg" style={{ backgroundColor: colors.accent }} />
   </AuthFrame>;
 }
 

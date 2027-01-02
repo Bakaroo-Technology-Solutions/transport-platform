@@ -10,6 +10,8 @@ import { AppShell } from "../layouts/AppShell";
 import { AuthLayout } from "../layouts/AuthLayout";
 import { ProtectedRoute } from "../../features/auth/routes/ProtectedRoute";
 import {
+  COMPANY_WORKSPACE_PERMISSIONS,
+  PLATFORM_WORKSPACE_PERMISSIONS,
   canAccessCompanyWorkspace,
   isDriverPortalUser,
   isGuardianPortalUser,
@@ -414,7 +416,8 @@ const router = createBrowserRouter([
     path: "/platform",
     element: (
       <ProtectedRoute
-        allowedRoles={["ROLE_PLATFORM_ADMIN"]}
+        requiredPermissions={PLATFORM_WORKSPACE_PERMISSIONS}
+        permissionMatch="any"
         authorize={(session) => isPlatformAdmin(session)}
       >
         <AppShell />
@@ -477,12 +480,8 @@ const router = createBrowserRouter([
     path: "/company",
     element: (
       <ProtectedRoute
-        allowedRoles={[
-          "ROLE_TENANT_ADMIN",
-          "ROLE_DISPATCHER",
-          "ROLE_BILLING_ADMIN",
-          "ROLE_COMPLIANCE_ADMIN",
-        ]}
+        requiredPermissions={COMPANY_WORKSPACE_PERMISSIONS}
+        permissionMatch="any"
         authorize={(session) =>
           canAccessCompanyWorkspace(session) &&
           Boolean(session?.identity.tenantId)

@@ -28,6 +28,7 @@ import com.transportplatform.tms.features.billing.domain.PaymentRepository;
 import com.transportplatform.tms.features.billing.domain.PricingRule;
 import com.transportplatform.tms.features.billing.domain.PricingRuleStatus;
 import com.transportplatform.tms.features.notification.application.NotificationEventService;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.organization.domain.ContractRepository;
 import com.transportplatform.tms.features.organization.domain.ContractType;
 import com.transportplatform.tms.features.organization.domain.OrganizationRepository;
@@ -131,6 +132,7 @@ public class InvoiceService {
             int size,
             String sortBy,
             Sort.Direction sortDirection) {
+        billingAccessService.requireCompanyTenantId(TransportPermission.INVOICE_VIEW);
         String tenantId = billingAccessService.requireCompanyTenantId();
         LocalDate today = tenantTime.today(billingAccessService.requireCompanyTenantId());
         var pageable = PageRequest.of(page, size, Sort.by(sortDirection, resolveSortField(sortBy)));
@@ -148,12 +150,14 @@ public class InvoiceService {
 
     @Transactional(readOnly = true)
     public InvoiceDetailResponse getCompanyInvoice(Long invoiceId) {
+        billingAccessService.requireCompanyTenantId(TransportPermission.INVOICE_VIEW);
         Invoice invoice = billingAccessService.findInvoiceForCompanyScope(invoiceId);
         return toDetail(invoice);
     }
 
     @Transactional(readOnly = true)
     public List<InvoiceLineItemResponse> listCompanyInvoiceLineItems(Long invoiceId) {
+        billingAccessService.requireCompanyTenantId(TransportPermission.INVOICE_VIEW);
         Invoice invoice = billingAccessService.findInvoiceForCompanyScope(invoiceId);
         return toLineItemResponses(invoiceLineItemRepository.findAllByInvoiceIdAndTenantIdOrderByLineNumberAsc(
                 invoice.getId(),
@@ -162,6 +166,7 @@ public class InvoiceService {
 
     @Transactional
     public InvoiceDetailResponse createCompanyInvoice(InvoiceUpsertRequest request) {
+        billingAccessService.requireCompanyTenantIdForWrite(TransportPermission.INVOICE_CREATE);
         billingAccessService.lockFinancialWrites();
         String tenantId = billingAccessService.requireCompanyTenantId();
         BillingReferenceValidationService.ResolvedBillTo billTo = billingReferenceValidationService.resolveBillTo(
@@ -184,6 +189,7 @@ public class InvoiceService {
 
     @Transactional
     public InvoiceDetailResponse updateCompanyInvoice(Long invoiceId, InvoiceUpsertRequest request) {
+        billingAccessService.requireCompanyTenantIdForWrite(TransportPermission.INVOICE_UPDATE);
         billingAccessService.lockFinancialWrites();
         Invoice invoice = billingAccessService.findInvoiceForCompanyScope(invoiceId);
         InvoiceStatusWorkflow.ensureDraftEditable(invoice, tenantTime.today(billingAccessService.requireCompanyTenantId()));
@@ -205,6 +211,7 @@ public class InvoiceService {
 
     @Transactional
     public InvoiceLineItemResponse addLineItem(Long invoiceId, InvoiceLineItemUpsertRequest request) {
+        billingAccessService.requireCompanyTenantIdForWrite(TransportPermission.INVOICE_UPDATE);
         billingAccessService.lockFinancialWrites();
         Invoice invoice = billingAccessService.findInvoiceForCompanyScope(invoiceId);
         InvoiceStatusWorkflow.ensureDraftEditable(invoice, tenantTime.today(billingAccessService.requireCompanyTenantId()));
@@ -229,6 +236,7 @@ public class InvoiceService {
 
     @Transactional
     public InvoiceLineItemResponse updateLineItem(Long lineItemId, InvoiceLineItemUpsertRequest request) {
+        billingAccessService.requireCompanyTenantIdForWrite(TransportPermission.INVOICE_UPDATE);
         billingAccessService.lockFinancialWrites();
         InvoiceLineItem lineItem = billingAccessService.findInvoiceLineItemForCompanyScope(lineItemId);
         Invoice invoice = lineItem.getInvoice();
@@ -254,6 +262,7 @@ public class InvoiceService {
 
     @Transactional
     public void removeLineItem(Long lineItemId) {
+        billingAccessService.requireCompanyTenantIdForWrite(TransportPermission.INVOICE_UPDATE);
         billingAccessService.lockFinancialWrites();
         InvoiceLineItem lineItem = billingAccessService.findInvoiceLineItemForCompanyScope(lineItemId);
         Invoice invoice = lineItem.getInvoice();
@@ -275,6 +284,7 @@ public class InvoiceService {
 
     @Transactional
     public InvoiceDetailResponse issueCompanyInvoice(Long invoiceId) {
+        billingAccessService.requireCompanyTenantIdForWrite(TransportPermission.INVOICE_ISSUE);
         billingAccessService.lockFinancialWrites();
         Invoice invoice = billingAccessService.findInvoiceForCompanyScope(invoiceId);
         List<InvoiceLineItem> lineItems = invoiceLineItemRepository.findAllByInvoiceIdAndTenantIdOrderByLineNumberAsc(
@@ -307,6 +317,7 @@ public class InvoiceService {
 
     @Transactional
     public InvoiceDetailResponse reconcileAllocations(Long invoiceId) {
+        billingAccessService.requireCompanyTenantIdForWrite(TransportPermission.PAYMENT_APPLY);
         billingAccessService.lockFinancialWrites();
         var invoice = billingAccessService.findInvoiceForCompanyScope(invoiceId);
         if (invoice.getStatus() == InvoiceStatus.VOID || invoice.getStatus() == InvoiceStatus.DRAFT)
@@ -322,6 +333,7 @@ public class InvoiceService {
 
     @Transactional
     public InvoiceDetailResponse voidCompanyInvoice(Long invoiceId, VoidInvoiceRequest request) {
+        billingAccessService.requireCompanyTenantIdForWrite(TransportPermission.INVOICE_VOID);
         billingAccessService.lockFinancialWrites();
         Invoice invoice = billingAccessService.findInvoiceForCompanyScope(invoiceId);
         InvoiceStatusWorkflow.ensureCanVoid(invoice, tenantTime.today(billingAccessService.requireCompanyTenantId()));
@@ -352,6 +364,7 @@ public class InvoiceService {
 
     @Transactional(readOnly = true)
     public BillingPreviewResponse previewManualGeneration(BillingPreviewRequest request) {
+        billingAccessService.requireCompanyTenantId(TransportPermission.INVOICE_CREATE);
         PreviewContext previewContext = buildPreviewContext(request);
         return invoiceMapper.toPreview(
                 previewContext.billTo(),
@@ -366,9 +379,12 @@ public class InvoiceService {
 
     @Transactional
     public InvoiceDetailResponse generateManualInvoice(ManualInvoiceGenerationRequest request, String idempotencyKey) {
+        billingAccessService.requireCompanyTenantIdForWrite(TransportPermission.INVOICE_CREATE);
         billingAccessService.lockFinancialWrites();
         var claim = invoiceGenerationIdempotencyService.claim(idempotencyKey, request);
-        if (!claim.claimedByCaller()) return getCompanyInvoice(claim.record().getInvoiceId());
+        if (!claim.claimedByCaller()) {
+            return toDetail(billingAccessService.findInvoiceForCompanyScope(claim.record().getInvoiceId()));
+        }
         PreviewContext previewContext = buildPreviewContext(new BillingPreviewRequest(
                 request.billToType(),
                 request.billToId(),

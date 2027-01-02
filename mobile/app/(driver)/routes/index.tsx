@@ -16,14 +16,18 @@ import { LoadingState } from '@components/LoadingState';
 import { EmptyState } from '@components/EmptyState';
 import { Spacing, Typography } from '@theme/tokens';
 import { formatDate } from '@utils/formatDate';
+import { useAuth } from '@auth/AuthContext';
 
 export default function DriverRoutesPage() {
+  const { hasPermission } = useAuth();
+  const canViewAssignments = hasPermission('DRIVER_PORTAL_ASSIGNMENT_VIEW');
   const styles = useThemedStyles(createStyles);
   const colors = useBrandingColors();
   const router = useRouter();
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['driver-routes'],
     queryFn: ({ signal }) => driverPortalApi.searchRoutes({ size: 50, sortBy: 'routeDate', sortDirection: 'ASC' }, signal),
+    enabled: canViewAssignments,
   });
 
   const routes = data?.items ?? [];

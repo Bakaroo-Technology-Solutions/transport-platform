@@ -240,9 +240,9 @@ Optional settings:
   Legacy single-account password bootstrap remains available but cannot be
   enabled with email bootstrap.
 - Graph email requires `APP_EMAIL_ENABLED=true`,
-  `APP_EMAIL_PROVIDER=microsoft-graph`, `APP_EMAIL_FROM`, Graph client/tenant ID
-  variables and `MICROSOFT_GRAPH_CLIENT_SECRET`. Transport implements Graph and
-  logging, so Bingo's SMTP/`graph` provider names are not copied.
+  `APP_EMAIL_PROVIDER=graph`, `APP_EMAIL_FROM`, Graph client/tenant ID
+  variables and `MICROSOFT_GRAPH_CLIENT_SECRET`. `microsoft-graph` remains a
+  supported alias for existing deployments.
 - Push requires `APP_PUSH_ENABLED=true`, `APP_PUSH_PROVIDER=expo`, configured
   native push credentials, and optionally the `EXPO_ACCESS_TOKEN` secret.
   Deployment includes push settings; the former workflow omitted them.

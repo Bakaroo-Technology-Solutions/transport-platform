@@ -8,7 +8,7 @@ export function DashboardHeader({ name, subtitle }: { name: string; subtitle?: s
     header: { paddingVertical: Spacing.sm, minHeight: 52, justifyContent: 'center' },
     subtitle: { fontFamily: Typography.fontBody, fontSize: Typography.sizeMd, lineHeight: 22, color: colors.textSecondary },
     copy: { zIndex: 1, gap: 4 },
-    title: { fontFamily: Typography.fontHeading, fontSize: Typography.sizeXxl, letterSpacing: -.6, color: colors.textPrimary },
+    title: { fontFamily: Typography.fontHeading, fontSize: 26, letterSpacing: -.75, color: colors.textPrimary },
   }), []));
   return <View style={styles.header}>
     <View style={styles.copy}>

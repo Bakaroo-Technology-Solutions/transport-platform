@@ -22,12 +22,14 @@ public class PortalPushDeviceTokenController {
     }
 
     @PutMapping("/portal/push-token")
+    @PreAuthorize("hasAnyRole('DRIVER','RIDER','GUARDIAN') and hasAuthority('PERMISSION_NOTIFICATION_DEVICE_REGISTER')")
     public ApiResponse<String> register(@Valid @RequestBody PortalPushDeviceTokenUpsertRequest request) {
         portalPushDeviceTokenService.registerCurrentUserToken(request.token(), request.platform());
         return ApiResponse.success("Push token registered.");
     }
 
     @PostMapping("/portal/push-token/unregister")
+    @PreAuthorize("hasAnyRole('DRIVER','RIDER','GUARDIAN') and hasAuthority('PERMISSION_NOTIFICATION_DEVICE_REVOKE')")
     public ApiResponse<String> unregister(@Valid @RequestBody PortalPushDeviceTokenDeleteRequest request) {
         portalPushDeviceTokenService.unregisterCurrentUserToken(request.token());
         return ApiResponse.success("Push token unregistered.");

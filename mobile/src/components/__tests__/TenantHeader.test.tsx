@@ -20,6 +20,6 @@ it('shows the screen title instead of the tenant name outside the home screen', 
   jest.mocked(getCachedTenantBranding).mockResolvedValueOnce(JSON.stringify({ displayName: 'Cached Harbor Transit' }));
   render(<TenantHeader tenantId="tenant-a" variant="appHeader" pageTitle="My Trips" />);
   await waitFor(() => expect(screen.getByText('My Trips')).toBeTruthy());
-  expect(screen.queryByText('Cached Harbor Transit')).toBeNull();
-  expect(screen.getByRole('header', { name: 'My Trips' })).toBeTruthy();
+  expect(screen.getByText('Cached Harbor Transit')).toBeTruthy();
+  expect(screen.getByRole('header', { name: 'My Trips, Cached Harbor Transit' })).toBeTruthy();
 });

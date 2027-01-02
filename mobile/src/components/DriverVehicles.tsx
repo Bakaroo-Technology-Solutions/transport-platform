@@ -6,6 +6,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { driverPortalApi } from '@api/driverPortalApi';
+import { useAuth } from '@auth/AuthContext';
 import { AppBadge, AppButton, AppCard } from './ui';
 import { EmptyState } from './EmptyState';
 import { SectionHeader } from './SectionHeader';
@@ -15,6 +16,8 @@ import { formatDate } from '@utils/formatDate';
 import { requestErrorMessage } from '@utils/requestError';
 
 export function DriverVehicles({ showHeading = true }: { showHeading?: boolean }) {
+  const { hasPermission } = useAuth();
+  const canView = hasPermission('DRIVER_PORTAL_VEHICLE_VIEW');
   const styles = useThemedStyles(React.useCallback(colors => StyleSheet.create({
     section: { gap: Spacing.md },
     card: { gap: Spacing.lg },
@@ -26,7 +29,7 @@ export function DriverVehicles({ showHeading = true }: { showHeading?: boolean }
     documentSection: { gap: Spacing.md, paddingTop: Spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
     sectionTitle: { fontFamily: Typography.fontBodyBold, fontSize: Typography.sizeMd, color: colors.textPrimary },
   }), []));
-  const query = useQuery({ queryKey: ['driver-vehicles'], queryFn: ({ signal }) => driverPortalApi.getVehicles(signal) });
+  const query = useQuery({ queryKey: ['driver-vehicles'], queryFn: ({ signal }) => driverPortalApi.getVehicles(signal), enabled: canView });
 
   const refresh = usePullToRefresh(() => query.refetch());
 

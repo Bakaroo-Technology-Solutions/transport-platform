@@ -12,5 +12,12 @@
     "expires": "2026-12-13",
     "reason": "Not affected: this application does not render SSE view fragments. ApiOnlyMvcValidator rejects application SSE fragment handlers at startup. Reassess when a patched Spring 6.2 release is available.",
     "guard": "backend/src/main/java/com/transportplatform/tms/common/security/ApiOnlyMvcValidator.java"
+  },
+  "GHSA-j78m-9g88-c867": {
+    "package": "io.jsonwebtoken:jjwt-impl",
+    "version": "0.13.0",
+    "expires": "2027-04-01",
+    "reason": "Not affected by the reported JWE decompression path: the application issues HMAC-signed JWTs and JwtService only verifies signed claims. It configures no JWE decryption key, so untrusted encrypted tokens cannot be decrypted and decompressed by this service. Reassess when JJWT publishes a release with a bounded decompression fix.",
+    "guard": "backend/src/main/java/com/transportplatform/tms/common/security/JwtService.java"
   }
 }

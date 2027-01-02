@@ -60,7 +60,7 @@
         {
           "image": "./src/assets/splash.png",
           "resizeMode": "contain",
-          "backgroundColor": "#0f4c5c"
+          "backgroundColor": "#ffffff"
         }
       ],
       [

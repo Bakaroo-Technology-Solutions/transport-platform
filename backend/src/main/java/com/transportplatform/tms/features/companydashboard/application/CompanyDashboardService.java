@@ -6,8 +6,8 @@ import com.transportplatform.tms.common.security.AuthenticatedUser;
 import com.transportplatform.tms.common.security.CurrentAuthenticatedUserService;
 import com.transportplatform.tms.features.audit.application.AuditLogService;
 import com.transportplatform.tms.features.auth.domain.AppUserRepository;
-import com.transportplatform.tms.features.auth.domain.RoleName;
 import com.transportplatform.tms.features.auth.domain.UserStatus;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import com.transportplatform.tms.features.billing.api.response.ReceivablesSummaryResponse;
 import com.transportplatform.tms.features.billing.application.InvoiceService;
 import com.transportplatform.tms.features.billing.application.ReceivablesService;
@@ -120,11 +120,9 @@ public class CompanyDashboardService {
 
         @Transactional
         public CompanyDashboardSummaryResponse getSummary() {
-                AuthenticatedUser currentUser = currentAuthenticatedUserService.requireCurrentUser();
-                boolean hasCompanyAdminRole = currentUser.getAuthorities().stream()
-                                .anyMatch(authority -> authority.getAuthority()
-                                                .equals(RoleName.ROLE_TENANT_ADMIN.name()));
-                if (!hasCompanyAdminRole || currentUser.tenantId() == null || currentUser.tenantId().isBlank()) {
+                AuthenticatedUser currentUser = currentAuthenticatedUserService
+                                .requirePermission(TransportPermission.DASHBOARD_VIEW);
+                if (currentUser.tenantId() == null || currentUser.tenantId().isBlank()) {
                         throw new ApiException(
                                         ErrorCode.FORBIDDEN,
                                         HttpStatus.FORBIDDEN,

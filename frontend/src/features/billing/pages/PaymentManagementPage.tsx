@@ -38,6 +38,8 @@ import {
   type PaymentSummaryRecord,
 } from "../api/billingApi";
 import { PaymentUpsertDialog } from "../components/PaymentUpsertDialog";
+import { hasPermission } from "../../auth/access";
+import { useAuth } from "../../auth/context/AuthContext";
 
 function formatCurrency(value: number) {
   return new Intl.NumberFormat("en-US", {
@@ -56,6 +58,10 @@ function formatDate(value?: string | null) {
 
 export function PaymentManagementPage() {
   const navigate = useNavigate();
+  const { session } = useAuth();
+  const canViewPayments = hasPermission(session, "PAYMENT_VIEW");
+  const canRecordPayments = hasPermission(session, "PAYMENT_RECORD");
+  const canUpdatePayments = hasPermission(session, "PAYMENT_UPDATE");
   const { showError, showSuccess } = useToast();
   const [items, setItems] = useState<PaymentSummaryRecord[]>([]);
   const [keyword, setKeyword] = useState("");
@@ -77,6 +83,12 @@ export function PaymentManagementPage() {
   const loadGeneration = useRef(0);
   async function loadPayments() {
     const generation = ++loadGeneration.current;
+    if (!canViewPayments) {
+      setItems([]);
+      setTotal(0);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -105,9 +117,10 @@ export function PaymentManagementPage() {
   useEffect(() => {
     const timer = window.setTimeout(() => void loadPayments(), 250);
     return () => { window.clearTimeout(timer); loadGeneration.current++; };
-  }, [fromDate, keyword, page, paymentMethod, size, status, toDate]);
+  }, [canViewPayments, fromDate, keyword, page, paymentMethod, size, status, toDate]);
 
   async function handleOpenEdit(paymentId: number) {
+    if (!canUpdatePayments) return;
     try {
       const response = await billingApi.getPayment(paymentId);
       setSelectedPayment(response);
@@ -118,6 +131,7 @@ export function PaymentManagementPage() {
   }
 
   async function handleSubmit(payload: PaymentPayload) {
+    if (selectedPayment ? !canUpdatePayments : !canRecordPayments) return;
     setSaving(true);
     try {
       if (selectedPayment) {
@@ -144,7 +158,7 @@ export function PaymentManagementPage() {
         title="Payment Management"
         description="Record manual payments, track application status, and monitor receivable collection activity in the tenant billing workspace."
       >
-        <Button
+        {canRecordPayments ? <Button
           variant="contained"
           startIcon={<AddRoundedIcon />}
           onClick={() => {
@@ -153,7 +167,7 @@ export function PaymentManagementPage() {
           }}
         >
           Record payment received
-        </Button>
+        </Button> : null}
       </SectionHeader>
 
       <AdminFilterBar>
@@ -275,7 +289,7 @@ export function PaymentManagementPage() {
                       >
                         <VisibilityRoundedIcon />
                       </TableActionButton>
-                      {payment.status === "RECORDED" ? (
+                      {payment.status === "RECORDED" && canUpdatePayments ? (
                         <TableActionButton
                           title="Edit Payment"
                           onClick={() => void handleOpenEdit(payment.id)}

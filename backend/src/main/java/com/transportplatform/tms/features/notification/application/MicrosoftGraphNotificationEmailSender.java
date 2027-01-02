@@ -5,7 +5,7 @@ import java.util.LinkedList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.stereotype.Component;
 
 import com.azure.identity.ClientSecretCredential;
@@ -19,7 +19,7 @@ import com.microsoft.graph.serviceclient.GraphServiceClient;
 import com.microsoft.graph.users.item.sendmail.SendMailPostRequestBody;
 
 @Component
-@ConditionalOnProperty(name = "app.email.provider", havingValue = "microsoft-graph")
+@ConditionalOnExpression("'${app.email.provider:}' == 'graph' or '${app.email.provider:}' == 'microsoft-graph'")
 public class MicrosoftGraphNotificationEmailSender implements NotificationEmailSender {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(MicrosoftGraphNotificationEmailSender.class);

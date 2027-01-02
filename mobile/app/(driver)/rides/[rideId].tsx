@@ -79,7 +79,11 @@ export default function DriverRideDetailPage() {
   const qc = useQueryClient();
   const network = useNetInfo();
   const { enqueue, queue, conflicts, dismissConflict, retry, cancelTripActions } = useOfflineQueue();
-  const { session } = useAuth();
+  const { session, hasPermission } = useAuth();
+  const canViewAssignments = hasPermission('DRIVER_PORTAL_ASSIGNMENT_VIEW');
+  const canUpdateRide = hasPermission('DRIVER_PORTAL_RIDE_STATUS_UPDATE');
+  const canSubmitEvidence = hasPermission('DRIVER_PORTAL_EVIDENCE_SUBMIT');
+  const canViewEarnings = hasPermission('DRIVER_EARNINGS_VIEW_OWN');
   const actionInFlightRef = React.useRef(false);
   const noteSubmission = useSubmissionGuard();
   const [note, setNote] = React.useState('');
@@ -91,7 +95,7 @@ export default function DriverRideDetailPage() {
     queryKey: ['driver-ride', rideId],
     ...foregroundTripRefreshOptions,
     queryFn: ({ signal }) => driverPortalApi.getRide(Number(rideId), signal),
-    enabled: screenVisible && validRideId,
+    enabled: screenVisible && validRideId && canViewAssignments,
   });
 
   const ride = serverRide && session?.identity.tenantId ? { ...serverRide,
@@ -100,7 +104,7 @@ export default function DriverRideDetailPage() {
   const { data: earnings } = useQuery({
     queryKey: ['driver-payments'],
     queryFn: ({ signal }) => driverPortalApi.getPayments(signal),
-    enabled: serverRide?.status === 'COMPLETED',
+    enabled: canViewEarnings && serverRide?.status === 'COMPLETED',
   });
   const rideEarnings = earnings?.entries.find(entry => entry.rideId === serverRide?.id && entry.entryType === 'EARNED');
   const pendingActions = queue.filter(item => item.rideId === Number(rideId) && item.userId === session?.identity.id && item.tenantId === session?.identity.tenantId);
@@ -113,6 +117,9 @@ export default function DriverRideDetailPage() {
 
   const { mutate: performAction, isPending: actionPending } = useMutation({
     mutationFn: async ({ action, idempotencyKey }: { action: DriverRideAction; idempotencyKey: string }) => {
+      if (!canUpdateRide || (['arrived', 'picked-up', 'dropped-off', 'complete'].includes(action) && !canSubmitEvidence)) {
+        throw new UserFacingError('You no longer have permission to update this trip.');
+      }
       if (['arrived','picked-up','dropped-off'].includes(action)) {
         if (action !== 'arrived' && !/^\d{1,8}(\.\d)?$/.test(odometerMiles)) throw new UserFacingError('Enter the vehicle odometer reading in miles, to at most one decimal place.');
         const permission = await Location.requestForegroundPermissionsAsync();
@@ -145,13 +152,17 @@ export default function DriverRideDetailPage() {
   });
 
   const saveNote = useMutation({
-    mutationFn: () => driverPortalApi.addRideNote(Number(rideId), note.trim()),
+    mutationFn: () => {
+      if (!canUpdateRide) throw new UserFacingError('You no longer have permission to update this trip.');
+      return driverPortalApi.addRideNote(Number(rideId), note.trim());
+    },
     onSuccess: (updatedRide) => { setNote(''); qc.setQueryData(['driver-ride', rideId], updatedRide); void qc.invalidateQueries(); },
     onError: () => Alert.alert('Note could not be saved', 'Your note is still here. Check your connection and try again.'),
     onSettled: noteSubmission.end,
   });
 
   async function handleAction(action: DriverRideAction, label: string) {
+    if (!canUpdateRide || (['arrived', 'picked-up', 'dropped-off', 'complete'].includes(action) && !canSubmitEvidence)) return;
     if (actionInFlightRef.current || blockedActions) {
       return;
     }
@@ -211,27 +222,32 @@ export default function DriverRideDetailPage() {
     });
   }
 
-  const { data: rideActions } = useQuery({ queryKey: ["ride-actions"], queryFn: ({ signal }) => driverPortalApi.getRideActions(signal), staleTime: 3600000 });
+  const { data: rideActions } = useQuery({ queryKey: ["ride-actions"], queryFn: ({ signal }) => driverPortalApi.getRideActions(signal), staleTime: 3600000, enabled: canViewAssignments });
   const tracking = useTrackingState();
   React.useEffect(() => {
     if (!ride || !session?.identity.tenantId) return;
-    if (['DRIVER_EN_ROUTE', 'ARRIVED', 'PICKED_UP'].includes(ride.status)) {
+    if (canUpdateRide && ['DRIVER_EN_ROUTE', 'ARRIVED', 'PICKED_UP'].includes(ride.status)) {
       void startTripTracking({ rideId: ride.id, tenantId: session.identity.tenantId, userId: session.identity.id })
         .catch(() => Alert.alert('Tracking unavailable', 'Check location permission in Settings.'));
     } else if (['DROPPED_OFF', 'COMPLETED', 'CANCELLED', 'FAILED', 'RIDER_NO_SHOW', 'MISSED'].includes(ride.status)) {
       void stopTrackingSafely({ rideId: ride.id, tenantId: session.identity.tenantId, userId: session.identity.id });
+    } else if (!canUpdateRide) {
+      void stopTrackingSafely({ rideId: ride.id, tenantId: session.identity.tenantId, userId: session.identity.id });
     }
-  }, [ride?.status, rideId, session?.identity.id]);
+  }, [canUpdateRide, ride?.status, rideId, session?.identity.id]);
 
   if (!validRideId) return <RequestError message="This trip link is invalid. Open a trip from your list." retryLabel="Back to trips" onRetry={() => router.replace("/(driver)/rides")} />;
   if (isLoading) return <LoadingState />;
   if (!ride || (isError && !canShowCachedResource(error))) return <RequestError error={error} onRetry={() => void refetch()} />;
 
-  const primaryAction = rideActions?.[ride.status] ?? PRIMARY_STATUS_ACTIONS[ride.status];
+  const suggestedPrimaryAction = rideActions?.[ride.status] ?? PRIMARY_STATUS_ACTIONS[ride.status];
+  const canPerformAction = (action: DriverRideAction) => canUpdateRide
+    && (!['arrived', 'picked-up', 'dropped-off', 'complete'].includes(action) || canSubmitEvidence);
+  const primaryAction = suggestedPrimaryAction && canPerformAction(suggestedPrimaryAction.action) ? suggestedPrimaryAction : undefined;
   const fallbackAction = PRIMARY_STATUS_ACTIONS[ride.status];
   const primaryLabel = fallbackAction && fallbackAction.action === primaryAction?.action
     ? fallbackAction.label : primaryAction?.label ?? '';
-  const secondaryActions = SECONDARY_STATUS_ACTIONS[ride.status] ?? [];
+  const secondaryActions = (SECONDARY_STATUS_ACTIONS[ride.status] ?? []).filter(item => canPerformAction(item.action));
   const currentRideId = Number(rideId);
   const queuedAction = session?.identity.tenantId
     ? queue.find((item) => item.rideId === currentRideId
@@ -266,7 +282,7 @@ export default function DriverRideDetailPage() {
 
 
 
-      {ride.status === 'COMPLETED' ? (
+      {canViewEarnings && ride.status === 'COMPLETED' ? (
         <View style={styles.earningsCard}>
           <Text style={styles.earningsTitle}>Trip earnings</Text>
           {rideEarnings ? (
@@ -292,14 +308,14 @@ export default function DriverRideDetailPage() {
         </View>
       ) : null}
 
-      {isTrackableTrip(ride.status) && (<Text accessibilityRole="text" style={{ fontFamily: Typography.fontBody, color: colors.textSecondary, lineHeight: 22 }}>{tracking.rideId === ride.id ? tracking.message : 'Tracking is off for this trip'}{tracking.rideId === ride.id && tracking.lastSyncedAt ? ` • Last synced ${new Date(tracking.lastSyncedAt).toLocaleTimeString()}` : ""}</Text>)}
+      {canUpdateRide && isTrackableTrip(ride.status) && (<Text accessibilityRole="text" style={{ fontFamily: Typography.fontBody, color: colors.textSecondary, lineHeight: 22 }}>{tracking.rideId === ride.id ? tracking.message : 'Tracking is off for this trip'}{tracking.rideId === ride.id && tracking.lastSyncedAt ? ` • Last synced ${new Date(tracking.lastSyncedAt).toLocaleTimeString()}` : ""}</Text>)}
 
       {ride.linkedRideId ? <Text style={styles.instructions}>This is the {ride.journeyLeg?.toLowerCase()} leg. The paired journey has a separate assignment and completion status. Contact dispatch for changes.</Text> : null}
       <Section title={['PICKED_UP', 'DROPPED_OFF', 'COMPLETED'].includes(ride.status) ? 'Drop-off' : 'Pickup'}>
         <Text selectable style={styles.instructions}>{(['PICKED_UP', 'DROPPED_OFF', 'COMPLETED'].includes(ride.status) ? ride.dropoffAddress : ride.pickupAddress) || 'Address not provided'}</Text>
       </Section>
       {/* Action */}
-      {['ARRIVED','PICKED_UP'].includes(ride.status)?<AppInput label="Vehicle odometer (miles)" value={odometerMiles} onChangeText={setOdometerMiles} keyboardType="decimal-pad" placeholder="e.g. 43210.5" />:null}
+      {canUpdateRide && canSubmitEvidence && ['ARRIVED','PICKED_UP'].includes(ride.status)?<AppInput label="Vehicle odometer (miles)" value={odometerMiles} onChangeText={setOdometerMiles} keyboardType="decimal-pad" placeholder="e.g. 43210.5" />:null}
       {(primaryAction || secondaryActions.length > 0) && (
         <Section title="Trip actions">
           <Text style={styles.instructions}>Use trip controls while stopped.</Text>
@@ -384,12 +400,14 @@ export default function DriverRideDetailPage() {
 
       <Disclosure title="Trip notes">
         {ride.operationalNotes ? <Text style={styles.instructions}>{ride.operationalNotes}</Text> : null}
-        <AppInput label="Trip note" value={note} onChangeText={setNote} multiline numberOfLines={3} maxLength={2000} showCount editable={!saveNote.isPending} />
-        <AppButton label="Save note" onPress={() => { if (noteSubmission.begin()) saveNote.mutate(); }} loading={saveNote.isPending} disabled={!note.trim() || network.isConnected === false || network.isInternetReachable === false} />
-        {network.isConnected === false || network.isInternetReachable === false ? <Text style={styles.instructions}>Connect to save a trip note.</Text> : null}
+        {canUpdateRide ? <>
+          <AppInput label="Trip note" value={note} onChangeText={setNote} multiline numberOfLines={3} maxLength={2000} showCount editable={!saveNote.isPending} />
+          <AppButton label="Save note" onPress={() => { if (noteSubmission.begin()) saveNote.mutate(); }} loading={saveNote.isPending} disabled={!note.trim() || network.isConnected === false || network.isInternetReachable === false} />
+          {network.isConnected === false || network.isInternetReachable === false ? <Text style={styles.instructions}>Connect to save a trip note.</Text> : null}
+        </> : null}
       </Disclosure>
 
-      {queuedAction ? (
+      {canUpdateRide && queuedAction ? (
         <View style={styles.queuedActionState}>
           <Text style={styles.queuedActionTitle}>Trip action queued</Text>
           <Text style={styles.queuedActionText}>
@@ -402,7 +420,7 @@ export default function DriverRideDetailPage() {
         </View>
       ) : null}
 
-      {actionConflict ? (
+      {canUpdateRide && actionConflict ? (
         <View style={styles.conflictActionState}>
           <Text style={styles.conflictActionTitle}>Trip action needs review</Text>
           <Text style={styles.conflictActionText}>

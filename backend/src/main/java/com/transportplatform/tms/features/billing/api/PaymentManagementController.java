@@ -37,7 +37,7 @@ public class PaymentManagementController {
     }
 
     @GetMapping("/company/payments")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_PAYMENT_VIEW')")
     public ApiResponse<PageResponse<PaymentSummaryResponse>> searchCompanyPayments(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) PaymentStatus status,
@@ -61,26 +61,26 @@ public class PaymentManagementController {
     }
 
     @GetMapping("/company/payments/{paymentId}")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_PAYMENT_VIEW')")
     public ApiResponse<PaymentDetailResponse> getCompanyPayment(@PathVariable Long paymentId) {
         return ApiResponse.success(paymentService.getCompanyPayment(paymentId));
     }
 
     @GetMapping("/company/invoices/{invoiceId}/payments")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_PAYMENT_VIEW')")
     public ApiResponse<List<PaymentSummaryResponse>> listCompanyInvoicePayments(@PathVariable Long invoiceId) {
         return ApiResponse.success(paymentService.listCompanyInvoicePayments(invoiceId));
     }
 
     @PostMapping("/company/payments/preview")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_PAYMENT_PREVIEW')")
     public ApiResponse<PaymentPreviewResponse> previewCompanyPayment(
             @Valid @RequestBody PaymentPreviewRequest request) {
         return ApiResponse.success(paymentService.previewCompanyPayment(request));
     }
 
     @PostMapping("/company/payments")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_PAYMENT_RECORD')")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<PaymentDetailResponse> createCompanyPayment(
             @RequestHeader(name = "Idempotency-Key") String idempotencyKey,
@@ -89,20 +89,20 @@ public class PaymentManagementController {
     }
 
     @PutMapping("/company/payments/{paymentId}")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_PAYMENT_UPDATE')")
     public ApiResponse<PaymentDetailResponse> updateCompanyPayment(@PathVariable Long paymentId,
             @Valid @RequestBody PaymentUpsertRequest request) {
         return ApiResponse.success(paymentService.updateCompanyPayment(paymentId, request));
     }
 
     @PostMapping("/company/payments/{paymentId}/apply")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_PAYMENT_APPLY')")
     public ApiResponse<PaymentDetailResponse> applyCompanyPayment(@PathVariable Long paymentId) {
         return ApiResponse.success(paymentService.applyCompanyPayment(paymentId));
     }
 
     @PostMapping("/company/payments/{paymentId}/void")
-    @PreAuthorize("hasAnyRole('TENANT_ADMIN', 'BILLING_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_PAYMENT_VOID')")
     public ApiResponse<PaymentDetailResponse> voidCompanyPayment(@PathVariable Long paymentId,
             @Valid @RequestBody PaymentVoidRequest request) {
         return ApiResponse.success(paymentService.voidCompanyPayment(paymentId, request));

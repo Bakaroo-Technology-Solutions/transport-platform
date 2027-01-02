@@ -46,6 +46,8 @@ import { InvoiceLineItemDialog } from "../components/InvoiceLineItemDialog";
 import { InvoiceUpsertDialog } from "../components/InvoiceUpsertDialog";
 import { PaymentUpsertDialog } from "../components/PaymentUpsertDialog";
 import { getApiErrorMessage } from "../../../shared/api/client";
+import { hasPermission } from "../../auth/access";
+import { useAuth } from "../../auth/context/AuthContext";
 
 type InvoiceAction = "issue" | "void" | "remove-line-item";
 
@@ -68,6 +70,14 @@ export function InvoiceDetailsPage() {
   const navigate = useNavigate();
   const { invoiceId } = useParams();
   const resolvedInvoiceId = Number(invoiceId);
+  const { session } = useAuth();
+  const canViewInvoice = hasPermission(session, "INVOICE_VIEW");
+  const canUpdateInvoice = hasPermission(session, "INVOICE_UPDATE");
+  const canIssueInvoice = hasPermission(session, "INVOICE_ISSUE");
+  const canVoidInvoice = hasPermission(session, "INVOICE_VOID");
+  const canViewPayments = hasPermission(session, "PAYMENT_VIEW");
+  const canRecordPayment = hasPermission(session, "PAYMENT_RECORD");
+  const canAddCollectionNote = hasPermission(session, "RECEIVABLES_COLLECTION_NOTE_CREATE");
   const { showError, showSuccess } = useToast();
   const [invoice, setInvoice] = useState<InvoiceRecord | null>(null);
   const [loading, setLoading] = useState(true);
@@ -91,6 +101,11 @@ export function InvoiceDetailsPage() {
   const [nextFollowUpDate, setNextFollowUpDate] = useState("");
 
   async function loadPage() {
+    if (!canViewInvoice) {
+      setInvoice(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -111,10 +126,10 @@ export function InvoiceDetailsPage() {
       return;
     }
     void loadPage();
-  }, [resolvedInvoiceId]);
+  }, [canViewInvoice, resolvedInvoiceId]);
 
   async function handleInvoiceSubmit(payload: InvoicePayload) {
-    if (!invoice) {
+    if (!invoice || !canUpdateInvoice) {
       return;
     }
     setInvoiceSaving(true);
@@ -131,7 +146,7 @@ export function InvoiceDetailsPage() {
   }
 
   async function handleLineItemSubmit(payload: InvoiceLineItemPayload) {
-    if (!invoice) {
+    if (!invoice || !canUpdateInvoice) {
       return;
     }
     setLineItemSaving(true);
@@ -157,6 +172,11 @@ export function InvoiceDetailsPage() {
     if (!invoice || !action) {
       return;
     }
+    if (
+      action === "issue" && !canIssueInvoice ||
+      action === "void" && !canVoidInvoice ||
+      action === "remove-line-item" && !canUpdateInvoice
+    ) return;
     if (action === "void" && !voidReason.trim()) {
       showError("A void reason is required.");
       return;
@@ -183,6 +203,7 @@ export function InvoiceDetailsPage() {
   }
 
   async function handlePaymentSubmit(payload: PaymentPayload) {
+    if (!canRecordPayment) return;
     setPaymentSaving(true);
     try {
       await billingApi.createPayment(payload);
@@ -197,7 +218,7 @@ export function InvoiceDetailsPage() {
   }
 
   async function handleCollectionNoteSubmit() {
-    if (!invoice || !collectionNote.trim()) {
+    if (!invoice || !collectionNote.trim() || !canAddCollectionNote) {
       showError("A collection note is required.");
       return;
     }
@@ -248,7 +269,7 @@ export function InvoiceDetailsPage() {
           >
             Back to Invoices
           </Button>
-          {draftInvoice && (
+          {draftInvoice && canUpdateInvoice && (
             <Button
               variant="outlined"
               startIcon={<EditRoundedIcon />}
@@ -257,7 +278,7 @@ export function InvoiceDetailsPage() {
               Edit Invoice
             </Button>
           )}
-          {draftInvoice && (
+          {draftInvoice && canIssueInvoice && (
             <Button
               variant="contained"
               startIcon={<PublishRoundedIcon />}
@@ -268,7 +289,7 @@ export function InvoiceDetailsPage() {
           )}
           {(invoice.status === "ISSUED" ||
             invoice.status === "OVERDUE" ||
-            invoice.status === "PARTIALLY_PAID") && (
+            invoice.status === "PARTIALLY_PAID") && canRecordPayment && (
             <Button
               variant="contained"
               startIcon={<PaymentsRoundedIcon />}
@@ -279,7 +300,7 @@ export function InvoiceDetailsPage() {
           )}
           {(invoice.status === "ISSUED" ||
             invoice.status === "OVERDUE" ||
-            invoice.status === "PARTIALLY_PAID") && (
+            invoice.status === "PARTIALLY_PAID") && canAddCollectionNote && (
             <Button
               variant="outlined"
               onClick={() => setCollectionDialogOpen(true)}
@@ -287,7 +308,7 @@ export function InvoiceDetailsPage() {
               Add Collection Note
             </Button>
           )}
-          {(invoice.status === "ISSUED" || invoice.status === "OVERDUE") && (
+          {(invoice.status === "ISSUED" || invoice.status === "OVERDUE") && canVoidInvoice && (
             <Button
               variant="outlined"
               color="error"
@@ -431,7 +452,7 @@ export function InvoiceDetailsPage() {
                 items.
               </Typography>
             </Stack>
-            {draftInvoice && (
+            {draftInvoice && canUpdateInvoice && (
               <Button
                 variant="outlined"
                 startIcon={<AddRoundedIcon />}
@@ -480,7 +501,7 @@ export function InvoiceDetailsPage() {
                       {formatCurrency(lineItem.lineAmount, invoice.currency)}
                     </TableCell>
                     <TableCell align="right">
-                      {draftInvoice ? (
+                      {draftInvoice && canUpdateInvoice ? (
                         <>
                           <TableActionButton
                             title="Edit Line Item"
@@ -528,7 +549,7 @@ export function InvoiceDetailsPage() {
             </Stack>
             {(invoice.status === "ISSUED" ||
               invoice.status === "OVERDUE" ||
-              invoice.status === "PARTIALLY_PAID") && (
+              invoice.status === "PARTIALLY_PAID") && canRecordPayment && (
               <Button
                 variant="outlined"
                 startIcon={<PaymentsRoundedIcon />}
@@ -570,14 +591,14 @@ export function InvoiceDetailsPage() {
                       <StatusChip value={payment.status} />
                     </TableCell>
                     <TableCell align="right">
-                      <TableActionButton
+                      {canViewPayments ? <TableActionButton
                         title="View Payment"
                         onClick={() =>
                           navigate(`/company/payments/${payment.id}`)
                         }
                       >
                         <VisibilityRoundedIcon />
-                      </TableActionButton>
+                      </TableActionButton> : null}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -604,7 +625,7 @@ export function InvoiceDetailsPage() {
             </Stack>
             {(invoice.status === "ISSUED" ||
               invoice.status === "OVERDUE" ||
-              invoice.status === "PARTIALLY_PAID") && (
+              invoice.status === "PARTIALLY_PAID") && canAddCollectionNote && (
               <Button
                 variant="outlined"
                 onClick={() => setCollectionDialogOpen(true)}

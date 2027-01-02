@@ -89,13 +89,21 @@ class ProductionWorkflowMySqlTest {
         return http.exchange("http://"+System.getProperty("transport.test.host","localhost")+":"+port+"/api"+path,method,new HttpEntity<>(body,headers),JsonNode.class);
     }
     private String login(String role) {
-        var r=call(HttpMethod.POST,"/v1/auth/login",Map.of("email",role+"@demo.test","password","Password123"),null,
+        String email=Map.of(
+                "rider", "samuelweld2018+r1t1@gmail.com",
+                "guardian", "samuelweld2018+g1t1@gmail.com",
+                "driver", "samuelweld2018+d1t1@gmail.com",
+                "tenant.admin", "samuelweld2018+ta1t1@gmail.com",
+                "billing", "samuelweld2018+ba1t1@gmail.com",
+                "organization", "samuelweld2018+oc1t1@gmail.com").get(role);
+        if(email==null) throw new IllegalArgumentException("No seeded account for role "+role);
+        var r=call(HttpMethod.POST,"/v1/auth/login",Map.of("email",email,"password","Password123"),null,
                 Map.of("X-Client-Platform",Set.of("driver","rider","guardian").contains(role)?"mobile":"web"));
         assertEquals(200,r.getStatusCode().value(),r.toString());return r.getBody().path("data").path("accessToken").asText();
     }
     @Test void riderLoginListsOwnUpcomingTripsBeforePagingAndRejectsOtherRidersDetailsAndTracking() {
         String token=login("rider");
-        long rider=jdbc.queryForObject("SELECT id FROM riders WHERE email='rider@demo.test'",Long.class);
+        long rider=jdbc.queryForObject("SELECT id FROM riders WHERE email='samuelweld2018+r1t1@gmail.com'",Long.class);
         long source=jdbc.queryForObject("SELECT id FROM rides WHERE rider_id=? ORDER BY id LIMIT 1",Long.class,rider);
         String tenant=jdbc.queryForObject("SELECT tenant_id FROM riders WHERE id=?",String.class,rider);
         long otherRider=jdbc.queryForObject("SELECT id FROM riders WHERE tenant_id=? AND id<>? ORDER BY id LIMIT 1",Long.class,tenant,rider);
@@ -168,7 +176,7 @@ class ProductionWorkflowMySqlTest {
     }
 
     @Test void optionalMfaAllowsUnenrolledPlatformAdminToLoadSubscriptionPlans() {
-        var signed=call(HttpMethod.POST,"/v1/auth/login",Map.of("email","platform.admin@demo.test","password","Password123"),null,Map.of("X-Client-Platform","web"));
+        var signed=call(HttpMethod.POST,"/v1/auth/login",Map.of("email","samuelweld2018+pa1@gmail.com","password","Password123"),null,Map.of("X-Client-Platform","web"));
         assertEquals(200,signed.getStatusCode().value(),signed.toString());
         assertFalse(signed.getBody().path("data").path("user").path("mfaEnrollmentRequired").asBoolean());
         String token=signed.getBody().path("data").path("accessToken").asText();
@@ -187,7 +195,7 @@ class ProductionWorkflowMySqlTest {
         try {
             jdbc.update("UPDATE tenant_subscriptions SET status='SUSPENDED' WHERE id=?",id);
             assertEquals(403,call(HttpMethod.GET,"/company/drivers",null,token,Map.of()).getStatusCode().value());
-            assertEquals(403,call(HttpMethod.POST,"/v1/auth/login",Map.of("email","tenant.admin@demo.test","password","Password123"),null,Map.of("X-Client-Platform","web")).getStatusCode().value());
+            assertEquals(403,call(HttpMethod.POST,"/v1/auth/login",Map.of("email","samuelweld2018+ta1t1@gmail.com","password","Password123"),null,Map.of("X-Client-Platform","web")).getStatusCode().value());
             jdbc.update("UPDATE tenant_subscriptions SET status='ACTIVE',renewal_date=DATE_SUB(UTC_DATE(),INTERVAL 1 DAY) WHERE id=?",id);
             assertEquals(403,call(HttpMethod.GET,"/company/drivers",null,token,Map.of()).getStatusCode().value());
         } finally { jdbc.update("UPDATE tenant_subscriptions SET status='ACTIVE',renewal_date=? WHERE id=?",date,id); }
@@ -196,16 +204,17 @@ class ProductionWorkflowMySqlTest {
 
     @Test void ledgerAggregatesAllInvoicesSeparatelyByCurrencyAndScope() {
         String tenant=jdbc.queryForObject("SELECT tenant_id FROM invoices WHERE id=1",String.class);
+        Long riderId=jdbc.queryForObject("SELECT rider_id FROM invoices WHERE id=1",Long.class);
         var rows=new ArrayList<Object[]>();
-        for(int i=0;i<1002;i++) rows.add(new Object[]{tenant,"AGG-"+i,"USD"});
+        for(int i=0;i<1002;i++) rows.add(new Object[]{tenant,"AGG-"+i,riderId,riderId,"USD"});
         jdbc.batchUpdate("""
             INSERT INTO invoices (tenant_id,invoice_number,bill_to_type,bill_to_id,bill_to_name_snapshot,rider_id,
                 invoice_date,due_date,subtotal,tax_amount,discount_amount,total_amount,amount_paid,balance_due,
                 currency,status,created_by,created_at,updated_by,updated_at)
-            VALUES (?,?,'RIDER',1,'Aggregate test',1,CURRENT_DATE,CURRENT_DATE,1,0,0,1,0,1,?,'ISSUED','test',NOW(),'test',NOW())
+            VALUES (?,?,'RIDER',?,'Aggregate test',?,CURRENT_DATE,CURRENT_DATE,1,0,0,1,0,1,?,'ISSUED','test',NOW(),'test',NOW())
             """,rows);
         try {
-            var result=totals.calculate(tenant,1L,null,List.of(),null);
+            var result=totals.calculate(tenant,riderId,null,List.of(),null);
             assertTrue(result.count()>=1002);
             assertTrue(result.balances().get("USD").compareTo(BigDecimal.valueOf(1002))>=0);
             assertFalse(result.balances().containsKey("CAD"));
@@ -244,7 +253,7 @@ class ProductionWorkflowMySqlTest {
         assertEquals(200,activated.getStatusCode().value(),activated.toString());
         var recovery=activated.getBody().path("data").path("recoveryCodes");assertEquals(8,recovery.size());
         assertEquals(401,call(HttpMethod.GET,"/company/rides",null,token,Map.of()).getStatusCode().value());
-        var proof=new HashMap<String,Object>();proof.put("email","tenant.admin@demo.test");proof.put("password","Password123");
+        var proof=new HashMap<String,Object>();proof.put("email","samuelweld2018+ta1t1@gmail.com");proof.put("password","Password123");
         assertEquals(401,call(HttpMethod.POST,"/v1/auth/login",proof,null,Map.of()).getStatusCode().value());
         proof.put("mfaCode",recovery.get(0).asText());
         var signedIn=call(HttpMethod.POST,"/v1/auth/login",proof,null,Map.of());assertEquals(200,signedIn.getStatusCode().value(),signedIn.toString());
@@ -270,7 +279,7 @@ class ProductionWorkflowMySqlTest {
         var payload=mapper.convertValue(source,new tools.jackson.core.type.TypeReference<Map<String,Object>>(){});
         String day=LocalDate.now().plusDays(20).toString();
         payload.put("tripType","ROUND_TRIP");payload.put("status","SCHEDULED");
-        payload.put("riderId", jdbc.queryForObject("SELECT id FROM riders WHERE email='rider@demo.test'",Long.class));
+        payload.put("riderId", jdbc.queryForObject("SELECT id FROM riders WHERE email='samuelweld2018+r1t1@gmail.com'",Long.class));
         payload.put("scheduledPickupAt",day+"T12:00:00");payload.put("scheduledDropoffAt",day+"T13:00:00");
         payload.put("returnPickupAt",day+"T15:00:00");payload.put("returnDropoffAt",day+"T16:00:00");
         var created=call(HttpMethod.POST,"/company/rides",payload,token,Map.of());assertEquals(201,created.getStatusCode().value(),created.toString());
@@ -286,8 +295,10 @@ class ProductionWorkflowMySqlTest {
         assertEquals(409,call(HttpMethod.PUT,"/company/rides/"+id,payload,token,Map.of("If-Match",version)).getStatusCode().value());
         assertEquals("SCHEDULED",call(HttpMethod.GET,"/company/rides/"+backId,null,token,Map.of()).getBody().path("data").path("status").asText());
         String driverToken=login("driver"),riderToken=login("rider");
+        long driverId=jdbc.queryForObject("SELECT id FROM drivers WHERE tenant_id=? AND email='samuelweld2018+d1t1@gmail.com'",Long.class,"demo-metro-mobility-000000000001");
+        long vehicleId=jdbc.queryForObject("SELECT id FROM vehicles WHERE tenant_id=? AND vehicle_code='VEH-201'",Long.class,"demo-metro-mobility-000000000001");
         for (long leg : new long[]{id,backId}) {
-            var assigned=call(HttpMethod.POST,"/company/rides/"+leg+"/assign-resources",Map.of("driverId",1,"vehicleId",1),token,Map.of());
+            var assigned=call(HttpMethod.POST,"/company/rides/"+leg+"/assign-resources",Map.of("driverId",driverId,"vehicleId",vehicleId),token,Map.of());
             assertEquals(200,assigned.getStatusCode().value(),assigned.toString());
             var stops=call(HttpMethod.PUT,"/company/rides/"+leg+"/delivery-evidence/stops",Map.of("pickupLatitude",42,"pickupLongitude",-71,"dropoffLatitude",42.01,"dropoffLongitude",-71.01),token,Map.of());
             assertEquals(200,stops.getStatusCode().value(),stops.toString());
@@ -297,7 +308,7 @@ class ProductionWorkflowMySqlTest {
                 assertEquals(400,call(HttpMethod.POST,"/company/rides/"+leg+"/"+action,Map.of(),token,Map.of()).getStatusCode().value());
                 boolean drop=action.equals("dropped-off");
                 // Advance the synthetic receipt interval without weakening the production limiter.
-                jdbc.update("UPDATE driver_location_snapshots SET created_at=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 6 SECOND) WHERE tenant_id=? AND driver_id=1","demo-metro-mobility-000000000001");
+                jdbc.update("UPDATE driver_location_snapshots SET created_at=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 6 SECOND) WHERE tenant_id=? AND driver_id=?","demo-metro-mobility-000000000001",driverId);
                 var gps=call(HttpMethod.POST,"/portal/driver/rides/"+leg+"/location-snapshots",Map.of("latitude",drop?42.01:42.0,"longitude",drop?-71.01:-71.0,"accuracyMeters",5,"capturedAt",java.time.Instant.now().toString()),driverToken,Map.of());
                 assertEquals(200,gps.getStatusCode().value(),gps.toString());
                 var proof=call(HttpMethod.POST,"/portal/driver/rides/"+leg+"/delivery-evidence/milestones",Map.of("milestone",action.toUpperCase().replace('-','_'),"odometerMiles",drop?105:100,"mockedLocation",false),driverToken,Map.of());

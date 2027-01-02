@@ -21,11 +21,12 @@ class TenantBrandingServiceTest {
     final AuditLogService audit = mock(AuditLogService.class);
     final TenantBrandingService service = new TenantBrandingService(current, tenants, settings, compliance, audit);
     Tenant tenant; TenantSettings row;
-    void actor(String role, String tenantId) {
-        when(current.requireCurrentUser()).thenReturn(new AuthenticatedUser(1L, tenantId, "admin@example.com", "Admin", "", "", true, true, false, List.of(new SimpleGrantedAuthority(role))));
+    void actor(String tenantId, String... authorities) {
+        when(current.requireCurrentUser()).thenReturn(new AuthenticatedUser(1L, tenantId, "admin@example.com", "Admin", "", "", true, true, false,
+                Arrays.stream(authorities).map(SimpleGrantedAuthority::new).toList()));
     }
     @BeforeEach void setup() {
-        actor("ROLE_TENANT_ADMIN", "tenant-a");
+        actor("tenant-a", "PERMISSION_COMPANY_SETTINGS_VIEW", "PERMISSION_COMPANY_SETTINGS_UPDATE");
         tenant = new Tenant(); tenant.setId("tenant-a"); tenant.setCompanyName("Acme Transit"); tenant.setStatus(TenantStatus.ACTIVE);
         row = CompanySettingsService.defaultSettings("tenant-a"); row.setCompanyLogoUrl("https://example.com/logo.png");
         when(tenants.lockForDispatch("tenant-a")).thenReturn(Optional.of(tenant));
@@ -45,7 +46,7 @@ class TenantBrandingServiceTest {
     }
     @Test void cannotTargetAnotherTenantOrMutateWithAPassengerRole() {
         assertThrows(ApiException.class, () -> service.apply("tenant-b", "FOREST"));
-        actor("ROLE_RIDER", "tenant-a");
+        actor("tenant-a", "ROLE_RIDER");
         assertThrows(ApiException.class, () -> service.apply("tenant-a", "FOREST"));
         verifyNoInteractions(audit); verify(settings, never()).save(any());
     }
@@ -65,7 +66,7 @@ class TenantBrandingServiceTest {
         verify(settings, never()).save(any());
     }
     @Test void platformAdminCanApplyToASpecificVerifiedTenant() {
-        actor("ROLE_PLATFORM_ADMIN", null);
+        actor(null, "PERMISSION_PLATFORM_TENANT_VIEW", "PERMISSION_PLATFORM_TENANT_UPDATE");
         service.apply("tenant-a", "HARBOR");
         verify(settings).save(row); verify(settings, never()).findById("tenant-b");
     }

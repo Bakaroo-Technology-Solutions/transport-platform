@@ -19,8 +19,11 @@ import { RouteStopCard } from '@components/RouteStopCard';
 import { LoadingState } from '@components/LoadingState';
 import { Spacing, Typography } from '@theme/tokens';
 import { formatDate } from '@utils/formatDate';
+import { useAuth } from '@auth/AuthContext';
 
 export default function DriverRouteDetailPage() {
+  const { hasPermission } = useAuth();
+  const canViewAssignments = hasPermission('DRIVER_PORTAL_ASSIGNMENT_VIEW');
   const styles = useThemedStyles(createStyles);
   const { routeId } = useLocalSearchParams<{ routeId: string }>();
   const router = useRouter();
@@ -29,7 +32,7 @@ export default function DriverRouteDetailPage() {
   const { data: route, isPending: isLoading, isError, error, refetch } = useQuery({
     queryKey: ['driver-route', routeId],
     queryFn: ({ signal }) => driverPortalApi.getRoute(Number(routeId), signal),
-    enabled: validRouteId,
+    enabled: validRouteId && canViewAssignments,
   });
 
   if (!validRouteId) return <RequestError message="This route link is invalid. Open a route from your list." retryLabel="Back to routes" onRetry={() => router.replace("/(driver)/routes")} />;

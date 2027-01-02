@@ -1,6 +1,7 @@
 package com.transportplatform.tms.features.billing.application;
 
 import java.util.*;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,7 +13,7 @@ public class BillingReconciliationService {
     public BillingReconciliationService(BillingAccessService access,JdbcTemplate db) { this.access=access;this.db=db; }
     @Transactional(readOnly=true)
     public Map<String,List<Map<String,Object>>> report() {
-        String tenant=access.requireCompanyTenantId();
+        String tenant=access.requireCompanyTenantId(TransportPermission.PAYMENT_VIEW);
         var result=new LinkedHashMap<String,List<Map<String,Object>>>();
         result.put("invoice_totals",db.queryForList("""
             SELECT i.id AS invoice_id,i.invoice_number,i.subtotal,COALESCE(t.lines_total,0) AS expected_subtotal,i.total_amount,i.balance_due
@@ -75,10 +76,16 @@ public class BillingReconciliationService {
         result.put("payout_allocation_mismatches",db.queryForList("""
             SELECT p.id AS payout_id,p.driver_id,p.amount,COALESCE(SUM(a.amount),0) AS allocated,
               SUM(CASE WHEN a.ledger_id IS NOT NULL AND
-                (e.status<>'APPROVED' OR a.amount>e.amount) THEN 1 ELSE 0 END) AS invalid_allocations
+                (e.status<>'APPROVED' OR ledger_allocations.allocated_amount>e.amount) THEN 1 ELSE 0 END) AS invalid_allocations
             FROM driver_payouts p LEFT JOIN driver_payout_allocations a
               ON a.tenant_id=p.tenant_id AND a.payout_id=p.id
             LEFT JOIN driver_earnings_ledger e ON e.tenant_id=a.tenant_id AND e.id=a.ledger_id
+            LEFT JOIN (
+              SELECT a.tenant_id,a.ledger_id,SUM(a.amount) AS allocated_amount
+              FROM driver_payout_allocations a JOIN driver_payouts active
+                ON active.tenant_id=a.tenant_id AND active.id=a.payout_id AND active.reversed_at IS NULL
+              GROUP BY a.tenant_id,a.ledger_id
+            ) ledger_allocations ON ledger_allocations.tenant_id=a.tenant_id AND ledger_allocations.ledger_id=a.ledger_id
             WHERE p.tenant_id=? AND p.reversed_at IS NULL
             GROUP BY p.id,p.driver_id,p.amount
             HAVING p.amount<>allocated OR invalid_allocations>0 LIMIT 200

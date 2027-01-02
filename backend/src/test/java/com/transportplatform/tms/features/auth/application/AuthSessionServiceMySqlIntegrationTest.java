@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.transportplatform.tms.common.audit.JpaAuditConfig;
 import com.transportplatform.tms.common.exception.ApiException;
 import com.transportplatform.tms.common.security.SecurityProperties;
+import com.transportplatform.tms.common.security.AuthenticatedUser;
 import com.transportplatform.tms.features.auth.domain.AppUser;
 import com.transportplatform.tms.features.auth.domain.AppUserRepository;
 import com.transportplatform.tms.features.auth.domain.AuthRefreshSession;
@@ -152,8 +153,17 @@ class AuthSessionServiceMySqlIntegrationTest {
         application.setEmailVerifiedAt(clock.instant().minusSeconds(60));
         applicationRepository.saveAndFlush(application);
         var audit = org.mockito.Mockito.mock(AuditLogService.class);
+        var transactionalAuthorization = org.mockito.Mockito.mock(
+                com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService.class);
+        org.mockito.Mockito.when(transactionalAuthorization.requirePermission(
+                org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new AuthenticatedUser(1L, null, "platform@example.test", "Platform", "Admin", "",
+                        true, true, false, java.util.List.of()));
         var tenantService = new TenantService(tenantRepository, new TenantMapper(), audit,
-                new TenantResourceProvisioningService(settingsRepository, appUserRepository), authSessionService, org.mockito.Mockito.mock(com.transportplatform.tms.features.subscriptionbilling.application.SubscriptionProvisioningService.class));
+                new TenantResourceProvisioningService(settingsRepository, appUserRepository,
+                        org.mockito.Mockito.mock(com.transportplatform.tms.features.role.application.RbacCatalogBootstrapService.class)),
+                authSessionService, org.mockito.Mockito.mock(com.transportplatform.tms.features.subscriptionbilling.application.SubscriptionProvisioningService.class),
+                transactionalAuthorization);
         var encoder = new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(4);
         var setup = new TenantEmailVerificationService(appUserRepository, applicationRepository, tenantRepository,
                 org.mockito.Mockito.mock(NotificationDispatchService.class), new AuthFlowProperties(), clock,

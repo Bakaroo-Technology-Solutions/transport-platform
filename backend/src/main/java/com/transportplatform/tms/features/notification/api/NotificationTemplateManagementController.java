@@ -32,7 +32,7 @@ public class NotificationTemplateManagementController {
     }
 
     @GetMapping("/company/notification-templates")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_NOTIFICATION_TEMPLATE_VIEW')")
     public ApiResponse<PageResponse<NotificationTemplateSummaryResponse>> searchCompanyTemplates(
             @RequestParam(defaultValue = "") String keyword,
             @RequestParam(required = false) NotificationTemplateStatus status,
@@ -54,13 +54,13 @@ public class NotificationTemplateManagementController {
     }
 
     @GetMapping("/company/notification-templates/{templateId}")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_NOTIFICATION_TEMPLATE_VIEW')")
     public ApiResponse<NotificationTemplateDetailResponse> getCompanyTemplate(@PathVariable Long templateId) {
         return ApiResponse.success(notificationTemplateService.getCompanyTemplate(templateId));
     }
 
     @PostMapping("/company/notification-templates")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_NOTIFICATION_TEMPLATE_CREATE')")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<NotificationTemplateDetailResponse> createCompanyTemplate(
             @Valid @RequestBody NotificationTemplateUpsertRequest request) {
@@ -68,20 +68,20 @@ public class NotificationTemplateManagementController {
     }
 
     @PutMapping("/company/notification-templates/{templateId}")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_NOTIFICATION_TEMPLATE_UPDATE')")
     public ApiResponse<NotificationTemplateDetailResponse> updateCompanyTemplate(@PathVariable Long templateId,
             @Valid @RequestBody NotificationTemplateUpsertRequest request) {
         return ApiResponse.success(notificationTemplateService.updateCompanyTemplate(templateId, request));
     }
 
     @PostMapping("/company/notification-templates/{templateId}/activate")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_NOTIFICATION_TEMPLATE_UPDATE')")
     public ApiResponse<NotificationTemplateDetailResponse> activateCompanyTemplate(@PathVariable Long templateId) {
         return ApiResponse.success(notificationTemplateService.activateCompanyTemplate(templateId));
     }
 
     @PostMapping("/company/notification-templates/{templateId}/deactivate")
-    @PreAuthorize("hasRole('TENANT_ADMIN')")
+    @PreAuthorize("hasAuthority('PERMISSION_NOTIFICATION_TEMPLATE_UPDATE')")
     public ApiResponse<NotificationTemplateDetailResponse> deactivateCompanyTemplate(@PathVariable Long templateId) {
         return ApiResponse.success(notificationTemplateService.deactivateCompanyTemplate(templateId));
     }

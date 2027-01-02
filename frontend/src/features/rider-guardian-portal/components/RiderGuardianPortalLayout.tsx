@@ -23,6 +23,7 @@ import {
   Toolbar,
   Typography,
 } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 import {
   Link as RouterLink,
   Outlet,
@@ -74,6 +75,18 @@ export function RiderGuardianPortalLayout() {
       riderGuardianPortalNavigationItems[0],
     [location.pathname],
   );
+  const mobileNavigationItems = [
+    { path: "/portal/rider", label: "Home" },
+    { path: "/portal/rider/rides", label: "Trips" },
+    { path: "/portal/rider/billing", label: "Billing" },
+    { path: "/portal/rider/notifications", label: "Alerts" },
+    { path: "/portal/rider/profile", label: "Profile" },
+  ];
+  const mobileCurrentPath = currentItem.to === "/portal/rider/rides/history"
+    ? "/portal/rider/rides"
+    : mobileNavigationItems.some((item) => item.path === currentItem.to)
+      ? currentItem.to
+      : false;
 
   useEffect(() => {
     let cancelled = false;
@@ -193,8 +206,7 @@ export function RiderGuardianPortalLayout() {
     <Box
       sx={{
         minHeight: "100vh",
-        background:
-          "radial-gradient(circle at top left, rgba(18, 102, 214, 0.12), transparent 28%), radial-gradient(circle at right, rgba(77, 148, 238, 0.10), transparent 24%), linear-gradient(180deg, #f6f8fc 0%, #edf3fb 48%, #f6f8fc 100%)",
+        background: (theme) => `radial-gradient(circle at top left, ${alpha(theme.palette.primary.main, theme.palette.mode === "dark" ? 0.14 : 0.08)}, transparent 28%), radial-gradient(circle at right, ${alpha(theme.palette.secondary.main, theme.palette.mode === "dark" ? 0.12 : 0.06)}, transparent 24%), linear-gradient(180deg, ${theme.palette.background.default} 0%, ${theme.palette.background.paper} 48%, ${theme.palette.background.default} 100%)`,
         pb: { xs: 9, md: 0 },
       }}
     >
@@ -205,7 +217,7 @@ export function RiderGuardianPortalLayout() {
         sx={{
           borderBottom: "1px solid",
           borderColor: "divider",
-          backgroundColor: "rgba(246, 248, 252, 0.90)",
+          backgroundColor: (theme) => alpha(theme.palette.background.paper, 0.9),
           backdropFilter: "blur(14px)",
         }}
       >
@@ -289,15 +301,15 @@ export function RiderGuardianPortalLayout() {
           zIndex: (theme) => theme.zIndex.appBar,
         }}
       >
-        <BottomNavigation showLabels value={currentItem.to}>
-          {riderGuardianPortalNavigationItems.map((item) => (
+        <BottomNavigation showLabels value={mobileCurrentPath}>
+          {mobileNavigationItems.map((item) => (
             <BottomNavigationAction
-              key={item.to}
+              key={item.path}
               component={RouterLink}
-              to={item.to}
-              value={item.to}
+              to={item.path}
+              value={item.path}
               label={item.label}
-              icon={item.icon}
+              icon={riderGuardianPortalNavigationItems.find((navItem) => navItem.to === item.path)?.icon}
             />
           ))}
         </BottomNavigation>

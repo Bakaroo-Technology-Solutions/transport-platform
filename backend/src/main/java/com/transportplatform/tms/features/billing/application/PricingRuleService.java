@@ -14,6 +14,7 @@ import com.transportplatform.tms.features.billing.domain.PricingRule;
 import com.transportplatform.tms.features.billing.domain.PricingRuleRepository;
 import com.transportplatform.tms.features.billing.domain.PricingRuleStatus;
 import com.transportplatform.tms.features.organization.domain.ServiceType;
+import com.transportplatform.tms.features.role.domain.TransportPermission;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
@@ -60,6 +61,7 @@ public class PricingRuleService {
             int size,
             String sortBy,
             Sort.Direction sortDirection) {
+        billingAccessService.requireCompanyTenantId(TransportPermission.PRICING_RULE_VIEW);
         String tenantId = billingAccessService.requireCompanyTenantId();
         LocalDate today = LocalDate.now(clock);
         var pageable = PageRequest.of(page, size, Sort.by(sortDirection, resolveSortField(sortBy)));
@@ -74,6 +76,7 @@ public class PricingRuleService {
 
     @Transactional(readOnly = true)
     public PricingRuleDetailResponse getCompanyPricingRule(Long pricingRuleId) {
+        billingAccessService.requireCompanyTenantId(TransportPermission.PRICING_RULE_VIEW);
         PricingRule pricingRule = billingAccessService.findPricingRuleForCompanyScope(pricingRuleId);
         return pricingRuleMapper.toDetail(pricingRule,
                 PricingRuleStatusWorkflow.resolveEffectiveStatus(pricingRule, LocalDate.now(clock)));
@@ -81,6 +84,7 @@ public class PricingRuleService {
 
     @Transactional
     public PricingRuleDetailResponse createCompanyPricingRule(PricingRuleUpsertRequest request) {
+        billingAccessService.requireCompanyTenantIdForWrite(TransportPermission.PRICING_RULE_CREATE);
         String tenantId = billingAccessService.requireCompanyTenantId();
         PricingRule pricingRule = new PricingRule();
         pricingRule.setTenantId(tenantId);
@@ -97,6 +101,7 @@ public class PricingRuleService {
 
     @Transactional
     public PricingRuleDetailResponse updateCompanyPricingRule(Long pricingRuleId, PricingRuleUpsertRequest request) {
+        billingAccessService.requireCompanyTenantIdForWrite(TransportPermission.PRICING_RULE_UPDATE);
         PricingRule pricingRule = billingAccessService.findPricingRuleForCompanyScope(pricingRuleId);
         Object oldSnapshot = snapshot(pricingRule);
         pricingRuleMapper.apply(pricingRule, request);
@@ -110,6 +115,7 @@ public class PricingRuleService {
 
     @Transactional
     public PricingRuleDetailResponse activateCompanyPricingRule(Long pricingRuleId) {
+        billingAccessService.requireCompanyTenantIdForWrite(TransportPermission.PRICING_RULE_ACTIVATE);
         PricingRule pricingRule = billingAccessService.findPricingRuleForCompanyScope(pricingRuleId);
         PricingRuleStatusWorkflow.ensureCanActivate(pricingRule, LocalDate.now(clock));
         return updateStatus(pricingRule, PricingRuleStatus.ACTIVE, "ACTIVATED",
@@ -118,6 +124,7 @@ public class PricingRuleService {
 
     @Transactional
     public PricingRuleDetailResponse suspendCompanyPricingRule(Long pricingRuleId) {
+        billingAccessService.requireCompanyTenantIdForWrite(TransportPermission.PRICING_RULE_SUSPEND);
         PricingRule pricingRule = billingAccessService.findPricingRuleForCompanyScope(pricingRuleId);
         PricingRuleStatusWorkflow.ensureCanSuspend(pricingRule, LocalDate.now(clock));
         return updateStatus(pricingRule, PricingRuleStatus.SUSPENDED, "SUSPENDED",
@@ -126,6 +133,7 @@ public class PricingRuleService {
 
     @Transactional
     public PricingRuleDetailResponse deactivateCompanyPricingRule(Long pricingRuleId) {
+        billingAccessService.requireCompanyTenantIdForWrite(TransportPermission.PRICING_RULE_DEACTIVATE);
         PricingRule pricingRule = billingAccessService.findPricingRuleForCompanyScope(pricingRuleId);
         PricingRuleStatusWorkflow.ensureCanDeactivate(pricingRule.getStatus());
         return updateStatus(pricingRule, PricingRuleStatus.INACTIVE, "DEACTIVATED",
