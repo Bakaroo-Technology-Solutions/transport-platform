@@ -5,7 +5,7 @@ import { TenantThemePicker } from './TenantThemePicker';
 import { brandingApi, type TenantThemeState } from '../api/brandingApi';
 vi.mock('../api/brandingApi', () => ({ brandingApi: { get: vi.fn(), apply: vi.fn() } }));
 const state: TenantThemeState = { tenantId: 'tenant-a', companyName: 'Acme Transit', selectedCode: 'DEFAULT', eligible: true, eligibilityMessage: null,
-  themes: [{ code: 'DEFAULT', name: 'Classic Blue', description: 'Default look', primaryColor: '#214e82', secondaryColor: '#12263e', accentColor: '#FF8A00' },
+  themes: [{ code: 'DEFAULT', name: 'Bakaroo Teal', description: 'Default look', primaryColor: '#126E71', secondaryColor: '#0C5258', accentColor: '#E76D2D' },
     { code: 'FOREST', name: 'Forest Green', description: 'Green look', primaryColor: '#276442', secondaryColor: '#173c2b', accentColor: '#8b641c' }] };
 beforeEach(() => { vi.mocked(brandingApi.get).mockResolvedValue(state); vi.mocked(brandingApi.apply).mockResolvedValue({ ...state, selectedCode: 'FOREST' }); });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
@@ -29,7 +29,7 @@ it('keeps apply locked before verification', async () => {
 it('allows explicitly returning a branded tenant to the default', async () => {
   vi.mocked(brandingApi.get).mockResolvedValue({ ...state, selectedCode: 'FOREST' });
   render(<TenantThemePicker />);
-  fireEvent.click(await screen.findByRole('radio', { name: 'Classic Blue' }));
+  fireEvent.click(await screen.findByRole('radio', { name: 'Bakaroo Teal' }));
   fireEvent.click(screen.getByRole('button', { name: 'Apply selected theme' }));
   await waitFor(() => expect(brandingApi.apply).toHaveBeenCalledWith('DEFAULT', undefined));
 });
