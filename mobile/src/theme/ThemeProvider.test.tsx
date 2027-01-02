@@ -79,14 +79,15 @@ it('uses the dark palette when the device is in dark mode', async () => {
   expect(resolvePaperPalette('light')).toEqual(LightColors);
 });
 it('keeps theme text, badges, and action labels readable in both palettes', () => {
-  expect(LightColors.accent).toBe('#E76D2D');
+  expect(LightColors.accent).toBe('#F97316');
+  expect(LightColors.primary).toBe('#B84A00');
   expect(LightColors.success).toBe('#116149');
   expect(LightColors.info).toBe('#004787');
-  expect(DarkColors.accent).toBe('#E97C42');
-  expect(DarkColors.background).toBe('#111a23');
-  expect(DarkColors.surface).toBe('#1b2733');
-  expect(DarkColors.textPrimary).toBe('#edf3f8');
-  expect(DarkColors.textSecondary).toBe('#b1bfcc');
+  expect(DarkColors.accent).toBe('#F97316');
+  expect(DarkColors.background).toBe('#0D1826');
+  expect(DarkColors.surface).toBe('#16263A');
+  expect(DarkColors.textPrimary).toBe('#E8EEF5');
+  expect(DarkColors.textSecondary).toBe('#A9BACD');
   for (const colors of [LightColors, DarkColors]) {
     for (const background of [colors.background, colors.surface, colors.surfaceMuted]) {
       expect(contrastRatio(colors.textPrimary, background)).toBeGreaterThanOrEqual(4.5);
@@ -169,8 +170,8 @@ it('serializes appearance saves and rolls back to the last saved value after con
 it('shows the current page title on signed-in subpages', async () => {
   mockPage = 'rides'; render(<App />);
   await waitForAppearanceLoad();
-  expect(screen.getByRole('header', { name: 'Trips, Blue Harbor Mobility' })).toBeTruthy();
-  expect(screen.getByText('Trips')).toBeTruthy();
+  expect(screen.getByRole('header', { name: 'My trips, Blue Harbor Mobility' })).toBeTruthy();
+  expect(screen.getByText('My trips')).toBeTruthy();
 });
 it('keeps the Bakaroo logo on the login frame', async () => {
   render(<ThemeProvider><AuthFrame loginLayout title="Welcome back" description="Sign in"><Text>Login fields</Text></AuthFrame><AppearanceLoadedProbe /></ThemeProvider>);

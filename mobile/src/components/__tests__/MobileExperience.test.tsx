@@ -62,8 +62,8 @@ it('keeps pagination actions short and prevents moving beyond page bounds', () =
 });
 it('shows actual driver summary fields instead of estimated miles or completion counts', () => {
   render(<DriverDashboard />);
-  fireEvent.press(screen.getByRole('button', { name: 'Today’s summary' }));
   expect(screen.getByText('7')).toBeTruthy(); expect(screen.getByText('Assigned trips')).toBeTruthy();
+  expect(screen.getByText('Next pickup')).toBeTruthy();
   expect(screen.queryByText(/miles|completed trips/i)).toBeNull();
   expect(screen.getByText('No upcoming assignments')).toBeTruthy();
 });

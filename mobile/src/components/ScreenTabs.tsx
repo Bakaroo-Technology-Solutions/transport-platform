@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
-import { Radius, Spacing, Typography } from '@theme/tokens';
+import { Spacing, Typography } from '@theme/tokens';
 
 export function ScreenTabs<T extends string>({ options, value, onChange }: {
   options: readonly { label: string; value: T }[]; value: T; onChange: (value: T) => void;
@@ -17,11 +17,11 @@ export function ScreenTabs<T extends string>({ options, value, onChange }: {
   </View>;
 }
 const createStyles = (colors: BrandColors) => StyleSheet.create({
-  tabs: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  tab: { flexGrow: 1, flexBasis: 88, minHeight: 48, padding: Spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  tabs: { flexDirection: 'row', flexWrap: 'nowrap', gap: 3, padding: 3, borderRadius: 11, backgroundColor: colors.surfaceMuted },
+  tab: { flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: Spacing.xs, paddingVertical: Spacing.sm, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
   stacked: { flexBasis: '100%' },
-  selected: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+  selected: { backgroundColor: colors.surface },
   label: { fontFamily: Typography.fontBodyMedium, fontSize: Typography.sizeMd, color: colors.textSecondary, textAlign: 'center' },
-  selectedLabel: { color: colors.primary },
+  selectedLabel: { color: colors.primaryDark },
   pressed: { opacity: 0.75 },
 });

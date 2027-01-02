@@ -5,6 +5,10 @@ on:
     paths: ['mobile/**', '.github/workflows/mobile-native.yml']
 permissions:
   contents: read
+
+concurrency:
+  group: mobile-native-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -38,13 +42,14 @@ jobs:
           keyAlias=ci-build-test
           keyPassword=temporary-build-test
           EOF
-      - name: Compile release native code and JavaScript (artifact is not published)
+      - name: Compile Android App Bundle for Play Store compatibility
         env:
           EXPO_PUBLIC_API_BASE_URL: https://example.invalid/api
         run: |
-          cd android && ./gradlew :app:assembleRelease --no-daemon
+          cd android && ./gradlew :app:bundleRelease --no-daemon
           cd ..
-          node scripts/sync-android-hardware-features.cjs --check android/app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml
+          test -s android/app/build/outputs/bundle/release/app-release.aab
+          node scripts/sync-android-hardware-features.cjs --check android/app/build/intermediates/bundle_manifest/release/processApplicationManifestReleaseForBundle/AndroidManifest.xml
   ios:
     runs-on: macos-latest
     timeout-minutes: 45

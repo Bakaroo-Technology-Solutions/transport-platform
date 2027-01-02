@@ -10,7 +10,7 @@ class TenantThemeContrastTest {
         }
     }
     @Test void defaultThemeUsesTheBakarooOrangeAccent() {
-        assertEquals("#E76D2D", TenantThemePreset.ALL.getFirst().accentColor());
+        assertEquals("#F97316", TenantThemePreset.ALL.getFirst().accentColor());
     }
     private double contrastWithWhite(String hex) {
         double[] weights = {.2126, .7152, .0722}; double luminance = 0;

@@ -1,6 +1,6 @@
 import React, { useCallback } from 'react';
 import { View, ViewStyle, useWindowDimensions } from 'react-native';
-import { Density, Radius, Shadow, Spacing } from '@theme/tokens';
+import { Density, Shadow, Spacing } from '@theme/tokens';
 import { useThemedStyles } from '@theme/ThemeProvider';
 
 interface AppCardProps {
@@ -15,7 +15,7 @@ export function AppCard({ children, style, noBorder, density = 'comfortable', va
   const styles = useThemedStyles(useCallback(colors => ({
     card: {
       backgroundColor: colors.surface,
-      borderRadius: Radius.xl,
+      borderRadius: 14,
       borderWidth: 1,
       borderColor: colors.border,
       ...Shadow.card,
@@ -45,7 +45,7 @@ export function AppCard({ children, style, noBorder, density = 'comfortable', va
     <View
       style={[
         styles.card,
-        { padding: adaptivePadding, borderRadius: Radius.xl },
+      { padding: adaptivePadding, borderRadius: 14 },
         variant === 'subtle' && styles.subtle,
         noBorder && styles.noBorder,
         style,

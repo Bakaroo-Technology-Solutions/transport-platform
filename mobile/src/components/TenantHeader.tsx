@@ -3,7 +3,6 @@ import { useThemedStyles } from '@theme/ThemeProvider';
 import type { BrandColors } from '@theme/branding';
 import React from 'react';
 import { View, Image, Text, StyleSheet } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTenantIdentity } from '@hooks/useTenantIdentity';
 import { Spacing, Radius, Typography } from '@theme/tokens';
 
@@ -11,9 +10,10 @@ interface Props {
   tenantId: string | null | undefined;
   variant?: 'inline' | 'appHeader';
   pageTitle?: string;
+  inverse?: boolean;
 }
 
-export function TenantHeader({ tenantId, variant = 'inline', pageTitle }: Props) {
+export function TenantHeader({ tenantId, variant = 'inline', pageTitle, inverse = false }: Props) {
   const styles = useThemedStyles(createStyles);
   const colors = useBrandingColors();
 
@@ -26,10 +26,8 @@ export function TenantHeader({ tenantId, variant = 'inline', pageTitle }: Props)
     const businessName = name?.trim() || (tenantId ? 'Your transport provider' : 'Provider not assigned');
     const headerTitle = pageTitle ?? businessName;
     return <View style={[styles.appHeader, pageTitle ? styles.pageHeader : null]} accessible accessibilityRole="header" accessibilityLabel={pageTitle ? `${headerTitle}, ${businessName}` : headerTitle}>
-      {logo ? <Image accessible={false} source={{ uri: logo }} style={styles.appHeaderLogo} resizeMode="contain" /> : <View style={[styles.appHeaderLogo, styles.appHeaderLogoFallback, { backgroundColor: colors.primarySoft }]}><MaterialCommunityIcons accessible={false} name="domain" size={17} color={colors.primary} /></View>}
       <View style={styles.appHeaderText}>
-        <Text style={[styles.businessName, pageTitle ? styles.pageTitle : null]} numberOfLines={1} ellipsizeMode="tail">{headerTitle}</Text>
-        {pageTitle ? <Text style={styles.providerCaption} numberOfLines={1} ellipsizeMode="tail">{businessName}</Text> : null}
+        {pageTitle ? <><Text style={[styles.providerCaption, inverse && styles.inverseCaption]} numberOfLines={1} ellipsizeMode="tail">{businessName}</Text><Text style={[styles.businessName, styles.pageTitle, inverse && styles.inverseTitle]} numberOfLines={1} ellipsizeMode="tail">{pageTitle}</Text></> : <Text style={[styles.businessName, inverse && styles.inverseTitle]} numberOfLines={1} ellipsizeMode="tail">{headerTitle}</Text>}
       </View>
     </View>;
   }
@@ -61,14 +59,14 @@ export function TenantHeader({ tenantId, variant = 'inline', pageTitle }: Props)
 }
 
 const createStyles = (colors: BrandColors) => StyleSheet.create({
-  appHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', width: '100%', minHeight: 46, gap: Spacing.sm },
+  appHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', width: '100%', minHeight: 46 },
   pageHeader: { justifyContent: 'flex-start' },
-  appHeaderLogo: { width: 30, height: 30, borderRadius: Radius.md, backgroundColor: colors.surface, flexShrink: 0 },
-  appHeaderLogoFallback: { alignItems: 'center', justifyContent: 'center' },
-  appHeaderText: { minWidth: 0, flexShrink: 1, alignItems: 'center' },
-  businessName: { fontFamily: Typography.fontHeading, fontSize: 18, lineHeight: 22, color: colors.textPrimary, textAlign: 'center' },
-  pageTitle: { textAlign: 'left', fontSize: 20, lineHeight: 23 },
-  providerCaption: { alignSelf: 'flex-start', fontFamily: Typography.fontBody, fontSize: Typography.sizeXs, lineHeight: 15, color: colors.textSecondary },
+  appHeaderText: { minWidth: 0, flexShrink: 1, alignItems: 'flex-start' },
+  businessName: { fontFamily: Typography.fontHeading, fontSize: 14, lineHeight: 19, color: colors.textPrimary, textAlign: 'left' },
+  pageTitle: { textAlign: 'left', fontSize: 20, lineHeight: 24 },
+  providerCaption: { alignSelf: 'flex-start', fontFamily: Typography.fontBodyBold, fontSize: 10, lineHeight: 14, letterSpacing: 1.2, textTransform: 'uppercase', color: colors.primary },
+  inverseTitle: { color: colors.textInverse },
+  inverseCaption: { color: '#F5A25C' },
   container: {
     marginTop: Spacing.sm,
     flexDirection: 'row',

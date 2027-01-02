@@ -17,7 +17,7 @@ export function useRoleTabOptions(): ComponentProps<typeof Tabs>['screenOptions'
     tabBarHideOnKeyboard: true,
     tabBarAllowFontScaling: true,
     tabBarActiveTintColor: colors.primary,
-    tabBarActiveBackgroundColor: colors.successSoft,
+    tabBarActiveBackgroundColor: colors.primarySoft,
     tabBarItemStyle: { borderRadius: Radius.md, marginHorizontal: 3, minHeight: 48 },
     tabBarInactiveTintColor: colors.textSecondary,
     tabBarStyle: {

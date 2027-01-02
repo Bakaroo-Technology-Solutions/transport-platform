@@ -50,7 +50,7 @@ Use `mobile/` as the shipping React Native application. Do not substitute the ne
 | Serialization | Workflow concurrency plus host activation lock | Releases queue; an in-flight release is not cancelled |
 | Frontend activation and failure restoration | Existing activation and deployment scripts | Switches release symlink; verifies both sites; attempts previous-root restoration |
 | Backend offline maintenance and readiness | Existing activation script | Stops the backend, runs maintenance, then checks startup; this is not a zero-downtime release |
-| Native Android and iOS compilation | `.github/workflows/mobile-native.yml` | Android uses an ephemeral test key; iOS targets a simulator; neither is a store artifact |
+| Native Android and iOS compilation | `.github/workflows/mobile-native.yml` | Android compiles an App Bundle with an ephemeral test key for Play Store build compatibility; iOS targets a simulator; neither build is uploaded or published |
 | Signed Android store bundle | `playstoreBuild.sh <build-number>` | Builds an AAB and checksum; does not upload or publish it |
 | iOS App Store archive and submission | No dedicated store release workflow checked in | Requires a distribution build and submission process |
 | Staging promotion, backup gates, mobile store upload, unified release record | Not integrated into one workflow | Implement the coordinator described in section 12 before treating a full release as unattended |

@@ -1,9 +1,9 @@
 import { alpha, createTheme, darken, getContrastRatio, lighten } from '@mui/material/styles';
 
 type Branding = { primaryColor?: string | null; secondaryColor?: string | null; accentColor?: string | null };
-const DEFAULT_PRIMARY = '#126E71';
-const DEFAULT_SECONDARY = '#0C5258';
-const DEFAULT_ACCENT = '#E76D2D';
+const DEFAULT_PRIMARY = '#B84A00';
+const DEFAULT_SECONDARY = '#0F2A4A';
+const DEFAULT_ACCENT = '#F97316';
 
 function readableColor(color: string, background: string, darkMode: boolean) {
   let candidate = color;
@@ -43,32 +43,32 @@ export function createAppTheme(
   const rawPrimary = publicSite ? '#FF8A00' : resolved?.primaryColor || DEFAULT_PRIMARY;
   const rawSecondary = publicSite ? '#12263e' : resolved?.secondaryColor || DEFAULT_SECONDARY;
   const rawAccent = publicSite ? '#FF8A00' : resolved?.accentColor || DEFAULT_ACCENT;
-  const backgroundDefault = darkMode ? '#111a23' : publicSite ? '#faf9f6' : '#F6F8F7';
-  const backgroundPaper = darkMode ? '#1b2733' : '#fff';
+  const backgroundDefault = darkMode ? '#0D1826' : publicSite ? '#faf9f6' : '#F5F7FA';
+  const backgroundPaper = darkMode ? '#16263A' : '#fff';
   const primary = readableColor(rawPrimary, backgroundPaper, darkMode);
   const secondary = readableColor(rawSecondary, backgroundPaper, darkMode);
   const accent = readableColor(rawAccent, backgroundPaper, darkMode);
-  const textPrimary = darkMode ? '#edf3f8' : '#18343C';
-  const textSecondary = darkMode ? '#b1bfcc' : '#62757C';
-  const divider = darkMode ? '#354452' : '#DFE8E5';
-  const subtleBackground = darkMode ? '#202e3a' : '#F2FAF7';
-  const hoverBackground = darkMode ? '#243340' : '#F7FBF9';
-  const controlBorder = darkMode ? '#506171' : '#DFE8E5';
+  const textPrimary = darkMode ? '#E8EEF5' : '#16283C';
+  const textSecondary = darkMode ? '#A9BACD' : '#5B6B7D';
+  const divider = darkMode ? '#263A52' : '#DCE3EB';
+  const subtleBackground = darkMode ? '#14273D' : '#EEF1F5';
+  const hoverBackground = darkMode ? '#24364D' : '#F7F9FC';
+  const controlBorder = darkMode ? '#3A526E' : '#E1E7EF';
   return createTheme({
     palette: {
       mode: darkMode ? 'dark' : 'light',
-      primary: { main: primary, dark: darkMode ? primary : darken(primary, .22), light: darkMode ? darken(primary, .72) : lighten(primary, .85), contrastText: contrastText(primary) },
+      primary: { main: primary, dark: darkMode ? primary : darken(primary, .22), light: darkMode ? darken(primary, .76) : lighten(primary, .92), contrastText: contrastText(primary) },
       secondary: { main: secondary, dark: rawSecondary, light: lighten(rawSecondary, .90), contrastText: contrastText(secondary) },
       background: { default: backgroundDefault, paper: backgroundPaper },
       text: { primary: textPrimary, secondary: textSecondary },
       divider,
-      success: { main: darkMode ? '#7fdbb7' : '#116149', contrastText: darkMode ? '#111a23' : '#fff' },
-      warning: { main: darkMode ? '#ffd180' : '#755200', contrastText: darkMode ? '#111a23' : '#fff' },
-      error: { main: darkMode ? '#ffb4ab' : '#b42318', contrastText: darkMode ? '#111a23' : '#fff' },
-      info: { main: darkMode ? '#90caf9' : '#004787', contrastText: darkMode ? '#111a23' : '#fff' },
+      success: { main: darkMode ? '#8FE3C0' : '#116149', light: darkMode ? '#173D31' : '#E0F2EA', dark: darkMode ? '#8FE3C0' : '#116149', contrastText: darkMode ? '#071a23' : '#fff' },
+      warning: { main: darkMode ? '#FFC79A' : publicSite ? '#755200' : '#9A4A08', light: darkMode ? '#4A2C12' : '#FDEBDD', dark: darkMode ? '#FFC79A' : publicSite ? '#755200' : '#6B3A08', contrastText: darkMode ? '#071a23' : '#fff' },
+      error: { main: darkMode ? '#ffb4ab' : publicSite ? '#b42318' : '#9C2B1B', light: darkMode ? '#482A2E' : '#FCE8DC', dark: darkMode ? '#ffb4ab' : publicSite ? '#b42318' : '#7D1F14', contrastText: darkMode ? '#071a23' : '#fff' },
+      info: { main: darkMode ? '#90caf9' : publicSite ? '#004787' : '#0F2A4A', light: darkMode ? '#1E3A5C' : '#E3ECF7', dark: darkMode ? '#90caf9' : publicSite ? '#004787' : '#0F2A4A', contrastText: darkMode ? '#071a23' : '#fff' },
     },
     spacing: 8,
-    shape: { borderRadius: publicSite ? 10 : 13 },
+      shape: { borderRadius: publicSite ? 10 : 14 },
     typography: {
       fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
       fontSize: 14,
@@ -114,10 +114,10 @@ export function createAppTheme(
       } },
       MuiTablePagination: { styleOverrides: { toolbar: { flexWrap: 'wrap', justifyContent: 'flex-end', paddingLeft: 16 }, spacer: { display: 'none' }, actions: { marginLeft: 8 } } },
       MuiTableRow: { styleOverrides: { root: { '&:last-child td': { borderBottom: 0 }, '&:hover': { backgroundColor: hoverBackground } } } },
-      MuiDialog: { styleOverrides: { paper: { borderRadius: publicSite ? 14 : 19, boxShadow: darkMode ? '0 24px 90px #00000066' : '0 24px 90px #0C52581C' } } },
+      MuiDialog: { styleOverrides: { paper: { borderRadius: publicSite ? 14 : 14, boxShadow: darkMode ? '0 24px 90px #00000066' : '0 24px 90px #0F2A4A1C' } } },
       MuiDialogTitle: { styleOverrides: { root: { padding: '22px 24px', fontSize: '1.1rem', borderBottom: `1px solid ${divider}` } } },
       MuiDialogActions: { styleOverrides: { root: { padding: '16px 24px', borderTop: `1px solid ${divider}` } } },
-      MuiMenu: { styleOverrides: { paper: { border: `1px solid ${divider}`, boxShadow: darkMode ? '0 12px 40px #00000040' : '0 12px 40px #0C525814', borderRadius: publicSite ? 10 : 13, marginTop: 8 } } },
+      MuiMenu: { styleOverrides: { paper: { border: `1px solid ${divider}`, boxShadow: darkMode ? '0 12px 40px #00000040' : '0 12px 40px #0F2A4A14', borderRadius: publicSite ? 10 : 14, marginTop: 8 } } },
       MuiMenuItem: { styleOverrides: { root: { fontSize: '.85rem', minHeight: 44 } } },
       MuiAlert: { styleOverrides: { root: { borderRadius: publicSite ? 8 : 16 } } },
       MuiTabs: { styleOverrides: { indicator: { height: 3, borderRadius: 3 } } },

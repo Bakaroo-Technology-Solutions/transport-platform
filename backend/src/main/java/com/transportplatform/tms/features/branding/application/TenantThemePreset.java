@@ -7,7 +7,7 @@ import com.transportplatform.tms.features.settings.domain.TenantSettings;
 public record TenantThemePreset(String code, String name, String description,
         String primaryColor, String secondaryColor, String accentColor) {
     public static final List<TenantThemePreset> ALL = List.of(
-        new TenantThemePreset("DEFAULT", "Bakaroo Teal", "The shared Bakaroo app style: clear teal navigation, calm white surfaces, and a warm orange accent.", "#126E71", "#0C5258", "#E76D2D"),
+        new TenantThemePreset("DEFAULT", "Bakaroo Navy", "The shared Bakaroo app style: clear navy navigation, calm white surfaces, and a warm orange accent.", "#B84A00", "#0F2A4A", "#F97316"),
         new TenantThemePreset("HARBOR", "Harbor Teal", "Calm teal navigation with warm copper accents.", "#006b68", "#103c40", "#b66324"),
         new TenantThemePreset("FOREST", "Forest Green", "Grounded greens with a warm gold accent.", "#276442", "#173c2b", "#8b641c"),
         new TenantThemePreset("INDIGO", "Indigo", "Confident violet-blue with a terracotta accent.", "#5341a1", "#2d2354", "#a84e32"),

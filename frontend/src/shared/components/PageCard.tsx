@@ -36,7 +36,7 @@ export function PageCard({ children, sx, variant = "default" }: PageCardProps) {
         px: spacingTokens.pageCardX,
         py: spacingTokens.pageCardY,
         backgroundColor: "background.paper",
-        borderRadius: 1.5,
+      borderRadius: '14px',
         ...variantSx[variant],
         ...customSx,
       }}

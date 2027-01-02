@@ -10,12 +10,12 @@ it('keeps public-site branding independent and resets to the platform palette', 
   const publicTheme = createAppTheme({ primaryColor: '#276442' }, 'public');
   expect(publicTheme.palette.primary.main).not.toBe('#276442');
   expect(getContrastRatio(publicTheme.palette.primary.main, publicTheme.palette.background.paper)).toBeGreaterThanOrEqual(4.5);
-  expect(createAppTheme(null).palette.primary.main).toBe('#126E71');
+  expect(createAppTheme(null).palette.primary.main).toBe('#B84A00');
 });
 
 it('sanitizes invalid tenant colors and resets them to the default palette', () => {
   const theme = createAppTheme({ primaryColor: 'invalid', secondaryColor: '#123456', accentColor: '#ff00ff' });
-  expect(theme.palette.primary.main).toBe('#126E71');
+  expect(theme.palette.primary.main).toBe('#B84A00');
   expect(theme.palette.secondary.main).toBe('#123456');
   expect(theme.palette.primary.light).not.toBe('#000000');
 });
@@ -42,11 +42,19 @@ it('keeps text, semantic states, and branded controls readable in light and dark
   }
 });
 
-it('uses orange as the public brand color while retaining the admin primary', () => {
-  expect(createAppTheme().palette.primary.main).toBe('#126E71');
+it('uses orange as the public brand color while retaining the admin palette', () => {
+  expect(createAppTheme().palette.primary.main).toBe('#B84A00');
   const publicTheme = createAppTheme(undefined, 'public');
   expect(publicTheme.palette.primary.main).not.toBe('#FF8A00');
   expect(getContrastRatio(publicTheme.palette.primary.main, publicTheme.palette.background.paper)).toBeGreaterThanOrEqual(4.5);
+});
+
+it('uses the shared mobile palette and surfaces for admin workspaces', () => {
+  const theme = createAppTheme();
+  expect(theme.palette.secondary.main).toBe('#0F2A4A');
+  expect(theme.palette.background.default).toBe('#F5F7FA');
+  expect(theme.palette.background.paper).toBe('#fff');
+  expect(theme.shape.borderRadius).toBe(14);
 });
 
 it('keeps low-contrast tenant brand colors readable against the selected theme', () => {

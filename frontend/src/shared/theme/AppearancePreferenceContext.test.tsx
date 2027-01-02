@@ -87,6 +87,6 @@ describe("appearance preferences", () => {
 
     expect(theme.palette.mode).toBe("dark");
     expect(theme.palette.background.default).not.toBe("#faf9f6");
-    expect(theme.palette.text.primary).toBe("#edf3f8");
+    expect(theme.palette.text.primary).toBe("#E8EEF5");
   });
 });

@@ -21,7 +21,7 @@ export function DataTableShell({
   children,
 }: PropsWithChildren<DataTableShellProps>) {
   return (
-    <PageCard variant="elevated" sx={{ p: 0, overflow: "hidden", borderRadius: 3 }}>
+    <PageCard variant="elevated" sx={{ p: 0, overflow: "hidden", borderRadius: "14px" }}>
       {loading ? (
         <LoadingState />
       ) : empty ? (

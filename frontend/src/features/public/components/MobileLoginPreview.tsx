@@ -9,7 +9,7 @@ export function MobileLoginPreview() {
       '&::after': { content: '""', position: 'absolute', top: 18, left: '37%', width: '26%', height: 21, bgcolor: '#080b0f', borderRadius: 20 } }}>
       <Box component="img" src="/images/platform/mobile-login-640.webp"
         alt="Bakaroo mobile app login screen on an iPhone, with email, password, authenticator code, and sign-in controls."
-        width={640} height={1391} loading="eager" fetchPriority="high" decoding="async"
+        width={640} height={1391} loading="eager" {...{ fetchpriority: 'high' }} decoding="async"
         sx={{ display: 'block', width: '100%', height: 'auto', borderRadius: '35px' }} />
     </Box>
     <Typography component="figcaption" sx={{ color: 'text.secondary', fontSize: '.75rem', textAlign: 'center' }}>Your transport, connected.</Typography>

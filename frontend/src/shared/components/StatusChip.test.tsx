@@ -22,7 +22,8 @@ it("uses each theme's accessible status foreground", () => {
 
     const chip = screen.getByText("Active").closest(".MuiChip-root");
     expect(chip).not.toBeNull();
-    expect(getComputedStyle(chip as HTMLElement).color).toBe(rgb(theme.palette.success.contrastText));
+    expect(getComputedStyle(chip as HTMLElement).color).toBe(rgb(theme.palette.success.dark));
+    expect(getComputedStyle(chip as HTMLElement).backgroundColor).toBe(rgb(theme.palette.success.light));
     unmount();
   }
 });

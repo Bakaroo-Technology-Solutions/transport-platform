@@ -56,8 +56,8 @@ export function PassengerTripHomeScreen({ role }: { role: 'rider' | 'guardian' }
   const refresh = usePullToRefresh(() => Promise.allSettled([active.refetch(), trips.refetch()]));
   return <ScrollView style={styles.screen} contentContainerStyle={styles.content}
     refreshControl={<RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.onRefresh} />}>
-    <DashboardHeader name={session?.identity.firstName?.trim() || ''} />
-    {canViewTrips ? <SectionHeader title="Active rides" /> : null}
+    <DashboardHeader name={session?.identity.firstName?.trim() || ''} subtitle={role === 'guardian' ? 'Trips for riders you are authorized for' : 'Your scheduled trips'} />
+    {canViewTrips ? <SectionHeader title={role === 'guardian' ? 'Active rides' : 'Your next trip'} /> : null}
     {canViewTrips ? <>
     {active.isError && active.data ? <Text accessibilityRole="alert" style={styles.body}>Live updates unavailable. Pull down to retry.</Text> : null}
     {active.isPending ? <AppCard style={styles.activePlaceholder}><Text accessibilityLiveRegion="polite" style={styles.body}>Loading active rides…</Text></AppCard> : active.isError && !active.data ?

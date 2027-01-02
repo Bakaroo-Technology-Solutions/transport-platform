@@ -14,7 +14,7 @@ export function PlatformImage({ name, priority = false, caption }: {
       srcSet={[640, 960, 1600].map(width => `/images/platform/${name}-${width}.webp ${width}w`).join(', ')}
       sizes="(max-width: 700px) calc(100vw - 40px), (max-width: 1000px) 92vw, 1200px"
       width={image.width} height={image.height} alt={image.alt}
-      loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} decoding="async"
+      loading={priority ? 'eager' : 'lazy'} {...{ fetchpriority: priority ? 'high' : 'auto' }} decoding="async"
       sx={{ display: 'block', width: '100%', height: 'auto', borderRadius: { xs: 1.5, md: 3 }, border: '1px solid #dde3e9' }} />
     <Typography component="figcaption" sx={{ mt: 1.5, color: 'inherit', opacity: .72, fontSize: '.75rem', lineHeight: 1.6 }}>
       {caption ?? 'Product illustration with sample data.'}

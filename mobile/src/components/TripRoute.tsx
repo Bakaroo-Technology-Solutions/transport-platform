@@ -9,7 +9,7 @@ export function TripRoute({ pickup, dropoff }: { pickup?: string | null; dropoff
   const colors = useBrandingColors();
   const styles = useThemedStyles(createStyles);
   return <View style={styles.route}>
-    {([{ label: 'Pickup', address: pickup, icon: 'circle-outline', color: colors.primary },
+    {([{ label: 'Pickup', address: pickup, icon: 'circle-outline', color: colors.secondaryDark },
       { label: 'Drop-off', address: dropoff, icon: 'map-marker-outline', color: colors.accentForeground }] as const).map((stop, index) =>
       <View key={stop.label} style={styles.stop}>
         <View style={styles.rail} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
