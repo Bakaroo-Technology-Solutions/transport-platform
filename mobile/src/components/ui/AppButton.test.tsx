@@ -13,10 +13,10 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 const filledVariants = ['primary', 'secondary', 'destructive'] as const;
-const foreground = (colors: typeof DarkColors, variant: typeof filledVariants[number]) => variant === 'primary' ? colors.onAccent : variant === 'secondary' ? colors.onSecondary : colors.onError;
+const foreground = (colors: typeof DarkColors, variant: typeof filledVariants[number]) => variant === 'primary' ? colors.onPrimary : variant === 'secondary' ? colors.onSecondary : colors.onError;
 
 describe('AppButton filled variants', () => {
-  it.each(filledVariants)('uses the semantic dark foreground for %s content', variant => {
+  it.each(filledVariants)('uses the accessible dark foreground for %s content', variant => {
     const view = render(
       <BrandingColorsContext.Provider value={DarkColors}>
         <AppButton label="Continue" onPress={jest.fn()} variant={variant} leftIcon="check" rightIcon="arrow-right" />
@@ -30,7 +30,7 @@ describe('AppButton filled variants', () => {
     ]);
   });
 
-  it.each(filledVariants)('uses the semantic light foreground for %s content', variant => {
+  it.each(filledVariants)('uses the accessible light foreground for %s content', variant => {
     const view = render(
       <BrandingColorsContext.Provider value={LightColors}>
         <AppButton label="Continue" onPress={jest.fn()} variant={variant} leftIcon="check" rightIcon="arrow-right" />

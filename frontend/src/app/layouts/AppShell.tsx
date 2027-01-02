@@ -50,7 +50,7 @@ import { useRuntimeCapabilities } from "../../features/runtime/context/RuntimeCa
 import { BrandMark } from "../../shared/components/BrandMark";
 import { AppErrorBoundary } from "../../shared/components/AppErrorBoundary";
 import { LoadingState } from "../../shared/components/LoadingState";
-import { layoutTokens, shadowTokens, spacingTokens } from "../../shared/theme/tokens";
+import { layoutTokens, shadowTokens, spacingTokens, surfaceTokens } from "../../shared/theme/tokens";
 
 const drawerWidth = layoutTokens.drawerWidth;
 
@@ -69,14 +69,14 @@ function getInitials(label: string) {
 
 export function AppShell() {
   const sidebar = {
-    background: "#14283f",
+    background: surfaceTokens.shellSidebarBase,
     text: "#ffffff",
-    muted: "#ffffff",
-    border: "rgba(255,255,255,.14)",
-    card: "rgba(255,255,255,.06)",
-    selected: "rgba(255,255,255,.14)",
-    selectedHover: "rgba(255,255,255,.20)",
-    hover: "rgba(255,255,255,.09)",
+    muted: "rgba(255,255,255,.78)",
+    border: surfaceTokens.shellCardBorder,
+    card: surfaceTokens.shellCardBg,
+    selected: surfaceTokens.shellSelectedBg,
+    selectedHover: surfaceTokens.shellSelectedBgHover,
+    hover: surfaceTokens.shellHoverBg,
   };
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notificationAnchorEl, setNotificationAnchorEl] =
@@ -202,7 +202,7 @@ export function AppShell() {
                       aria-current={selected ? "page" : undefined}
                       sx={{
                         mb: 0.4,
-                        minHeight: 42,
+                        minHeight: 46,
                         py: 0.75,
                         px: 1.4,
                         color: sidebar.text,

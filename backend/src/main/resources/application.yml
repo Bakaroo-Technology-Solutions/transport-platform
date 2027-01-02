@@ -74,8 +74,8 @@ app:
       email-enabled: ${APP_BOOTSTRAP_PLATFORM_ADMIN_EMAIL_ENABLED:false}
       emails: ${APP_BOOTSTRAP_PLATFORM_ADMIN_EMAILS:}
       enabled: ${APP_BOOTSTRAP_PLATFORM_ADMIN_ENABLED:false}
-      email: ${APP_BOOTSTRAP_PLATFORM_ADMIN_EMAIL:samuelweld2018@gmail.com}
-      password: ${APP_BOOTSTRAP_PLATFORM_ADMIN_PASSWORD:Password123}
+      email: ${APP_BOOTSTRAP_PLATFORM_ADMIN_EMAIL:}
+      password: ${APP_BOOTSTRAP_PLATFORM_ADMIN_PASSWORD:}
   security:
     mfa-encryption-key: ${APP_SECURITY_MFA_ENCRYPTION_KEY:}
     api-docs-enabled: false

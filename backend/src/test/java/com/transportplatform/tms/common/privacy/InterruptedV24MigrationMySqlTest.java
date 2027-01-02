@@ -41,10 +41,17 @@ class InterruptedV24MigrationMySqlTest {
                       .getBytes(StandardCharsets.UTF_8)),
               StandardCharsets.UTF_8));
     }
+    long driverId =
+        db.queryForObject(
+            "SELECT id FROM drivers WHERE tenant_id=? ORDER BY id LIMIT 1",
+            Long.class,
+            "demo-metro-mobility-000000000001");
     db.update(
         "INSERT INTO"
             + " driver_earnings_ledger(tenant_id,driver_id,ride_id,entry_type,status,amount,currency,created_by,updated_by,updated_at)"
-            + " VALUES('demo-metro-mobility-000000000001',1,1,'EARNED','EARNED',25,'USD','fixture','fixture',NOW())");
+            + " VALUES(?,?,1,'EARNED','EARNED',25,'USD','fixture','fixture',NOW())",
+        "demo-metro-mobility-000000000001",
+        driverId);
     migration("23").migrate();
     // A legacy schema retained unicode_ci while new connections/database defaults became
     // 0900_ai_ci.
@@ -77,7 +84,7 @@ class InterruptedV24MigrationMySqlTest {
           .isEqualTo(1);
       PrivacyMaintenanceCommand.resumeFailedV24(
           MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword());
-      migration(null).migrate();
+      migration("24").migrate();
       assertThat(
               db.queryForObject(
                   "SELECT COUNT(*) FROM flyway_schema_history WHERE version='24' AND success=TRUE",

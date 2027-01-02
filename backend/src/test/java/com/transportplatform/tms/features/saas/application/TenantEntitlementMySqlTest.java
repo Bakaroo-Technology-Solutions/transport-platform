@@ -50,6 +50,7 @@ class TenantEntitlementMySqlTest {
     @Autowired PlatformTransactionManager manager;
     @MockitoBean com.transportplatform.tms.features.auth.application.AuthSessionService sessions;
     @MockitoBean com.transportplatform.tms.features.audit.application.AuditLogService audit;
+    @MockitoBean com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService transactionalAuthorization;
     String tenant; long plan,subscription;
     @BeforeEach void setup() {
         clock.value=Instant.parse("2030-01-15T12:00:00Z");
@@ -61,6 +62,9 @@ class TenantEntitlementMySqlTest {
         db.update("INSERT INTO tenant_subscriptions(tenant_id,subscription_plan_id,effective_start_date,renewal_date,is_trial,status,created_by,created_at,updated_by,updated_at) VALUES (?,?,'2030-01-01','2030-02-01',FALSE,'ACTIVE','test',NOW(),'test',NOW())",tenant,plan);
         subscription=db.queryForObject("SELECT id FROM tenant_subscriptions WHERE tenant_id=?",Long.class,tenant);
         db.update("INSERT INTO subscription_billing_accounts(subscription_id,tenant_id) VALUES (?,?)",subscription,tenant);
+        when(transactionalAuthorization.requirePermission(any())).thenReturn(
+                new com.transportplatform.tms.common.security.AuthenticatedUser(
+                        1L, null, "platform@example.test", "Platform", "Admin", "", true, true, false, List.of()));
     }
     @Test void allFiveCapsUseTenantCountsAndZeroMeansNoCapacity() {
         var tx=new TransactionTemplate(manager);

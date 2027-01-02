@@ -113,6 +113,7 @@ class SubscriptionBillingMySqlTest {
   @MockitoBean com.transportplatform.tms.features.auth.application.AuthSessionService sessions;
   @MockitoBean SubscriptionPaymentCollector provider;
   @MockitoBean TransactionalStaffAuthorizationService transactionalAuthorization;
+  @MockitoBean com.transportplatform.tms.features.role.application.EffectivePermissionService effectivePermissions;
   Tenant tenant;
   TenantSubscription subscription;
   Driver active;

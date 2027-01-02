@@ -1,5 +1,8 @@
 -- Development-only, repeatable demo dataset.
 -- Every account uses Password123. This location is loaded only by local/dev profiles.
+-- Login aliases encode role and tenant: pa1 (global platform admin), ta1t1 (tenant admin 1, tenant 1),
+-- dp1t1 (dispatcher), ba1t1 (billing), ca1t1 (compliance), d1t1 (driver), r1t1 (rider),
+-- g1t1 (guardian), oc1t1 (organization contact), and v1t1 (viewer).
 
 SET @tenant_id = 'demo-metro-mobility-000000000001';
 SET @now = CURRENT_TIMESTAMP(6);
@@ -21,99 +24,171 @@ INSERT IGNORE INTO tenant_service_types (tenant_id, service_type) VALUES
 INSERT INTO app_users
     (tenant_id, email, first_name, last_name, password_hash, status, enabled, locked, created_by, created_at, updated_by, updated_at)
 VALUES
-    (NULL, 'platform.admin@demo.test', 'Priya', 'Platform', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
-    (@tenant_id, 'tenant.admin@demo.test', 'Amelia', 'Brooks', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
-    (@tenant_id, 'dispatcher@demo.test', 'Marcus', 'Reed', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
-    (@tenant_id, 'billing@demo.test', 'Sofia', 'Patel', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
-    (@tenant_id, 'compliance@demo.test', 'Daniel', 'Kim', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
-    (@tenant_id, 'driver@demo.test', 'James', 'Wilson', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
-    (@tenant_id, 'rider@demo.test', 'Evelyn', 'Carter', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
-    (@tenant_id, 'guardian@demo.test', 'Olivia', 'Carter', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
-    (@tenant_id, 'organization@demo.test', 'Noah', 'Williams', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
-    (@tenant_id, 'viewer@demo.test', 'Taylor', 'Morgan', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now)
+    (NULL, 'samuelweld2018+pa1@gmail.com', 'Priya', 'Platform', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
+    (@tenant_id, 'samuelweld2018+ta1t1@gmail.com', 'Amelia', 'Brooks', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
+    (@tenant_id, 'samuelweld2018+dp1t1@gmail.com', 'Marcus', 'Reed', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
+    (@tenant_id, 'samuelweld2018+ba1t1@gmail.com', 'Sofia', 'Patel', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
+    (@tenant_id, 'samuelweld2018+ca1t1@gmail.com', 'Daniel', 'Kim', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
+    (@tenant_id, 'samuelweld2018+d1t1@gmail.com', 'James', 'Wilson', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
+    (@tenant_id, 'samuelweld2018+r1t1@gmail.com', 'Evelyn', 'Carter', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
+    (@tenant_id, 'samuelweld2018+g1t1@gmail.com', 'Olivia', 'Carter', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
+    (@tenant_id, 'samuelweld2018+oc1t1@gmail.com', 'Noah', 'Williams', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
+    (@tenant_id, 'samuelweld2018+v1t1@gmail.com', 'Taylor', 'Morgan', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now)
 ON DUPLICATE KEY UPDATE password_hash = @password, status = 'ACTIVE', enabled = TRUE, locked = FALSE, updated_at = @now;
 
 INSERT IGNORE INTO user_roles (user_id, role_name)
-SELECT id, 'ROLE_PLATFORM_ADMIN' FROM app_users WHERE email = 'platform.admin@demo.test';
+SELECT id, 'ROLE_PLATFORM_ADMIN' FROM app_users WHERE email = 'samuelweld2018+pa1@gmail.com';
 INSERT IGNORE INTO user_roles (user_id, role_name)
-SELECT id, 'ROLE_TENANT_ADMIN' FROM app_users WHERE email = 'tenant.admin@demo.test';
+SELECT id, 'ROLE_TENANT_ADMIN' FROM app_users WHERE email = 'samuelweld2018+ta1t1@gmail.com';
 INSERT IGNORE INTO user_roles (user_id, role_name)
-SELECT id, 'ROLE_DISPATCHER' FROM app_users WHERE email = 'dispatcher@demo.test';
+SELECT id, 'ROLE_DISPATCHER' FROM app_users WHERE email = 'samuelweld2018+dp1t1@gmail.com';
 INSERT IGNORE INTO user_roles (user_id, role_name)
-SELECT id, 'ROLE_BILLING_ADMIN' FROM app_users WHERE email = 'billing@demo.test';
+SELECT id, 'ROLE_BILLING_ADMIN' FROM app_users WHERE email = 'samuelweld2018+ba1t1@gmail.com';
 INSERT IGNORE INTO user_roles (user_id, role_name)
-SELECT id, 'ROLE_COMPLIANCE_ADMIN' FROM app_users WHERE email = 'compliance@demo.test';
+SELECT id, 'ROLE_COMPLIANCE_ADMIN' FROM app_users WHERE email = 'samuelweld2018+ca1t1@gmail.com';
 INSERT IGNORE INTO user_roles (user_id, role_name)
-SELECT id, 'ROLE_DRIVER' FROM app_users WHERE email = 'driver@demo.test';
+SELECT id, 'ROLE_DRIVER' FROM app_users WHERE email = 'samuelweld2018+d1t1@gmail.com';
 INSERT IGNORE INTO user_roles (user_id, role_name)
-SELECT id, 'ROLE_RIDER' FROM app_users WHERE email = 'rider@demo.test';
+SELECT id, 'ROLE_RIDER' FROM app_users WHERE email = 'samuelweld2018+r1t1@gmail.com';
 INSERT IGNORE INTO user_roles (user_id, role_name)
-SELECT id, 'ROLE_GUARDIAN' FROM app_users WHERE email = 'guardian@demo.test';
+SELECT id, 'ROLE_GUARDIAN' FROM app_users WHERE email = 'samuelweld2018+g1t1@gmail.com';
 INSERT IGNORE INTO user_roles (user_id, role_name)
-SELECT id, 'ROLE_ORGANIZATION_USER' FROM app_users WHERE email = 'organization@demo.test';
+SELECT id, 'ROLE_ORGANIZATION_USER' FROM app_users WHERE email = 'samuelweld2018+oc1t1@gmail.com';
 INSERT IGNORE INTO user_roles (user_id, role_name)
-SELECT id, 'ROLE_VIEWER' FROM app_users WHERE email = 'viewer@demo.test';
+SELECT id, 'ROLE_VIEWER' FROM app_users WHERE email = 'samuelweld2018+v1t1@gmail.com';
+
+-- A smaller second tenant makes tenant-boundary and cross-tenant access checks realistic.
+SET @tenant_2_id = 'demo-peachtree-access-000000000002';
+INSERT INTO tenants
+    (id, tenant_code, company_name, legal_name, email, phone, address_line1, city, state, zip_code,
+     country, business_type, subscription_plan, notes, status, active, created_by, created_at, updated_by, updated_at)
+VALUES
+    (@tenant_2_id, 'PEACHTREE-DEMO', 'Peachtree Access Transit', 'Peachtree Access Transit LLC',
+     'operations@peachtreeaccess.test', '404-555-0200', '880 Peachtree Street NE', 'Atlanta', 'GA', '30309',
+     'United States', 'NEMT Provider', 'Professional',
+     'Second development tenant for tenant-isolation and access-control testing.', 'ACTIVE', TRUE,
+     'demo-seed', @now, 'demo-seed', @now)
+ON DUPLICATE KEY UPDATE company_name = VALUES(company_name), status = 'ACTIVE', updated_at = @now;
+INSERT IGNORE INTO tenant_service_types (tenant_id, service_type) VALUES
+    (@tenant_2_id, 'NEMT'), (@tenant_2_id, 'GENERAL_TRANSPORT');
+
+INSERT INTO app_users
+    (tenant_id, email, first_name, last_name, password_hash, status, enabled, locked,
+     created_by, created_at, updated_by, updated_at)
+VALUES
+    (@tenant_2_id, 'samuelweld2018+ta1t2@gmail.com', 'Jordan', 'Price', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
+    (@tenant_2_id, 'samuelweld2018+dp1t2@gmail.com', 'Morgan', 'Lee', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
+    (@tenant_2_id, 'samuelweld2018+ba1t2@gmail.com', 'Riley', 'Patel', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
+    (@tenant_2_id, 'samuelweld2018+ca1t2@gmail.com', 'Avery', 'Brooks', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
+    (@tenant_2_id, 'samuelweld2018+d1t2@gmail.com', 'Cameron', 'Reed', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
+    (@tenant_2_id, 'samuelweld2018+r1t2@gmail.com', 'Quinn', 'Turner', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now),
+    (@tenant_2_id, 'samuelweld2018+v1t2@gmail.com', 'Casey', 'Morgan', @password, 'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now)
+ON DUPLICATE KEY UPDATE tenant_id = VALUES(tenant_id), password_hash = @password,
+    status = 'ACTIVE', enabled = TRUE, locked = FALSE, updated_at = @now;
+INSERT IGNORE INTO user_roles (user_id, role_name)
+SELECT id, 'ROLE_TENANT_ADMIN' FROM app_users WHERE email = 'samuelweld2018+ta1t2@gmail.com';
+INSERT IGNORE INTO user_roles (user_id, role_name)
+SELECT id, 'ROLE_DISPATCHER' FROM app_users WHERE email = 'samuelweld2018+dp1t2@gmail.com';
+INSERT IGNORE INTO user_roles (user_id, role_name)
+SELECT id, 'ROLE_BILLING_ADMIN' FROM app_users WHERE email = 'samuelweld2018+ba1t2@gmail.com';
+INSERT IGNORE INTO user_roles (user_id, role_name)
+SELECT id, 'ROLE_COMPLIANCE_ADMIN' FROM app_users WHERE email = 'samuelweld2018+ca1t2@gmail.com';
+INSERT IGNORE INTO user_roles (user_id, role_name)
+SELECT id, 'ROLE_DRIVER' FROM app_users WHERE email = 'samuelweld2018+d1t2@gmail.com';
+INSERT IGNORE INTO user_roles (user_id, role_name)
+SELECT id, 'ROLE_RIDER' FROM app_users WHERE email = 'samuelweld2018+r1t2@gmail.com';
+INSERT IGNORE INTO user_roles (user_id, role_name)
+SELECT id, 'ROLE_VIEWER' FROM app_users WHERE email = 'samuelweld2018+v1t2@gmail.com';
+
+INSERT INTO drivers
+    (tenant_id, driver_code, first_name, last_name, email, phone, driver_type, status,
+     background_check_status, drug_test_status, training_status, created_by, created_at, updated_by, updated_at)
+VALUES (@tenant_2_id, 'DRV-2001', 'Cameron', 'Reed', 'samuelweld2018+d1t2@gmail.com', '404-555-0201',
+        'EMPLOYEE', 'ACTIVE', 'CLEAR', 'CLEAR', 'COMPLETED', 'demo-seed', @now, 'demo-seed', @now)
+ON DUPLICATE KEY UPDATE status = 'ACTIVE', updated_at = @now;
+SET @tenant_2_driver_id = (SELECT id FROM drivers WHERE tenant_id = @tenant_2_id AND driver_code = 'DRV-2001');
+INSERT INTO riders
+    (tenant_id, rider_code, rider_type, first_name, last_name, date_of_birth, gender, email, primary_phone,
+     home_address_line1, city, state, zip_code, country, default_pickup_address, default_dropoff_address,
+     pickup_notes, wheelchair_required, escort_required, special_instructions, emergency_contact_name,
+     emergency_contact_phone, emergency_contact_relationship, organization_id, notes, status,
+     created_by, created_at, updated_by, updated_at)
+VALUES (@tenant_2_id, 'RDR-4001', 'NEMT', 'Quinn', 'Turner', '1972-05-14', 'FEMALE',
+        'samuelweld2018+r1t2@gmail.com', '404-555-0202', '50 14th Street NE', 'Atlanta', 'GA', '30309',
+        'United States', '50 14th Street NE, Atlanta, GA 30309', '1200 Transit Way, Atlanta, GA 30309',
+        'Call on arrival.', FALSE, TRUE, 'Rider travels with one care escort.', 'Taylor Turner',
+        '404-555-0203', 'Sibling', NULL, 'Tenant 2 sample rider.', 'ACTIVE', 'demo-seed', @now, 'demo-seed', @now)
+ON DUPLICATE KEY UPDATE status = 'ACTIVE', updated_at = @now;
+SET @tenant_2_rider_id = (SELECT id FROM riders WHERE tenant_id = @tenant_2_id AND rider_code = 'RDR-4001');
+INSERT IGNORE INTO portal_user_scopes
+    (tenant_id, app_user_id, portal_subject_type, portal_subject_id, created_by, created_at, updated_by, updated_at)
+SELECT @tenant_2_id, id, 'DRIVER', @tenant_2_driver_id, 'demo-seed', @now, 'demo-seed', @now
+FROM app_users WHERE tenant_id = @tenant_2_id AND email = 'samuelweld2018+d1t2@gmail.com';
+INSERT IGNORE INTO portal_user_scopes
+    (tenant_id, app_user_id, portal_subject_type, portal_subject_id, created_by, created_at, updated_by, updated_at)
+SELECT @tenant_2_id, id, 'RIDER', @tenant_2_rider_id, 'demo-seed', @now, 'demo-seed', @now
+FROM app_users WHERE tenant_id = @tenant_2_id AND email = 'samuelweld2018+r1t2@gmail.com';
 
 -- Optional: seed explicit test drivers for a known tenant admin account.
--- Runs only when the tenant-scoped user exists.
+-- d2t1, d3t1, and d4t1 are additional driver accounts for tenant 1.
 SET @requested_tenant_id = (
         SELECT tenant_id
         FROM app_users
-        WHERE lower(email) = 'samuelweld2018+t1@gmail.com'
+        WHERE lower(email) = 'samuelweld2018+ta1t1@gmail.com'
         LIMIT 1
 );
 
 INSERT INTO drivers
         (tenant_id, driver_code, first_name, last_name, email, phone, driver_type, status,
          background_check_status, drug_test_status, training_status, created_by, created_at, updated_by, updated_at)
-SELECT @requested_tenant_id, 'DRV-TST-D1', 'Test', 'Driver One', 'samuelweld2018+d1@gmail.com',
+SELECT @requested_tenant_id, 'DRV-TST-D1', 'Test', 'Driver One', 'samuelweld2018+d2t1@gmail.com',
              '404-555-2101', 'EMPLOYEE', 'ACTIVE', 'CLEAR', 'CLEAR', 'COMPLETED', 'demo-seed', @now, 'demo-seed', @now
 WHERE @requested_tenant_id IS NOT NULL
     AND NOT EXISTS (
             SELECT 1
             FROM drivers
             WHERE tenant_id = @requested_tenant_id
-                AND lower(email) = 'samuelweld2018+d1@gmail.com');
+                AND lower(email) = 'samuelweld2018+d2t1@gmail.com');
 
 INSERT INTO drivers
         (tenant_id, driver_code, first_name, last_name, email, phone, driver_type, status,
          background_check_status, drug_test_status, training_status, created_by, created_at, updated_by, updated_at)
-SELECT @requested_tenant_id, 'DRV-TST-D2', 'Test', 'Driver Two', 'samuelweld2018+d2@gmail.com',
+SELECT @requested_tenant_id, 'DRV-TST-D2', 'Test', 'Driver Two', 'samuelweld2018+d3t1@gmail.com',
              '404-555-2102', 'EMPLOYEE', 'ACTIVE', 'CLEAR', 'CLEAR', 'COMPLETED', 'demo-seed', @now, 'demo-seed', @now
 WHERE @requested_tenant_id IS NOT NULL
     AND NOT EXISTS (
             SELECT 1
             FROM drivers
             WHERE tenant_id = @requested_tenant_id
-                AND lower(email) = 'samuelweld2018+d2@gmail.com');
+                AND lower(email) = 'samuelweld2018+d3t1@gmail.com');
 
 INSERT INTO drivers
         (tenant_id, driver_code, first_name, last_name, email, phone, driver_type, status,
          background_check_status, drug_test_status, training_status, created_by, created_at, updated_by, updated_at)
-SELECT @requested_tenant_id, 'DRV-TST-D3', 'Test', 'Driver Three', 'samuelweld2018+d3@gmail.com',
+SELECT @requested_tenant_id, 'DRV-TST-D3', 'Test', 'Driver Three', 'samuelweld2018+d4t1@gmail.com',
              '404-555-2103', 'EMPLOYEE', 'ACTIVE', 'CLEAR', 'CLEAR', 'COMPLETED', 'demo-seed', @now, 'demo-seed', @now
 WHERE @requested_tenant_id IS NOT NULL
     AND NOT EXISTS (
             SELECT 1
             FROM drivers
             WHERE tenant_id = @requested_tenant_id
-                AND lower(email) = 'samuelweld2018+d3@gmail.com');
+                AND lower(email) = 'samuelweld2018+d4t1@gmail.com');
 
 INSERT IGNORE INTO app_users
         (tenant_id, email, first_name, last_name, password_hash, status, enabled, locked, created_by, created_at, updated_by, updated_at)
-SELECT @requested_tenant_id, 'samuelweld2018+d1@gmail.com', 'Test', 'Driver One', @password,
+SELECT @requested_tenant_id, 'samuelweld2018+d2t1@gmail.com', 'Test', 'Driver One', @password,
              'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now
 WHERE @requested_tenant_id IS NOT NULL;
 
 INSERT IGNORE INTO app_users
         (tenant_id, email, first_name, last_name, password_hash, status, enabled, locked, created_by, created_at, updated_by, updated_at)
-SELECT @requested_tenant_id, 'samuelweld2018+d2@gmail.com', 'Test', 'Driver Two', @password,
+SELECT @requested_tenant_id, 'samuelweld2018+d3t1@gmail.com', 'Test', 'Driver Two', @password,
              'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now
 WHERE @requested_tenant_id IS NOT NULL;
 
 INSERT IGNORE INTO app_users
         (tenant_id, email, first_name, last_name, password_hash, status, enabled, locked, created_by, created_at, updated_by, updated_at)
-SELECT @requested_tenant_id, 'samuelweld2018+d3@gmail.com', 'Test', 'Driver Three', @password,
+SELECT @requested_tenant_id, 'samuelweld2018+d4t1@gmail.com', 'Test', 'Driver Three', @password,
              'ACTIVE', TRUE, FALSE, 'demo-seed', @now, 'demo-seed', @now
 WHERE @requested_tenant_id IS NOT NULL;
 
@@ -126,38 +201,38 @@ SET password_hash = @password,
         updated_at = @now
 WHERE tenant_id = @requested_tenant_id
     AND lower(email) IN (
-            'samuelweld2018+d1@gmail.com',
-            'samuelweld2018+d2@gmail.com',
-            'samuelweld2018+d3@gmail.com');
+            'samuelweld2018+d2t1@gmail.com',
+            'samuelweld2018+d3t1@gmail.com',
+            'samuelweld2018+d4t1@gmail.com');
 
 INSERT IGNORE INTO user_roles (user_id, role_name)
 SELECT id, 'ROLE_DRIVER'
 FROM app_users
 WHERE tenant_id = @requested_tenant_id
     AND lower(email) IN (
-            'samuelweld2018+d1@gmail.com',
-            'samuelweld2018+d2@gmail.com',
-            'samuelweld2018+d3@gmail.com');
+            'samuelweld2018+d2t1@gmail.com',
+            'samuelweld2018+d3t1@gmail.com',
+            'samuelweld2018+d4t1@gmail.com');
 
 SET @driver_test_1_id = (
         SELECT id
         FROM drivers
         WHERE tenant_id = @requested_tenant_id
-            AND lower(email) = 'samuelweld2018+d1@gmail.com'
+            AND lower(email) = 'samuelweld2018+d2t1@gmail.com'
         LIMIT 1
 );
 SET @driver_test_2_id = (
         SELECT id
         FROM drivers
         WHERE tenant_id = @requested_tenant_id
-            AND lower(email) = 'samuelweld2018+d2@gmail.com'
+            AND lower(email) = 'samuelweld2018+d3t1@gmail.com'
         LIMIT 1
 );
 SET @driver_test_3_id = (
         SELECT id
         FROM drivers
         WHERE tenant_id = @requested_tenant_id
-            AND lower(email) = 'samuelweld2018+d3@gmail.com'
+            AND lower(email) = 'samuelweld2018+d4t1@gmail.com'
         LIMIT 1
 );
 
@@ -168,7 +243,7 @@ FROM app_users
 WHERE @requested_tenant_id IS NOT NULL
     AND @driver_test_1_id IS NOT NULL
     AND tenant_id = @requested_tenant_id
-    AND lower(email) = 'samuelweld2018+d1@gmail.com';
+    AND lower(email) = 'samuelweld2018+d2t1@gmail.com';
 
 INSERT IGNORE INTO portal_user_scopes
         (tenant_id, app_user_id, portal_subject_type, portal_subject_id, created_by, created_at, updated_by, updated_at)
@@ -177,7 +252,7 @@ FROM app_users
 WHERE @requested_tenant_id IS NOT NULL
     AND @driver_test_2_id IS NOT NULL
     AND tenant_id = @requested_tenant_id
-    AND lower(email) = 'samuelweld2018+d2@gmail.com';
+    AND lower(email) = 'samuelweld2018+d3t1@gmail.com';
 
 INSERT IGNORE INTO portal_user_scopes
         (tenant_id, app_user_id, portal_subject_type, portal_subject_id, created_by, created_at, updated_by, updated_at)
@@ -186,7 +261,7 @@ FROM app_users
 WHERE @requested_tenant_id IS NOT NULL
     AND @driver_test_3_id IS NOT NULL
     AND tenant_id = @requested_tenant_id
-    AND lower(email) = 'samuelweld2018+d3@gmail.com';
+    AND lower(email) = 'samuelweld2018+d4t1@gmail.com';
 
 INSERT INTO organizations
     (tenant_id, organization_code, organization_type, name, legal_name, address_line1, city, state, zip_code,
@@ -202,10 +277,10 @@ INSERT INTO organization_contacts
     (tenant_id, organization_id, first_name, last_name, title, department, email, phone,
      preferred_communication_method, is_primary, notes, status, created_by, created_at, updated_by, updated_at)
 SELECT @tenant_id, @organization_id, 'Noah', 'Williams', 'Transportation Coordinator', 'Patient Services',
-       'organization@demo.test', '404-555-0141', 'EMAIL', TRUE, 'Primary portal contact.', 'ACTIVE',
+       'samuelweld2018+oc1t1@gmail.com', '404-555-0141', 'EMAIL', TRUE, 'Primary portal contact.', 'ACTIVE',
        'demo-seed', @now, 'demo-seed', @now
-WHERE NOT EXISTS (SELECT 1 FROM organization_contacts WHERE tenant_id = @tenant_id AND email = 'organization@demo.test');
-SET @organization_contact_id = (SELECT id FROM organization_contacts WHERE tenant_id = @tenant_id AND email = 'organization@demo.test' LIMIT 1);
+WHERE NOT EXISTS (SELECT 1 FROM organization_contacts WHERE tenant_id = @tenant_id AND email = 'samuelweld2018+oc1t1@gmail.com');
+SET @organization_contact_id = (SELECT id FROM organization_contacts WHERE tenant_id = @tenant_id AND email = 'samuelweld2018+oc1t1@gmail.com' LIMIT 1);
 
 INSERT INTO drivers
     (tenant_id, driver_code, first_name, last_name, date_of_birth, email, phone, address_line1, city, state,
@@ -214,13 +289,13 @@ INSERT INTO drivers
      drug_test_expiry_date, training_status, training_completion_date, emergency_contact_name,
      emergency_contact_phone, emergency_contact_relationship, notes, created_by, created_at, updated_by, updated_at)
 VALUES
-    (@tenant_id, 'DRV-1001', 'James', 'Wilson', '1986-04-18', 'driver@demo.test', '404-555-0111',
+    (@tenant_id, 'DRV-1001', 'James', 'Wilson', '1986-04-18', 'samuelweld2018+d1t1@gmail.com', '404-555-0111',
      '42 Auburn Avenue', 'Atlanta', 'GA', '30303', 'United States', 'EMPLOYEE', 'ACTIVE', '2023-01-09',
      '2023-01-16', 'Weekdays 06:00–16:00', 'GA-DL-921845', 'GA', DATE_ADD(CURRENT_DATE, INTERVAL 14 MONTH),
      'CLEAR', DATE_ADD(CURRENT_DATE, INTERVAL 9 MONTH), 'CLEAR', DATE_ADD(CURRENT_DATE, INTERVAL 7 MONTH),
      'COMPLETED', DATE_SUB(CURRENT_DATE, INTERVAL 5 MONTH), 'Maya Wilson', '404-555-0112', 'Spouse',
      'Lead NEMT driver; wheelchair securement certified.', 'demo-seed', @now, 'demo-seed', @now),
-    (@tenant_id, 'DRV-1002', 'Aisha', 'Johnson', '1991-09-02', 'aisha.driver@demo.test', '404-555-0113',
+    (@tenant_id, 'DRV-1002', 'Aisha', 'Johnson', '1991-09-02', 'aisha.driver@metromobility.test', '404-555-0113',
      '310 Edgewood Avenue', 'Atlanta', 'GA', '30312', 'United States', 'CONTRACTOR', 'PENDING_REVIEW', NULL,
      NULL, 'Weekdays 10:00–20:00', 'GA-DL-551203', 'GA', DATE_ADD(CURRENT_DATE, INTERVAL 2 MONTH),
      'PENDING', NULL, 'CLEAR', DATE_ADD(CURRENT_DATE, INTERVAL 10 MONTH), 'NOT_STARTED', NULL,
@@ -254,13 +329,13 @@ INSERT INTO riders
      emergency_contact_phone, emergency_contact_relationship, organization_id, notes, status,
      created_by, created_at, updated_by, updated_at)
 VALUES
-    (@tenant_id, 'RDR-3001', 'ELDERLY', 'Evelyn', 'Carter', '1948-11-23', 'FEMALE', 'rider@demo.test',
+    (@tenant_id, 'RDR-3001', 'ELDERLY', 'Evelyn', 'Carter', '1948-11-23', 'FEMALE', 'samuelweld2018+r1t1@gmail.com',
      '404-555-0121', '155 Piedmont Avenue NE', 'Atlanta', 'GA', '30308', 'United States',
      '155 Piedmont Avenue NE, Atlanta, GA 30308', '880 Peachtree Street NE, Atlanta, GA 30309',
      'Call on arrival; use the north lobby.', TRUE, FALSE, 'Wheelchair lift and securement required.',
      'Olivia Carter', '404-555-0122', 'Daughter', @organization_id, 'Dialysis Monday, Wednesday, Friday.',
      'ACTIVE', 'demo-seed', @now, 'demo-seed', @now),
-    (@tenant_id, 'RDR-3002', 'NEMT', 'Robert', 'Miller', '1962-03-08', 'MALE', 'robert.rider@demo.test',
+    (@tenant_id, 'RDR-3002', 'NEMT', 'Robert', 'Miller', '1962-03-08', 'MALE', 'robert.rider@metromobility.test',
      '404-555-0123', '75 Boulevard NE', 'Atlanta', 'GA', '30312', 'United States',
      '75 Boulevard NE, Atlanta, GA 30312', '550 Peachtree Street NE, Atlanta, GA 30308',
      'Front porch pickup.', FALSE, TRUE, 'Rider travels with a care escort.', 'Susan Miller', '404-555-0124',
@@ -274,11 +349,11 @@ INSERT INTO guardians
     (tenant_id, first_name, last_name, relation_to_rider_default, email, phone, address_line1, city, state,
      zip_code, country, preferred_communication_method, billing_contact, authorized_for_pickup, notes, status,
      created_by, created_at, updated_by, updated_at)
-SELECT @tenant_id, 'Olivia', 'Carter', 'CHILD', 'guardian@demo.test', '404-555-0122',
+SELECT @tenant_id, 'Olivia', 'Carter', 'CHILD', 'samuelweld2018+g1t1@gmail.com', '404-555-0122',
        '220 Juniper Street NE', 'Atlanta', 'GA', '30308', 'United States', 'SMS', TRUE, TRUE,
        'Primary family and billing contact.', 'ACTIVE', 'demo-seed', @now, 'demo-seed', @now
-WHERE NOT EXISTS (SELECT 1 FROM guardians WHERE tenant_id = @tenant_id AND email = 'guardian@demo.test');
-SET @guardian_id = (SELECT id FROM guardians WHERE tenant_id = @tenant_id AND email = 'guardian@demo.test' LIMIT 1);
+WHERE NOT EXISTS (SELECT 1 FROM guardians WHERE tenant_id = @tenant_id AND email = 'samuelweld2018+g1t1@gmail.com');
+SET @guardian_id = (SELECT id FROM guardians WHERE tenant_id = @tenant_id AND email = 'samuelweld2018+g1t1@gmail.com' LIMIT 1);
 INSERT IGNORE INTO rider_guardians
     (tenant_id, rider_id, guardian_id, relationship_type, primary_guardian, authorized_for_pickup,
      billing_contact, notes, status, created_by, created_at, updated_by, updated_at)
@@ -286,16 +361,16 @@ VALUES (@tenant_id, @rider_id, @guardian_id, 'CHILD', TRUE, TRUE, TRUE, 'Primary
 
 INSERT IGNORE INTO portal_user_scopes
     (tenant_id, app_user_id, portal_subject_type, portal_subject_id, created_by, created_at, updated_by, updated_at)
-SELECT @tenant_id, id, 'DRIVER', @driver_id, 'demo-seed', @now, 'demo-seed', @now FROM app_users WHERE email = 'driver@demo.test';
+SELECT @tenant_id, id, 'DRIVER', @driver_id, 'demo-seed', @now, 'demo-seed', @now FROM app_users WHERE email = 'samuelweld2018+d1t1@gmail.com';
 INSERT IGNORE INTO portal_user_scopes
     (tenant_id, app_user_id, portal_subject_type, portal_subject_id, created_by, created_at, updated_by, updated_at)
-SELECT @tenant_id, id, 'RIDER', @rider_id, 'demo-seed', @now, 'demo-seed', @now FROM app_users WHERE email = 'rider@demo.test';
+SELECT @tenant_id, id, 'RIDER', @rider_id, 'demo-seed', @now, 'demo-seed', @now FROM app_users WHERE email = 'samuelweld2018+r1t1@gmail.com';
 INSERT IGNORE INTO portal_user_scopes
     (tenant_id, app_user_id, portal_subject_type, portal_subject_id, created_by, created_at, updated_by, updated_at)
-SELECT @tenant_id, id, 'GUARDIAN', @guardian_id, 'demo-seed', @now, 'demo-seed', @now FROM app_users WHERE email = 'guardian@demo.test';
+SELECT @tenant_id, id, 'GUARDIAN', @guardian_id, 'demo-seed', @now, 'demo-seed', @now FROM app_users WHERE email = 'samuelweld2018+g1t1@gmail.com';
 INSERT IGNORE INTO portal_user_scopes
     (tenant_id, app_user_id, portal_subject_type, portal_subject_id, created_by, created_at, updated_by, updated_at)
-SELECT @tenant_id, id, 'ORGANIZATION_CONTACT', @organization_contact_id, 'demo-seed', @now, 'demo-seed', @now FROM app_users WHERE email = 'organization@demo.test';
+SELECT @tenant_id, id, 'ORGANIZATION_CONTACT', @organization_contact_id, 'demo-seed', @now, 'demo-seed', @now FROM app_users WHERE email = 'samuelweld2018+oc1t1@gmail.com';
 
 INSERT INTO routes
     (tenant_id, route_code, route_name, route_date, service_type, assigned_driver_id, assigned_vehicle_id,
@@ -376,8 +451,8 @@ VALUES (@tenant_id, @invoice_id, 'PAY-DEMO-1001', DATE_SUB(CURRENT_DATE, INTERVA
         'APPLIED', 'demo-seed', @now, 'demo-seed', @now)
 ON DUPLICATE KEY UPDATE amount = 190.00, status = 'APPLIED', updated_at = @now;
 
-SET @compliance_user_id = (SELECT id FROM app_users WHERE email = 'compliance@demo.test');
-SET @tenant_admin_id = (SELECT id FROM app_users WHERE email = 'tenant.admin@demo.test');
+SET @compliance_user_id = (SELECT id FROM app_users WHERE email = 'samuelweld2018+ca1t1@gmail.com');
+SET @tenant_admin_id = (SELECT id FROM app_users WHERE email = 'samuelweld2018+ta1t1@gmail.com');
 INSERT INTO compliance_issues
     (tenant_id, source_key, entity_type, entity_id, entity_code, entity_name_summary, issue_type, severity,
      related_document_type, expiry_date, summary, recommended_action, issue_status,
@@ -406,7 +481,7 @@ INSERT INTO notifications
 SELECT @tenant_id, CONCAT('DEMO-DISPATCH-', id), id, 'Unassigned ride needs attention',
        'RIDE-TODAY-002 is scheduled today and still needs a driver and vehicle.', 'RIDE_STATUS_CHANGED', 'IN_APP',
        'RIDE', 'RIDE-TODAY-002', 'SENT', 'UNREAD', @now, 'ACTIVE', 'demo-seed', @now, 'demo-seed', @now
-FROM app_users WHERE email IN ('tenant.admin@demo.test', 'dispatcher@demo.test')
+FROM app_users WHERE email IN ('samuelweld2018+ta1t1@gmail.com', 'samuelweld2018+dp1t1@gmail.com')
 ON DUPLICATE KEY UPDATE message = VALUES(message), notification_type = 'RIDE_STATUS_CHANGED',
     delivery_status = 'SENT', read_status = 'UNREAD', updated_at = @now;
 

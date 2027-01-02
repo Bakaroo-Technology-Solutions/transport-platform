@@ -8,10 +8,9 @@ export default function GuardianLayout() {
   const screenOptions = useRoleTabOptions();
   const { hasPermission } = useAuth();
   return (
-    <RoleShell role="guardian"><Tabs backBehavior="history"
+    <RoleShell role="guardian"><Tabs backBehavior="initialRoute"
       screenOptions={screenOptions}
     >
-      <Tabs.Screen name="billing" options={{ href: hasPermission('GUARDIAN_PORTAL_BILLING_VIEW') ? undefined : null }} />
       <Tabs.Screen
         name="index"
         options={{
@@ -20,6 +19,7 @@ export default function GuardianLayout() {
           tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'home' : 'home-outline'} size={size} color={color} />,
         }}
       />
+      <Tabs.Screen name="billing" options={{ href: hasPermission('GUARDIAN_PORTAL_BILLING_VIEW') ? undefined : null, title: 'Billing', tabBarIcon: ({ color, size }) => <Ionicons name="wallet-outline" size={size} color={color} /> }} />
       <Tabs.Screen
         name="riders"
         options={{
@@ -32,6 +32,7 @@ export default function GuardianLayout() {
         name="rides"
         options={{
           href: hasPermission('GUARDIAN_PORTAL_TRIP_VIEW') ? undefined : null,
+          popToTopOnBlur: true, // Reopening Trips should return to its list, not an old tracking detail.
           title: 'Trips',
           tabBarIcon: ({ color, size }) => <Ionicons name="car-outline" size={size} color={color} />,
         }}

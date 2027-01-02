@@ -20,7 +20,7 @@ export function EmptyState({ title, description }: EmptyStateProps) {
           display: "grid",
           placeItems: "center",
           borderRadius: "50%",
-          bgcolor: "rgba(37, 76, 99, 0.08)",
+          bgcolor: "action.hover",
           color: "primary.main",
           "& svg": { fontSize: 22 },
         }}

@@ -144,6 +144,7 @@ function AuthGate() {
   const legalConsentScreen = inAuth && segments[1] === 'legal-consent';
   const mfaRequiredScreen = inAuth && segments[1] === 'mfa-required';
   const group = mobileRoleGroup(session);
+  const defaultRoute = getDefaultRoute();
   const driverIdentity = group === '(driver)';
   const mfaRequired = Boolean(session?.identity.mfaEnrollmentRequired);
   const legalConsentPending = Boolean(
@@ -158,13 +159,13 @@ function AuthGate() {
   const authorized = isAuthenticated
     ? session?.identity.mustChangePassword ? passwordScreen
         : mfaRequired ? mfaRequiredScreen
-          : !group ? segments[0] === 'unsupported'
+          : !group || defaultRoute === '/unsupported' ? segments[0] === 'unsupported'
         : legalConsentPending ? false
           : legalConsentRequired ? legalConsentScreen
             : segments[0] === group
     : inAuth && !passwordScreen && !legalConsentScreen && !mfaRequiredScreen;
   useEffect(() => {
-    if (!isLoading && !legalConsentPending && !authorized) router.replace(getDefaultRoute() as never);
+    if (!isLoading && !legalConsentPending && !authorized) router.replace(defaultRoute as never);
   }, [isLoading, legalConsentPending, authorized, session, segments, legalConsentStatus, legalConsentError]);
   const settingsPending = Boolean(
     session?.identity.tenantId &&

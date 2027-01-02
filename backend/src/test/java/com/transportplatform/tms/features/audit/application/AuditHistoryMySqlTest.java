@@ -44,7 +44,9 @@ class AuditHistoryMySqlTest {
  AuditLogService service;
  @BeforeEach void setup() {
   tenant("history-a"); tenant("history-b");
-  var user = new AuthenticatedUser(1L,"history-a","admin@example.test","Admin","","",true,true,false,List.of(new SimpleGrantedAuthority("ROLE_TENANT_ADMIN")));
+  var user = new AuthenticatedUser(1L,"history-a","admin@example.test","Admin","","",true,true,false,List.of(
+          new SimpleGrantedAuthority("ROLE_TENANT_ADMIN"),
+          new SimpleGrantedAuthority("PERMISSION_AUDIT_LOG_VIEW")));
   SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(user,null,user.getAuthorities()));
   service = new AuditLogService(logs,new ObjectMapper());
  }

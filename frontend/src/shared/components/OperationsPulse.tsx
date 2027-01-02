@@ -14,7 +14,7 @@ export function OperationsPulse({ title, description, items }: { title: string; 
             <Typography variant="h5">{title}</Typography>
             <Typography variant="body2" color="text.secondary">{description}</Typography>
           </Stack>
-          <Box sx={{ width: 34, height: 34, borderRadius: 1.5, display: "grid", placeItems: "center", bgcolor: "rgba(49,91,125,.1)", color: "primary.main", flexShrink: 0 }}><AutoGraphRoundedIcon fontSize="small" /></Box>
+          <Box sx={{ width: 34, height: 34, borderRadius: 1.5, display: "grid", placeItems: "center", bgcolor: "action.hover", color: "primary.main", flexShrink: 0 }}><AutoGraphRoundedIcon fontSize="small" /></Box>
         </Stack>
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
           {items.map((item) => (

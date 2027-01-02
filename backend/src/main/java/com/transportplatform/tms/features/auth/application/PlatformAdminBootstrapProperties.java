@@ -13,7 +13,7 @@ public class PlatformAdminBootstrapProperties {
     public void setEmailEnabled(boolean value) { emailEnabled = value; }
     public String getEmails() { return emails; }
     public void setEmails(String value) { emails = value; }
-    private String email = "samuelweld2018@gmail.com";
+    private String email = "";
     private String password;
 
     public boolean isEnabled() {

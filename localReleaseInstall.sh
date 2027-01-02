@@ -8,16 +8,52 @@ IOS_BUNDLE_ID="com.bakaroo.transport.app"
 IOS_WORKSPACE="TransportPlatform.xcworkspace"
 IOS_SCHEME="TransportPlatform"
 IOS_APP_NAME="TransportPlatform.app"
-TARGET_PLATFORM="${1:-auto}"
+TARGET_PLATFORM=auto
+BACKEND=prod
+platform_selected=false
+backend_selected=false
 
 usage() {
-  echo "Usage: $(basename "$0") {android|ios|both|auto} (default: auto)" >&2
+  echo "Usage: $(basename "$0") {android|ios|both|auto} [local|prod] (defaults: auto prod)" >&2
+  echo "       $(basename "$0") {android|ios|both|auto} --backend {local|prod}" >&2
+  echo "       $(basename "$0") {android|ios|both|auto} [--local|--prod]" >&2
 }
 
-if (( $# > 1 )); then
-  usage
-  exit 64
-fi
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --backend)
+      shift
+      [[ $# -gt 0 ]] || { usage; echo "--backend requires local or prod." >&2; exit 64; }
+      BACKEND="$1"
+      backend_selected=true
+      ;;
+    --backend=*) BACKEND="${1#--backend=}"; backend_selected=true ;;
+    --local|--prod)
+      [[ "$backend_selected" == false ]] || { usage; echo "Specify the backend only once." >&2; exit 64; }
+      BACKEND="${1#--}"
+      backend_selected=true
+      ;;
+    android|ios|both|auto)
+      [[ "$platform_selected" == false ]] || { usage; echo "Specify the platform only once." >&2; exit 64; }
+      TARGET_PLATFORM="$1"
+      platform_selected=true
+      ;;
+    local|prod|production|aws)
+      [[ "$backend_selected" == false ]] || { usage; echo "Specify the backend only once." >&2; exit 64; }
+      BACKEND="$1"
+      backend_selected=true
+      ;;
+    *) usage; echo "Unknown option: $1" >&2; exit 64 ;;
+  esac
+  shift
+done
+
+case "$BACKEND" in
+  local) ENV_NAME=local ;;
+  prod|production|aws) BACKEND=prod; ENV_NAME=aws ;;
+  *) usage; echo "Backend must be local or prod (got '${BACKEND:-}')" >&2; exit 64 ;;
+esac
+export TRANSPORT_LOCAL_BACKEND="$([[ "$BACKEND" == local ]] && echo true || echo false)"
 
 case "$TARGET_PLATFORM" in
   android)
@@ -45,11 +81,11 @@ resolve_mobile_node
 require_command npm
 ensure_node_modules
 configure_push_runtime_env
-export EXPO_PUBLIC_API_BASE_URL="$(resolve_api_base_url aws android-emulator)"
 export NODE_ENV=production
 
 android_devices=()
 android_device_types=()
+android_abis=()
 ios_devices=()
 ios_physical_devices=()
 ios_physical_count=0
@@ -77,6 +113,19 @@ if [[ "$install_android" == true ]]; then
     fi
     android_devices+=("$serial")
     android_device_types+=("$device_type")
+    device_abi="$(adb -s "$serial" shell getprop ro.product.cpu.abi </dev/null 2>/dev/null | tr -d '\r')"
+    case "$device_abi" in
+      arm64-v8a|armeabi-v7a|x86|x86_64)
+        abi_seen=false
+        if (( ${#android_abis[@]} > 0 )); then
+          for existing_abi in "${android_abis[@]}"; do
+            [[ "$existing_abi" != "$device_abi" ]] || abi_seen=true
+          done
+        fi
+        [[ "$abi_seen" == true ]] || android_abis+=("$device_abi")
+        ;;
+      *) echo "Unsupported or unknown Android ABI on $serial: ${device_abi:-empty}" >&2; exit 1 ;;
+    esac
     ((android_device_count += 1))
   done <<<"$adb_devices_output"
 fi
@@ -159,12 +208,26 @@ installed_android=0
 installed_ios=0
 
 if [[ "$install_android" == true ]]; then
+  android_api_target=android-emulator
+  if [[ "$BACKEND" == local ]]; then
+    for device_type in "${android_device_types[@]}"; do
+      if [[ "$device_type" == physical ]]; then
+        android_api_target=android-device
+        break
+      fi
+    done
+  fi
+  export EXPO_PUBLIC_API_BASE_URL="$(resolve_api_base_url "$ENV_NAME" "$android_api_target")"
+  export TRANSPORT_ALLOW_CLEARTEXT="$([[ "$BACKEND" == local ]] && echo true || echo false)"
   resolve_android_java
   warn_if_android_push_native_config_missing
-  echo "Building Android release APK with $EXPO_PUBLIC_API_BASE_URL..."
+  echo "Building Android release APK for the $BACKEND backend at $EXPO_PUBLIC_API_BASE_URL..."
+  (cd "$APP_DIR" && npx expo prebuild --platform android --no-install)
   (
     cd "$APP_DIR/android"
-    ./gradlew assembleRelease --no-daemon -PtransportUsesCleartextTraffic=false
+    ./gradlew assembleRelease --no-daemon \
+      -PreactNativeArchitectures="$(IFS=,; echo "${android_abis[*]}")" \
+      "-PtransportUsesCleartextTraffic=$([[ "$BACKEND" == local ]] && echo true || echo false)"
   )
   ANDROID_APK="$APP_DIR/android/app/build/outputs/apk/release/app-release.apk"
   if [[ ! -f "$ANDROID_APK" ]]; then
@@ -210,6 +273,7 @@ if [[ "$install_android" == true ]]; then
 fi
 
 if [[ "$install_ios" == true && $ios_device_count -gt 0 ]]; then
+  export EXPO_PUBLIC_API_BASE_URL="$(resolve_api_base_url "$ENV_NAME" ios-simulator)"
   (cd "$APP_DIR" && npx expo prebuild --platform ios --no-install)
   if [[ ! -d "$APP_DIR/ios/$IOS_WORKSPACE" ]] ||
     [[ ! -f "$APP_DIR/ios/Pods/Manifest.lock" ]] ||
@@ -219,7 +283,7 @@ if [[ "$install_ios" == true && $ios_device_count -gt 0 ]]; then
   fi
 
   DERIVED_DATA_PATH="$APP_DIR/.build/local-release-install"
-  echo "Building iOS simulator app with $EXPO_PUBLIC_API_BASE_URL..."
+  echo "Building iOS simulator app for the $BACKEND backend at $EXPO_PUBLIC_API_BASE_URL..."
   (
     cd "$APP_DIR/ios"
     xcodebuild \
@@ -270,7 +334,12 @@ if [[ "$install_ios" == true && $ios_physical_count -gt 0 ]]; then
     mkdir -p "$log_dir"
     install_log="$log_dir/ios-$identifier-$(date +%Y%m%d-%H%M%S).log"
     echo "Physical iOS build/install log: $install_log"
-    if IOS_DEVICE_UDID="$identifier" "$APP_DIR/scripts/install-ios-device.sh" --prod 2>&1 | tee "$install_log"; then
+    ios_install_args=(--prod)
+    if [[ "$BACKEND" == local ]]; then
+      ios_device_api_url="$(resolve_api_base_url local ios-device)"
+      ios_install_args+=(--api-url "$ios_device_api_url")
+    fi
+    if IOS_DEVICE_UDID="$identifier" "$APP_DIR/scripts/install-ios-device.sh" "${ios_install_args[@]}" 2>&1 | tee "$install_log"; then
       ((installed_ios_physical += 1))
     else
       echo "Recent build/install errors:" >&2
@@ -280,7 +349,7 @@ if [[ "$install_ios" == true && $ios_physical_count -gt 0 ]]; then
   done
 fi
 
-echo "Installed production-configured builds on $installed_android Android device(s) and $installed_ios_physical physical iOS device(s), $installed_ios iOS simulator(s)."
+echo "Installed $BACKEND-backend builds on $installed_android Android device(s) and $installed_ios_physical physical iOS device(s), $installed_ios iOS simulator(s)."
 if (( ${#failures[@]} > 0 )); then
   printf 'ERROR: Installation failed on %d device(s):\n' "${#failures[@]}" >&2
   printf '  - %s\n' "${failures[@]}" >&2

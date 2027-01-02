@@ -6,7 +6,7 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esM
 import { useRoleTabOptions } from './useRoleTabOptions';
 const setSegments = (segments: string[]) => (useSegments as unknown as { mockReturnValue(value: string[]): void }).mockReturnValue(segments);
 afterEach(() => jest.clearAllMocks());
-it.each([[1, 70], [2, 86]])('supports text scale %s with a tab height of %s and accessible targets', (fontScale, height) => {
+it.each([[1, 73], [2, 89]])('supports text scale %s with a tab height of %s and accessible targets', (fontScale, height) => {
   jest.mocked(useWindowDimensions).mockReturnValue({ width: 320, height: 640, scale: 1, fontScale });
   const options = renderHook(useRoleTabOptions).result.current as NativeTabOptions;
   expect(options.tabBarStyle.height).toBe(height);

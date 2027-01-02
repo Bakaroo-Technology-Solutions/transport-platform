@@ -8,7 +8,7 @@ export default function DriverLayout() {
   const screenOptions = useRoleTabOptions();
   const { hasPermission, hasAnyPermission } = useAuth();
   return (
-    <RoleShell role="driver"><Tabs backBehavior="history"
+    <RoleShell role="driver"><Tabs backBehavior="initialRoute"
       screenOptions={screenOptions}
     >
       <Tabs.Screen
@@ -23,6 +23,7 @@ export default function DriverLayout() {
         name="rides"
         options={{
           href: hasPermission('DRIVER_PORTAL_ASSIGNMENT_VIEW') ? undefined : null,
+          popToTopOnBlur: true, // Reopening Trips should return to its list, not an old tracking detail.
           title: 'Trips',
           tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'car' : 'car-outline'} size={size} color={color} />,
         }}
@@ -46,9 +47,7 @@ export default function DriverLayout() {
       <Tabs.Screen name="notifications" options={{ href: null }} />
       <Tabs.Screen
         name="compliance"
-        options={{
-          href: hasPermission('DRIVER_PORTAL_COMPLIANCE_VIEW') ? undefined : null,
-        }}
+        options={{ href: null }}
       />
       <Tabs.Screen
         name="profile"
@@ -58,7 +57,7 @@ export default function DriverLayout() {
           tabBarIcon: ({ color, size }) => <Ionicons name="person-outline" size={size} color={color} />,
         }}
       />
-      <Tabs.Screen name="vehicle" options={{ href: hasPermission('DRIVER_PORTAL_VEHICLE_VIEW') ? undefined : null }} />
+      <Tabs.Screen name="vehicle" options={{ href: null }} />
     </Tabs></RoleShell>
   );
 }

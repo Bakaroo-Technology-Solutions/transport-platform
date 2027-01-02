@@ -27,7 +27,7 @@ class PlatformAdminBootstrapRunnerTest {
 
     @Test
     void existingPlatformAdminDoesNotRequireBootstrapPassword() {
-        when(appUserRepository.findForAuthenticationByEmail("samuelweld2018@gmail.com"))
+        when(appUserRepository.findForAuthenticationByEmail("admin@example.test"))
                 .thenReturn(Optional.of(new AppUser()));
 
         assertDoesNotThrow(() -> runner(null).run(null));
@@ -37,7 +37,7 @@ class PlatformAdminBootstrapRunnerTest {
 
     @Test
     void missingPlatformAdminAcceptsConfiguredPassword() {
-        when(appUserRepository.findForAuthenticationByEmail("samuelweld2018@gmail.com"))
+        when(appUserRepository.findForAuthenticationByEmail("admin@example.test"))
                 .thenReturn(Optional.empty());
 
         when(passwordEncoder.encode("Password123")).thenReturn("encoded-password");
@@ -50,9 +50,8 @@ class PlatformAdminBootstrapRunnerTest {
     private PlatformAdminBootstrapRunner runner(String password) {
         PlatformAdminBootstrapProperties properties = new PlatformAdminBootstrapProperties();
         properties.setEnabled(true);
+        properties.setEmail("admin@example.test");
         properties.setPassword(password);
-        var runner = new PlatformAdminBootstrapRunner(properties, appUserRepository, passwordEncoder);
-        org.springframework.test.util.ReflectionTestUtils.setField(runner,"temporaryPasswordClock",java.time.Clock.systemUTC());
-        return runner;
+        return new PlatformAdminBootstrapRunner(properties, appUserRepository, passwordEncoder, java.time.Clock.systemUTC());
     }
 }

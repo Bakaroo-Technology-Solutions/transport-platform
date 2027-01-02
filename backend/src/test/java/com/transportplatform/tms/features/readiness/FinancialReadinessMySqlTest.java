@@ -56,6 +56,7 @@ class FinancialReadinessMySqlTest {
     @MockitoBean BillingAccessService billingAccess;
     @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
     @MockitoBean CurrentAuthenticatedUserService users;
+    @MockitoBean com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService transactionalAuthorization;
     @MockitoBean DriverPortalAccessService driverAccess;
     @MockitoBean TenantTimeService time;
     @MockitoBean AuditLogService audit;
@@ -64,9 +65,12 @@ class FinancialReadinessMySqlTest {
     @BeforeEach void setup() {
         tenant=UUID.randomUUID().toString();
         when(billingAccess.requireCompanyTenantId()).thenReturn(tenant);
+        when(billingAccess.requireCompanyTenantId(org.mockito.ArgumentMatchers.any())).thenReturn(tenant);
         Tenant t=new Tenant();t.setId(tenant);t.setTenantCode(tenant);t.setCompanyName("Test Transport");t.setLegalName("Test "+tenant);t.setEmail("test@example.com");t.setPhone("5551234567");t.setAddressLine1("1 Main St");t.setCity("Boston");t.setState("MA");t.setZipCode("02110");t.setCountry("US");t.setBusinessType("Transport");t.setSubscriptionPlan("STANDARD");t.setStatus(TenantStatus.ACTIVE);em.persist(t);
         rider=new Rider();rider.setTenantId(tenant);rider.setRiderCode("R-1");rider.setFirstName("Test");rider.setLastName("Rider");rider.setPrimaryPhone("5551234567");rider.setRiderType(RiderType.STUDENT);rider.setStatus(RiderStatus.ACTIVE);em.persist(rider);em.flush();
-        when(users.requireCurrentUser()).thenReturn(new AuthenticatedUser(1L,tenant,"admin@example.com","Test","Admin","",true,true,false,List.of(new SimpleGrantedAuthority("ROLE_TENANT_ADMIN"))));
+        var admin = new AuthenticatedUser(1L,tenant,"admin@example.com","Test","Admin","",true,true,false,List.of(new SimpleGrantedAuthority("ROLE_TENANT_ADMIN"),new SimpleGrantedAuthority("PERMISSION_DRIVER_EARNINGS_VIEW"),new SimpleGrantedAuthority("PERMISSION_DRIVER_PAYOUT_VIEW")));
+        when(users.requireCurrentUser()).thenReturn(admin);
+        when(transactionalAuthorization.requirePermission(org.mockito.ArgumentMatchers.any())).thenReturn(admin);
         when(time.today(tenant)).thenReturn(LocalDate.of(2026,11,25));
     }
     Ride ride(String code,RideStatus status) {

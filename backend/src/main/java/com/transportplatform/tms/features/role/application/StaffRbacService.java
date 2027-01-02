@@ -112,7 +112,9 @@ public class StaffRbacService {
     public List<StaffRoleResponse> listTenantRoles() {
         AuthenticatedUser actor = requireTenantPermission(TransportPermission.ROLE_VIEW);
         return roleRepository.findByScopeTypeAndTenantIdOrderByDisplayNameAsc(RoleScopeType.TENANT, actor.tenantId())
-                .stream().map(this::toResponse).toList();
+                .stream().filter(role -> role.getTemplateKey() == null
+                        || !PORTAL_IDENTITY_ROLES.stream().anyMatch(name -> name.name().equals(role.getTemplateKey())))
+                .map(this::toResponse).toList();
     }
 
     @Transactional
