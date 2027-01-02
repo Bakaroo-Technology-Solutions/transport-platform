@@ -56,6 +56,7 @@ class FinancialReadinessMySqlTest {
     @MockitoBean BillingAccessService billingAccess;
     @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
     @MockitoBean CurrentAuthenticatedUserService users;
+    @MockitoBean com.transportplatform.tms.features.role.application.TransactionalStaffAuthorizationService transactionalAuthorization;
     @MockitoBean DriverPortalAccessService driverAccess;
     @MockitoBean TenantTimeService time;
     @MockitoBean AuditLogService audit;

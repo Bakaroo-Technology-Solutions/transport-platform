@@ -83,6 +83,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 class DriverPortalRideActionMySqlIntegrationTest {
     @MockitoBean private com.transportplatform.tms.features.route.application.AutomaticRouteCompletionService routeCompletion;
+    @MockitoBean private com.transportplatform.tms.features.role.application.EffectivePermissionService effectivePermissions;
     @org.springframework.test.context.bean.override.mockito.MockitoBean
     com.transportplatform.tms.features.saas.application.TenantEntitlementService entitlements;
 

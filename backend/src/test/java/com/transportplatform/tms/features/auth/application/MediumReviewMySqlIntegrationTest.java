@@ -97,7 +97,7 @@ class MediumReviewMySqlIntegrationTest {
 
     @BeforeEach
     void principal() {
-        actor("tenant.admin@demo.test");
+        actor("samuelweld2018+ta1t1@gmail.com");
     }
 
     @BeforeEach
@@ -398,7 +398,7 @@ class MediumReviewMySqlIntegrationTest {
             Callable<Boolean> apply =
                     () -> {
                         assertThat(start.await(5, TimeUnit.SECONDS)).isTrue();
-                        actor("tenant.admin@demo.test");
+                        actor("samuelweld2018+ta1t1@gmail.com");
                         try {
                             adjustments.applyCredit(
                                     note.id(),
@@ -473,7 +473,7 @@ class MediumReviewMySqlIntegrationTest {
 
     @Test
     void driverActionStoresOriginalResultAndSerializesConcurrentRetries() throws Exception {
-        actor("driver@demo.test");
+        actor("samuelweld2018+d1t1@gmail.com");
         String key = UUID.randomUUID().toString();
         var calls = new AtomicInteger();
         assertThat(
@@ -514,7 +514,7 @@ class MediumReviewMySqlIntegrationTest {
             Callable<String> run =
                     () -> {
                         assertThat(start.await(5, TimeUnit.SECONDS)).isTrue();
-                        actor("driver@demo.test");
+                        actor("samuelweld2018+d1t1@gmail.com");
                         try {
                             return actions.execute(
                                     concurrent,
@@ -544,7 +544,7 @@ class MediumReviewMySqlIntegrationTest {
     @Test
     void gpsRejectsOldAndRapidSamplesAndStopsShowingCompletedTrips() {
         db.update("UPDATE rides SET status='DRIVER_EN_ROUTE',driver_id=1,vehicle_id=1 WHERE id=1");
-        actor("driver@demo.test");
+        actor("samuelweld2018+d1t1@gmail.com");
         var sample = new DriverLocationSnapshotRequest(33.75, -84.39, 5.0, 0.0, 0.0, Instant.now());
         locations.captureDriverRideSnapshot(1L, sample);
         assertThatThrownBy(() -> locations.captureDriverRideSnapshot(1L, sample))
@@ -563,7 +563,7 @@ class MediumReviewMySqlIntegrationTest {
                 .isInstanceOf(ApiException.class);
         db.update("UPDATE rides SET status='COMPLETED' WHERE id=1");
         assertThat(locations.getLatestDriverRideSnapshot(1L)).isNull();
-        actor("tenant.admin@demo.test");
+        actor("samuelweld2018+ta1t1@gmail.com");
         assertThat(locations.getLatestCompanyRideSnapshot(1L)).isNull();
     }
 
@@ -572,12 +572,12 @@ class MediumReviewMySqlIntegrationTest {
         db.update(
                 "UPDATE app_users SET"
                         + " mfa_secret=NULL,mfa_recovery_hashes=NULL,mfa_pending_secret=NULL WHERE"
-                        + " email='tenant.admin@demo.test'");
+                        + " email='samuelweld2018+ta1t1@gmail.com'");
         var login =
                 call(
                         HttpMethod.POST,
                         "/v1/auth/login",
-                        Map.of("email", "tenant.admin@demo.test", "password", "Password123"),
+                        Map.of("email", "samuelweld2018+ta1t1@gmail.com", "password", "Password123"),
                         null);
         assertThat(login.getStatusCode().value()).isEqualTo(200);
         String token = login.getBody().path("data").path("accessToken").asText();
@@ -599,7 +599,7 @@ class MediumReviewMySqlIntegrationTest {
                                 .getStatusCode()
                                 .value())
                 .isEqualTo(200);
-        var user = users.findForAuthenticationByEmail("tenant.admin@demo.test").orElseThrow();
+        var user = users.findForAuthenticationByEmail("samuelweld2018+ta1t1@gmail.com").orElseThrow();
         byte[] secret =
                 ReflectionTestUtils.invokeMethod(
                         mfa, "decrypt", user.getMfaPendingSecret(), user.getId());
@@ -619,7 +619,7 @@ class MediumReviewMySqlIntegrationTest {
                         "/v1/auth/login",
                         Map.of(
                                 "email",
-                                "tenant.admin@demo.test",
+                                "samuelweld2018+ta1t1@gmail.com",
                                 "password",
                                 "Password123",
                                 "mfaCode",
@@ -701,7 +701,7 @@ class MediumReviewMySqlIntegrationTest {
         assertThatThrownBy(() -> billingAccess.findAllInvoicesForTenant("another-tenant"))
                 .isInstanceOf(ApiException.class);
         assertThat(billingAccess.findAllInvoicesForTenant(TENANT)).isNotNull();
-        actor("platform.admin@demo.test");
+        actor("samuelweld2018+pa1@gmail.com");
         assertThatThrownBy(() -> billingAccess.findAllInvoicesForTenant(TENANT))
                 .isInstanceOf(ApiException.class);
     }
@@ -725,7 +725,7 @@ class MediumReviewMySqlIntegrationTest {
                 TENANT,
                 "a".repeat(64),
                 pinned,
-                users.findForAuthenticationByEmail("tenant.admin@demo.test").orElseThrow().getId());
+                users.findForAuthenticationByEmail("samuelweld2018+ta1t1@gmail.com").orElseThrow().getId());
         db.update(
                 "INSERT INTO"
                     + " privacy_retention_policies(scope_key,legal_hold,location_days,updated_by,updated_at)"
@@ -762,13 +762,13 @@ class MediumReviewMySqlIntegrationTest {
         db.update(
                 "UPDATE app_users SET"
                     + " must_change_password=TRUE,temporary_password_expires_at=DATE_ADD(UTC_TIMESTAMP(6),INTERVAL"
-                    + " 24 HOUR) WHERE email='billing@demo.test'");
+                    + " 24 HOUR) WHERE email='samuelweld2018+ba1t1@gmail.com'");
         try {
             var login =
                     call(
                             HttpMethod.POST,
                             "/v1/auth/login",
-                            Map.of("email", "billing@demo.test", "password", "Password123"),
+                            Map.of("email", "samuelweld2018+ba1t1@gmail.com", "password", "Password123"),
                             null);
             assertThat(login.getStatusCode().value()).isEqualTo(200);
             assertThat(
@@ -787,14 +787,14 @@ class MediumReviewMySqlIntegrationTest {
                     .isEqualTo(401);
             db.update(
                     "UPDATE app_users SET temporary_password_expires_at=NULL WHERE"
-                            + " email='billing@demo.test'");
+                            + " email='samuelweld2018+ba1t1@gmail.com'");
             assertThat(
                             call(
                                             HttpMethod.POST,
                                             "/v1/auth/login",
                                             Map.of(
                                                     "email",
-                                                    "billing@demo.test",
+                                                    "samuelweld2018+ba1t1@gmail.com",
                                                     "password",
                                                     "Password123"),
                                             null)
@@ -805,7 +805,7 @@ class MediumReviewMySqlIntegrationTest {
             db.update(
                     "UPDATE app_users SET"
                             + " must_change_password=FALSE,temporary_password_expires_at=NULL WHERE"
-                            + " email='billing@demo.test'");
+                            + " email='samuelweld2018+ba1t1@gmail.com'");
         }
     }
 
@@ -861,7 +861,7 @@ class MediumReviewMySqlIntegrationTest {
                 call(
                         HttpMethod.POST,
                         "/v1/auth/login",
-                        Map.of("email", "platform.admin@demo.test", "password", "Password123"),
+                        Map.of("email", "samuelweld2018+pa1@gmail.com", "password", "Password123"),
                         null);
         assertThat(login.getStatusCode().value()).isEqualTo(200);
         String token = login.getBody().path("data").path("accessToken").asText();
@@ -894,7 +894,7 @@ class MediumReviewMySqlIntegrationTest {
                 call(
                         HttpMethod.POST,
                         "/v1/auth/login",
-                        Map.of("email", "platform.admin@demo.test", "password", "Password123"),
+                        Map.of("email", "samuelweld2018+pa1@gmail.com", "password", "Password123"),
                         null);
         assertThat(login.getStatusCode().value()).isEqualTo(200);
         token = login.getBody().path("data").path("accessToken").asText();
@@ -907,7 +907,7 @@ class MediumReviewMySqlIntegrationTest {
                                 .getStatusCode()
                                 .value())
                 .isEqualTo(200);
-        var user = users.findForAuthenticationByEmail("platform.admin@demo.test").orElseThrow();
+        var user = users.findForAuthenticationByEmail("samuelweld2018+pa1@gmail.com").orElseThrow();
         byte[] secret =
                 ReflectionTestUtils.invokeMethod(
                         mfa, "decrypt", user.getMfaPendingSecret(), user.getId());
@@ -927,7 +927,7 @@ class MediumReviewMySqlIntegrationTest {
                         "/v1/auth/login",
                         Map.of(
                                 "email",
-                                "platform.admin@demo.test",
+                                "samuelweld2018+pa1@gmail.com",
                                 "password",
                                 "Password123",
                                 "mfaCode",

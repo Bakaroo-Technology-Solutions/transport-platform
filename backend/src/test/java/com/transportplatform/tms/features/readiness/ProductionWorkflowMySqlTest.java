@@ -89,13 +89,21 @@ class ProductionWorkflowMySqlTest {
         return http.exchange("http://"+System.getProperty("transport.test.host","localhost")+":"+port+"/api"+path,method,new HttpEntity<>(body,headers),JsonNode.class);
     }
     private String login(String role) {
-        var r=call(HttpMethod.POST,"/v1/auth/login",Map.of("email",role+"@demo.test","password","Password123"),null,
+        String email=Map.of(
+                "rider", "samuelweld2018+r1t1@gmail.com",
+                "guardian", "samuelweld2018+g1t1@gmail.com",
+                "driver", "samuelweld2018+d1t1@gmail.com",
+                "tenant.admin", "samuelweld2018+ta1t1@gmail.com",
+                "billing", "samuelweld2018+ba1t1@gmail.com",
+                "organization", "samuelweld2018+oc1t1@gmail.com").get(role);
+        if(email==null) throw new IllegalArgumentException("No seeded account for role "+role);
+        var r=call(HttpMethod.POST,"/v1/auth/login",Map.of("email",email,"password","Password123"),null,
                 Map.of("X-Client-Platform",Set.of("driver","rider","guardian").contains(role)?"mobile":"web"));
         assertEquals(200,r.getStatusCode().value(),r.toString());return r.getBody().path("data").path("accessToken").asText();
     }
     @Test void riderLoginListsOwnUpcomingTripsBeforePagingAndRejectsOtherRidersDetailsAndTracking() {
         String token=login("rider");
-        long rider=jdbc.queryForObject("SELECT id FROM riders WHERE email='rider@demo.test'",Long.class);
+        long rider=jdbc.queryForObject("SELECT id FROM riders WHERE email='samuelweld2018+r1t1@gmail.com'",Long.class);
         long source=jdbc.queryForObject("SELECT id FROM rides WHERE rider_id=? ORDER BY id LIMIT 1",Long.class,rider);
         String tenant=jdbc.queryForObject("SELECT tenant_id FROM riders WHERE id=?",String.class,rider);
         long otherRider=jdbc.queryForObject("SELECT id FROM riders WHERE tenant_id=? AND id<>? ORDER BY id LIMIT 1",Long.class,tenant,rider);
@@ -168,7 +176,7 @@ class ProductionWorkflowMySqlTest {
     }
 
     @Test void optionalMfaAllowsUnenrolledPlatformAdminToLoadSubscriptionPlans() {
-        var signed=call(HttpMethod.POST,"/v1/auth/login",Map.of("email","platform.admin@demo.test","password","Password123"),null,Map.of("X-Client-Platform","web"));
+        var signed=call(HttpMethod.POST,"/v1/auth/login",Map.of("email","samuelweld2018+pa1@gmail.com","password","Password123"),null,Map.of("X-Client-Platform","web"));
         assertEquals(200,signed.getStatusCode().value(),signed.toString());
         assertFalse(signed.getBody().path("data").path("user").path("mfaEnrollmentRequired").asBoolean());
         String token=signed.getBody().path("data").path("accessToken").asText();
@@ -187,7 +195,7 @@ class ProductionWorkflowMySqlTest {
         try {
             jdbc.update("UPDATE tenant_subscriptions SET status='SUSPENDED' WHERE id=?",id);
             assertEquals(403,call(HttpMethod.GET,"/company/drivers",null,token,Map.of()).getStatusCode().value());
-            assertEquals(403,call(HttpMethod.POST,"/v1/auth/login",Map.of("email","tenant.admin@demo.test","password","Password123"),null,Map.of("X-Client-Platform","web")).getStatusCode().value());
+            assertEquals(403,call(HttpMethod.POST,"/v1/auth/login",Map.of("email","samuelweld2018+ta1t1@gmail.com","password","Password123"),null,Map.of("X-Client-Platform","web")).getStatusCode().value());
             jdbc.update("UPDATE tenant_subscriptions SET status='ACTIVE',renewal_date=DATE_SUB(UTC_DATE(),INTERVAL 1 DAY) WHERE id=?",id);
             assertEquals(403,call(HttpMethod.GET,"/company/drivers",null,token,Map.of()).getStatusCode().value());
         } finally { jdbc.update("UPDATE tenant_subscriptions SET status='ACTIVE',renewal_date=? WHERE id=?",date,id); }
@@ -244,7 +252,7 @@ class ProductionWorkflowMySqlTest {
         assertEquals(200,activated.getStatusCode().value(),activated.toString());
         var recovery=activated.getBody().path("data").path("recoveryCodes");assertEquals(8,recovery.size());
         assertEquals(401,call(HttpMethod.GET,"/company/rides",null,token,Map.of()).getStatusCode().value());
-        var proof=new HashMap<String,Object>();proof.put("email","tenant.admin@demo.test");proof.put("password","Password123");
+        var proof=new HashMap<String,Object>();proof.put("email","samuelweld2018+ta1t1@gmail.com");proof.put("password","Password123");
         assertEquals(401,call(HttpMethod.POST,"/v1/auth/login",proof,null,Map.of()).getStatusCode().value());
         proof.put("mfaCode",recovery.get(0).asText());
         var signedIn=call(HttpMethod.POST,"/v1/auth/login",proof,null,Map.of());assertEquals(200,signedIn.getStatusCode().value(),signedIn.toString());
@@ -270,7 +278,7 @@ class ProductionWorkflowMySqlTest {
         var payload=mapper.convertValue(source,new tools.jackson.core.type.TypeReference<Map<String,Object>>(){});
         String day=LocalDate.now().plusDays(20).toString();
         payload.put("tripType","ROUND_TRIP");payload.put("status","SCHEDULED");
-        payload.put("riderId", jdbc.queryForObject("SELECT id FROM riders WHERE email='rider@demo.test'",Long.class));
+        payload.put("riderId", jdbc.queryForObject("SELECT id FROM riders WHERE email='samuelweld2018+r1t1@gmail.com'",Long.class));
         payload.put("scheduledPickupAt",day+"T12:00:00");payload.put("scheduledDropoffAt",day+"T13:00:00");
         payload.put("returnPickupAt",day+"T15:00:00");payload.put("returnDropoffAt",day+"T16:00:00");
         var created=call(HttpMethod.POST,"/company/rides",payload,token,Map.of());assertEquals(201,created.getStatusCode().value(),created.toString());

@@ -38,11 +38,13 @@ class LegacyEarningsMigrationMySqlTest {
         }
         var db = new JdbcTemplate(source);
         String tenant = "demo-metro-mobility-000000000001";
+        Long driverId = db.queryForObject(
+                "SELECT id FROM drivers WHERE tenant_id=? ORDER BY id LIMIT 1", Long.class, tenant);
         db.update(
                 "INSERT INTO"
                     + " driver_earnings_ledger(tenant_id,driver_id,ride_id,entry_type,status,amount,currency,created_by,updated_by,updated_at)"
-                    + " VALUES(?,1,1,'EARNED','EARNED',25,'USD','fixture','fixture',NOW())",
-                tenant);
+                    + " VALUES(?,?,1,'EARNED','EARNED',25,'USD','fixture','fixture',NOW())",
+                tenant, driverId);
         long legacy =
                 db.queryForObject(
                         "SELECT id FROM driver_earnings_ledger WHERE ride_id=1 AND"
@@ -58,8 +60,8 @@ class LegacyEarningsMigrationMySqlTest {
         db.update(
                 "INSERT INTO"
                     + " driver_earnings_ledger(tenant_id,driver_id,ride_id,entry_type,status,amount,currency,created_by,updated_by,updated_at)"
-                    + " VALUES(?,1,2,'EARNED','APPROVED',40,'USD','fixture','fixture',NOW())",
-                tenant);
+                    + " VALUES(?,?,2,'EARNED','APPROVED',40,'USD','fixture','fixture',NOW())",
+                tenant, driverId);
         long reviewed =
                 db.queryForObject(
                         "SELECT id FROM driver_earnings_ledger WHERE ride_id=2 AND"
@@ -97,8 +99,8 @@ class LegacyEarningsMigrationMySqlTest {
                                 db.update(
                                         "INSERT INTO"
                                             + " driver_earnings_ledger(tenant_id,driver_id,entry_type,status,amount,currency)"
-                                            + " VALUES(?,1,'EARNED','PENDING_REVIEW',1,'USD')",
-                                        tenant))
+                                            + " VALUES(?,?,'EARNED','PENDING_REVIEW',1,'USD')",
+                                        tenant, driverId))
                 .isInstanceOf(org.springframework.dao.DataAccessException.class);
     }
 
