@@ -204,16 +204,17 @@ class ProductionWorkflowMySqlTest {
 
     @Test void ledgerAggregatesAllInvoicesSeparatelyByCurrencyAndScope() {
         String tenant=jdbc.queryForObject("SELECT tenant_id FROM invoices WHERE id=1",String.class);
+        Long riderId=jdbc.queryForObject("SELECT rider_id FROM invoices WHERE id=1",Long.class);
         var rows=new ArrayList<Object[]>();
-        for(int i=0;i<1002;i++) rows.add(new Object[]{tenant,"AGG-"+i,"USD"});
+        for(int i=0;i<1002;i++) rows.add(new Object[]{tenant,"AGG-"+i,riderId,riderId,"USD"});
         jdbc.batchUpdate("""
             INSERT INTO invoices (tenant_id,invoice_number,bill_to_type,bill_to_id,bill_to_name_snapshot,rider_id,
                 invoice_date,due_date,subtotal,tax_amount,discount_amount,total_amount,amount_paid,balance_due,
                 currency,status,created_by,created_at,updated_by,updated_at)
-            VALUES (?,?,'RIDER',1,'Aggregate test',1,CURRENT_DATE,CURRENT_DATE,1,0,0,1,0,1,?,'ISSUED','test',NOW(),'test',NOW())
+            VALUES (?,?,'RIDER',?,'Aggregate test',?,CURRENT_DATE,CURRENT_DATE,1,0,0,1,0,1,?,'ISSUED','test',NOW(),'test',NOW())
             """,rows);
         try {
-            var result=totals.calculate(tenant,1L,null,List.of(),null);
+            var result=totals.calculate(tenant,riderId,null,List.of(),null);
             assertTrue(result.count()>=1002);
             assertTrue(result.balances().get("USD").compareTo(BigDecimal.valueOf(1002))>=0);
             assertFalse(result.balances().containsKey("CAD"));
@@ -294,8 +295,10 @@ class ProductionWorkflowMySqlTest {
         assertEquals(409,call(HttpMethod.PUT,"/company/rides/"+id,payload,token,Map.of("If-Match",version)).getStatusCode().value());
         assertEquals("SCHEDULED",call(HttpMethod.GET,"/company/rides/"+backId,null,token,Map.of()).getBody().path("data").path("status").asText());
         String driverToken=login("driver"),riderToken=login("rider");
+        long driverId=jdbc.queryForObject("SELECT id FROM drivers WHERE tenant_id=? AND email='samuelweld2018+d1t1@gmail.com'",Long.class,"demo-metro-mobility-000000000001");
+        long vehicleId=jdbc.queryForObject("SELECT id FROM vehicles WHERE tenant_id=? AND vehicle_code='VEH-201'",Long.class,"demo-metro-mobility-000000000001");
         for (long leg : new long[]{id,backId}) {
-            var assigned=call(HttpMethod.POST,"/company/rides/"+leg+"/assign-resources",Map.of("driverId",1,"vehicleId",1),token,Map.of());
+            var assigned=call(HttpMethod.POST,"/company/rides/"+leg+"/assign-resources",Map.of("driverId",driverId,"vehicleId",vehicleId),token,Map.of());
             assertEquals(200,assigned.getStatusCode().value(),assigned.toString());
             var stops=call(HttpMethod.PUT,"/company/rides/"+leg+"/delivery-evidence/stops",Map.of("pickupLatitude",42,"pickupLongitude",-71,"dropoffLatitude",42.01,"dropoffLongitude",-71.01),token,Map.of());
             assertEquals(200,stops.getStatusCode().value(),stops.toString());

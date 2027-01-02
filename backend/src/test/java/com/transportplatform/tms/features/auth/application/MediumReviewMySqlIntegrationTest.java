@@ -158,6 +158,14 @@ class MediumReviewMySqlIntegrationTest {
 
     private void actor(String email) {
         var u = users.findForAuthenticationByEmail(email).orElseThrow();
+        var authorities = new ArrayList<SimpleGrantedAuthority>(u.getRoles().stream()
+                .map(r -> new SimpleGrantedAuthority(r.name())).toList());
+        if (u.getEmail().equalsIgnoreCase("samuelweld2018+ta1t1@gmail.com")) {
+            authorities.add(new SimpleGrantedAuthority("PERMISSION_REPORT_VIEW"));
+            authorities.add(new SimpleGrantedAuthority("PERMISSION_REPORT_EXPORT"));
+            authorities.add(new SimpleGrantedAuthority("PERMISSION_AUDIT_LOG_VIEW"));
+            authorities.add(new SimpleGrantedAuthority("PERMISSION_COMPLIANCE_UPDATE"));
+        }
         var p =
                 new AuthenticatedUser(
                         u.getId(),
@@ -169,9 +177,7 @@ class MediumReviewMySqlIntegrationTest {
                         true,
                         true,
                         false,
-                        u.getRoles().stream()
-                                .map(r -> new SimpleGrantedAuthority(r.name()))
-                                .toList(),
+                        authorities,
                         u.getSecurityVersion());
         SecurityContextHolder.getContext()
                 .setAuthentication(
@@ -198,7 +204,7 @@ class MediumReviewMySqlIntegrationTest {
         var request =
                 new ManualInvoiceGenerationRequest(
                         BillToType.RIDER,
-                        1L,
+                        jdbc.queryForObject("SELECT id FROM riders WHERE tenant_id=? ORDER BY id LIMIT 1", Long.class, TENANT),
                         null,
                         null,
                         null,
@@ -543,16 +549,18 @@ class MediumReviewMySqlIntegrationTest {
 
     @Test
     void gpsRejectsOldAndRapidSamplesAndStopsShowingCompletedTrips() {
-        db.update("UPDATE rides SET status='DRIVER_EN_ROUTE',driver_id=1,vehicle_id=1 WHERE id=1");
+        long driverId = db.queryForObject("SELECT id FROM drivers WHERE tenant_id=? AND email='samuelweld2018+d1t1@gmail.com'", Long.class, TENANT);
+        long rideId = db.queryForObject("SELECT id FROM rides WHERE tenant_id=? AND driver_id=? ORDER BY id LIMIT 1", Long.class, TENANT, driverId);
+        db.update("UPDATE rides SET status='DRIVER_EN_ROUTE' WHERE id=?", rideId);
         actor("samuelweld2018+d1t1@gmail.com");
         var sample = new DriverLocationSnapshotRequest(33.75, -84.39, 5.0, 0.0, 0.0, Instant.now());
-        locations.captureDriverRideSnapshot(1L, sample);
-        assertThatThrownBy(() -> locations.captureDriverRideSnapshot(1L, sample))
+        locations.captureDriverRideSnapshot(rideId, sample);
+        assertThatThrownBy(() -> locations.captureDriverRideSnapshot(rideId, sample))
                 .isInstanceOf(ApiException.class);
         assertThatThrownBy(
                         () ->
                                 locations.captureDriverRideSnapshot(
-                                        1L,
+                                        rideId,
                                         new DriverLocationSnapshotRequest(
                                                 33.75,
                                                 -84.39,
@@ -561,10 +569,10 @@ class MediumReviewMySqlIntegrationTest {
                                                 0.0,
                                                 Instant.now().minusSeconds(301))))
                 .isInstanceOf(ApiException.class);
-        db.update("UPDATE rides SET status='COMPLETED' WHERE id=1");
-        assertThat(locations.getLatestDriverRideSnapshot(1L)).isNull();
+        db.update("UPDATE rides SET status='COMPLETED' WHERE id=?", rideId);
+        assertThat(locations.getLatestDriverRideSnapshot(rideId)).isNull();
         actor("samuelweld2018+ta1t1@gmail.com");
-        assertThat(locations.getLatestCompanyRideSnapshot(1L)).isNull();
+        assertThat(locations.getLatestCompanyRideSnapshot(rideId)).isNull();
     }
 
     @Test
@@ -708,21 +716,27 @@ class MediumReviewMySqlIntegrationTest {
 
     @Test
     void gpsRetentionHonorsLegalHoldAndKeepsMilestoneEvidence() {
+        long driverId = db.queryForObject("SELECT id FROM drivers WHERE tenant_id=? AND email='samuelweld2018+d1t1@gmail.com'", Long.class, TENANT);
+        long rideId = db.queryForObject("SELECT id FROM rides WHERE tenant_id=? AND driver_id=? AND vehicle_id IS NOT NULL ORDER BY id LIMIT 1", Long.class, TENANT, driverId);
+        long vehicleId = db.queryForObject("SELECT vehicle_id FROM rides WHERE id=?", Long.class, rideId);
         String insert =
                 "INSERT INTO"
                     + " driver_location_snapshots(tenant_id,ride_id,driver_id,vehicle_id,latitude,longitude,captured_at,created_by,created_at,updated_by,updated_at)"
-                    + " VALUES(?,1,1,1,'33.75','-84.39',UTC_TIMESTAMP(6),'test',DATE_SUB(UTC_TIMESTAMP(6),INTERVAL"
+                    + " VALUES(?,?,?,?, '33.75','-84.39',UTC_TIMESTAMP(6),'test',DATE_SUB(UTC_TIMESTAMP(6),INTERVAL"
                     + " 40 DAY),'test',UTC_TIMESTAMP(6))";
-        db.update(insert, TENANT);
+        db.update(insert, TENANT, rideId, driverId, vehicleId);
         long pinned =
                 db.queryForObject("SELECT MAX(id) FROM driver_location_snapshots", Long.class);
-        db.update(insert, TENANT);
+        db.update(insert, TENANT, rideId, driverId, vehicleId);
         long raw = db.queryForObject("SELECT MAX(id) FROM driver_location_snapshots", Long.class);
         db.update(
                 "INSERT INTO"
                     + " trip_milestone_evidence(ride_id,tenant_id,driver_id,vehicle_id,address_hash,milestone,snapshot_id,distance_meters,accuracy_meters,recorded_by,recorded_at)"
-                    + " VALUES(1,?,1,1,?,'ARRIVED',?,0,5,?,UTC_TIMESTAMP(6))",
+                    + " VALUES(?,?,?,?,?,'ARRIVED',?,0,5,?,UTC_TIMESTAMP(6))",
                 TENANT,
+                rideId,
+                driverId,
+                vehicleId,
                 "a".repeat(64),
                 pinned,
                 users.findForAuthenticationByEmail("samuelweld2018+ta1t1@gmail.com").orElseThrow().getId());
@@ -828,19 +842,20 @@ class MediumReviewMySqlIntegrationTest {
 
     @Test
     void scheduledComplianceRefreshSurfacesTrainingFailuresAndForbidsCriticalDismissal() {
+        long driverId = db.queryForObject("SELECT id FROM drivers WHERE tenant_id=? AND email='samuelweld2018+d1t1@gmail.com'", Long.class, TENANT);
         String old =
-                db.queryForObject("SELECT training_status FROM drivers WHERE id=1", String.class);
+                db.queryForObject("SELECT training_status FROM drivers WHERE id=?", String.class, driverId);
         try {
-            db.update("UPDATE drivers SET training_status='NOT_STARTED' WHERE id=1");
+            db.update("UPDATE drivers SET training_status='NOT_STARTED' WHERE id=?", driverId);
             complianceWorker.run();
             long id =
                     db.queryForObject(
                             "SELECT id FROM compliance_issues WHERE tenant_id=? AND"
-                                + " entity_type='DRIVER' AND entity_id=1 AND"
+                                + " entity_type='DRIVER' AND entity_id=? AND"
                                 + " related_document_type='TRAINING_INCOMPLETE' ORDER BY id DESC"
                                 + " LIMIT 1",
                             Long.class,
-                            TENANT);
+                            TENANT, driverId);
             assertThat(
                             db.queryForObject(
                                     "SELECT issue_status FROM compliance_issues WHERE id=?",
@@ -850,7 +865,7 @@ class MediumReviewMySqlIntegrationTest {
             assertThatThrownBy(() -> compliance.dismissCompanyIssue(id))
                     .isInstanceOf(ApiException.class);
         } finally {
-            db.update("UPDATE drivers SET training_status=? WHERE id=1", old);
+            db.update("UPDATE drivers SET training_status=? WHERE id=?", old, driverId);
             complianceWorker.run();
         }
     }

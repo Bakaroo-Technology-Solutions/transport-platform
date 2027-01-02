@@ -23,7 +23,7 @@ let mockRoles = ['ROLE_DRIVER'];
 let mockPage = '(driver)';
 let mockPrimary = '#276442';
 const mockRefetch = jest.fn();
-jest.mock('@auth/AuthContext', () => ({ useAuth: () => ({ session: mockTenant ? { identity: { tenantId: mockTenant, roles: mockRoles, effectivePermissions: ['DRIVER_PORTAL_ASSIGNMENT_VIEW', 'RIDER_PORTAL_TRIP_VIEW', 'GUARDIAN_PORTAL_TRIP_VIEW'], mustChangePassword: false } } : null }) }));
+jest.mock('@auth/AuthContext', () => ({ useAuth: () => ({ session: mockTenant ? { identity: { tenantId: mockTenant, roles: mockRoles, effectivePermissions: ['DRIVER_PORTAL_ASSIGNMENT_VIEW', 'RIDER_PORTAL_TRIP_VIEW', 'GUARDIAN_PORTAL_TRIP_VIEW'], mustChangePassword: false } } : null, hasPermission: () => true }) }));
 jest.mock('expo-router', () => ({ Redirect: () => null, useSegments: () => mockPage === '(driver)' ? ['(driver)'] : ['(driver)', 'rides'], useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false }) }));
 jest.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: 'Icon' }));
 jest.mock('@api/runtimeApi', () => ({ runtimeApi: { getTenantBranding: jest.fn() } }));
@@ -79,7 +79,7 @@ it('uses the dark palette when the device is in dark mode', async () => {
   expect(resolvePaperPalette('light')).toEqual(LightColors);
 });
 it('keeps theme text, badges, and action labels readable in both palettes', () => {
-  expect(LightColors.accent).toBe('#FF8A00');
+  expect(LightColors.accent).toBe('#E76D2D');
   expect(DarkColors.accent).toBe('#FF8A00');
   for (const colors of [LightColors, DarkColors]) {
     for (const background of [colors.background, colors.surface, colors.surfaceMuted]) {

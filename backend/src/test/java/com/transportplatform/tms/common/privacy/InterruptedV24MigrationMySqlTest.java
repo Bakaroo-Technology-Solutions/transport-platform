@@ -84,7 +84,7 @@ class InterruptedV24MigrationMySqlTest {
           .isEqualTo(1);
       PrivacyMaintenanceCommand.resumeFailedV24(
           MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword());
-      migration(null).migrate();
+      migration("24").migrate();
       assertThat(
               db.queryForObject(
                   "SELECT COUNT(*) FROM flyway_schema_history WHERE version='24' AND success=TRUE",
