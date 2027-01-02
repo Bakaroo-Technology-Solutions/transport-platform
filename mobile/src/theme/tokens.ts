@@ -20,7 +20,7 @@ export const LightColors = {
   surfaceStrong: '#0C5258',
   accent: '#E76D2D',
   accentForeground: '#AC3F11',
-  onAccent: '#ffffff',
+  onAccent: '#102A30',
   successSoft: '#E0F2EA',
   warningSoft: '#F9E8AF',
   errorSoft: '#FCE8DC',
@@ -42,7 +42,7 @@ export const LightColors = {
   black: '#000000',
 
   // Status badge colours
-  statusActive: '#2F9D73',
+  statusActive: '#197357',
   statusInactive: '#616161',
   statusPending: '#805000',
   statusSuspended: '#b42318',

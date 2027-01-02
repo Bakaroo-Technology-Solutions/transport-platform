@@ -62,7 +62,7 @@ public class BillingAdjustmentService {
         this.fingerprints = fingerprints;
     }
 
-    @Transactional
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public Refund refund(long paymentId, RefundRequest request, String key) {
         return intent(
                 TransportPermission.PAYMENT_VOID,
@@ -118,7 +118,7 @@ public class BillingAdjustmentService {
                 this::refundById);
     }
 
-    @Transactional
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public CreditNote createCredit(long invoiceId, CreditRequest request, String key) {
         return intent(
                 TransportPermission.INVOICE_UPDATE,
@@ -167,7 +167,7 @@ public class BillingAdjustmentService {
                 this::creditById);
     }
 
-    @Transactional
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public CreditApplication applyCredit(long noteId, ApplyCreditRequest request, String key) {
         return intent(
                 TransportPermission.PAYMENT_APPLY,
@@ -230,7 +230,7 @@ public class BillingAdjustmentService {
                 this::applicationById);
     }
 
-    @Transactional
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public CreditNote voidCredit(long id, VoidCreditRequest request, String key) {
         return intent(
                 TransportPermission.INVOICE_UPDATE,

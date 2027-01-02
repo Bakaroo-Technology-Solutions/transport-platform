@@ -163,6 +163,14 @@ class MediumReviewMySqlIntegrationTest {
         if (u.getEmail().equalsIgnoreCase("samuelweld2018+ta1t1@gmail.com")) {
             authorities.add(new SimpleGrantedAuthority("PERMISSION_REPORT_VIEW"));
             authorities.add(new SimpleGrantedAuthority("PERMISSION_REPORT_EXPORT"));
+            authorities.add(new SimpleGrantedAuthority("PERMISSION_INVOICE_VIEW"));
+            authorities.add(new SimpleGrantedAuthority("PERMISSION_INVOICE_CREATE"));
+            authorities.add(new SimpleGrantedAuthority("PERMISSION_INVOICE_UPDATE"));
+            authorities.add(new SimpleGrantedAuthority("PERMISSION_INVOICE_ISSUE"));
+            authorities.add(new SimpleGrantedAuthority("PERMISSION_PAYMENT_VIEW"));
+            authorities.add(new SimpleGrantedAuthority("PERMISSION_PAYMENT_RECORD"));
+            authorities.add(new SimpleGrantedAuthority("PERMISSION_PAYMENT_APPLY"));
+            authorities.add(new SimpleGrantedAuthority("PERMISSION_PAYMENT_VOID"));
             authorities.add(new SimpleGrantedAuthority("PERMISSION_AUDIT_LOG_VIEW"));
             authorities.add(new SimpleGrantedAuthority("PERMISSION_COMPLIANCE_UPDATE"));
         }
@@ -204,7 +212,7 @@ class MediumReviewMySqlIntegrationTest {
         var request =
                 new ManualInvoiceGenerationRequest(
                         BillToType.RIDER,
-                        jdbc.queryForObject("SELECT id FROM riders WHERE tenant_id=? ORDER BY id LIMIT 1", Long.class, TENANT),
+                        db.queryForObject("SELECT id FROM riders WHERE tenant_id=? ORDER BY id LIMIT 1", Long.class, TENANT),
                         null,
                         null,
                         null,
@@ -733,8 +741,8 @@ class MediumReviewMySqlIntegrationTest {
                 "INSERT INTO"
                     + " trip_milestone_evidence(ride_id,tenant_id,driver_id,vehicle_id,address_hash,milestone,snapshot_id,distance_meters,accuracy_meters,recorded_by,recorded_at)"
                     + " VALUES(?,?,?,?,?,'ARRIVED',?,0,5,?,UTC_TIMESTAMP(6))",
-                TENANT,
                 rideId,
+                TENANT,
                 driverId,
                 vehicleId,
                 "a".repeat(64),

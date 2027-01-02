@@ -12,7 +12,7 @@ INSERT INTO driver_documents
 SELECT d.tenant_id,d.id,t.kind,'synthetic-review-document','2030-12-31','VERIFIED','ACTIVE',
 'isolated-review-fixture',NOW(),'isolated-review-fixture',NOW(),'isolated-review-fixture',NOW()
 FROM drivers d CROSS JOIN (SELECT 'DRIVER_LICENSE' kind UNION ALL SELECT 'BACKGROUND_CHECK' UNION ALL SELECT 'DRUG_TEST' UNION ALL SELECT 'CONTRACT_AGREEMENT') t
-WHERE d.tenant_id='demo-metro-mobility-000000000001' AND d.email='samuelweld2018+d2t1@gmail.com';
+WHERE d.tenant_id='demo-metro-mobility-000000000001' AND d.email='samuelweld2018+d1t1@gmail.com';
 INSERT INTO vehicle_documents
 (tenant_id,vehicle_id,document_type,file_name,expiry_date,verification_status,status,uploaded_by,uploaded_at,created_by,created_at,updated_by,updated_at)
 SELECT v.tenant_id,v.id,t.kind,'synthetic-review-document','2030-12-31','VERIFIED','ACTIVE',
@@ -23,4 +23,4 @@ WHERE v.tenant_id='demo-metro-mobility-000000000001' AND v.vehicle_code='VEH-201
 -- Match the synthetic verified documents; live qualification fields are also enforced.
 UPDATE drivers SET license_expiry_date='2030-12-31',background_check_status='CLEAR',
 background_check_expiry_date='2030-12-31',drug_test_status='CLEAR',drug_test_expiry_date='2030-12-31',
-training_status='COMPLETED' WHERE tenant_id='demo-metro-mobility-000000000001' AND email='samuelweld2018+d2t1@gmail.com';
+training_status='COMPLETED' WHERE tenant_id='demo-metro-mobility-000000000001' AND email='samuelweld2018+d1t1@gmail.com';

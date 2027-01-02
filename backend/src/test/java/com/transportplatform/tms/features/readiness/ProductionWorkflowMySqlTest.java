@@ -308,7 +308,7 @@ class ProductionWorkflowMySqlTest {
                 assertEquals(400,call(HttpMethod.POST,"/company/rides/"+leg+"/"+action,Map.of(),token,Map.of()).getStatusCode().value());
                 boolean drop=action.equals("dropped-off");
                 // Advance the synthetic receipt interval without weakening the production limiter.
-                jdbc.update("UPDATE driver_location_snapshots SET created_at=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 6 SECOND) WHERE tenant_id=? AND driver_id=1","demo-metro-mobility-000000000001");
+                jdbc.update("UPDATE driver_location_snapshots SET created_at=DATE_SUB(UTC_TIMESTAMP(6),INTERVAL 6 SECOND) WHERE tenant_id=? AND driver_id=?","demo-metro-mobility-000000000001",driverId);
                 var gps=call(HttpMethod.POST,"/portal/driver/rides/"+leg+"/location-snapshots",Map.of("latitude",drop?42.01:42.0,"longitude",drop?-71.01:-71.0,"accuracyMeters",5,"capturedAt",java.time.Instant.now().toString()),driverToken,Map.of());
                 assertEquals(200,gps.getStatusCode().value(),gps.toString());
                 var proof=call(HttpMethod.POST,"/portal/driver/rides/"+leg+"/delivery-evidence/milestones",Map.of("milestone",action.toUpperCase().replace('-','_'),"odometerMiles",drop?105:100,"mockedLocation",false),driverToken,Map.of());

@@ -28,7 +28,7 @@
     "ios:device:dev": "./scripts/install-ios-device.sh --dev",
     "ios:device:prod": "./scripts/install-ios-device.sh --prod",
     "test": "jest --watchAll",
-    "test:ci": "jest --runInBand",
+    "test:ci": "jest --runInBand --forceExit",
     "lint": "eslint . --ext .ts,.tsx",
     "typecheck": "tsc --noEmit",
     "doctor": "npx expo-doctor",
