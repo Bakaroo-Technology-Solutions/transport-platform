@@ -80,7 +80,13 @@ it('uses the dark palette when the device is in dark mode', async () => {
 });
 it('keeps theme text, badges, and action labels readable in both palettes', () => {
   expect(LightColors.accent).toBe('#E76D2D');
-  expect(DarkColors.accent).toBe('#FF8A00');
+  expect(LightColors.success).toBe('#116149');
+  expect(LightColors.info).toBe('#004787');
+  expect(DarkColors.accent).toBe('#E97C42');
+  expect(DarkColors.background).toBe('#111a23');
+  expect(DarkColors.surface).toBe('#1b2733');
+  expect(DarkColors.textPrimary).toBe('#edf3f8');
+  expect(DarkColors.textSecondary).toBe('#b1bfcc');
   for (const colors of [LightColors, DarkColors]) {
     for (const background of [colors.background, colors.surface, colors.surfaceMuted]) {
       expect(contrastRatio(colors.textPrimary, background)).toBeGreaterThanOrEqual(4.5);

@@ -18,14 +18,14 @@ export interface OrganizationPortalNavigationItem {
 export const organizationPortalNavigationItems: OrganizationPortalNavigationItem[] =
   [
     {
-      label: "Dashboard",
+      label: "Home",
       description:
         "Organization health, service activity, billing, and alerts.",
       to: "/portal/organization",
       icon: <ApartmentRoundedIcon fontSize="small" />,
     },
     {
-      label: "Organization Profile",
+      label: "Profile",
       description: "Safe updates for the current organization contact profile.",
       to: "/portal/organization/profile",
       icon: <BadgeRoundedIcon fontSize="small" />,
@@ -37,13 +37,13 @@ export const organizationPortalNavigationItems: OrganizationPortalNavigationItem
       icon: <ContactsRoundedIcon fontSize="small" />,
     },
     {
-      label: "Rider Roster",
+      label: "Riders",
       description: "Linked riders and support requirements for your roster.",
       to: "/portal/organization/roster",
       icon: <GroupsRoundedIcon fontSize="small" />,
     },
     {
-      label: "Scheduled Rides",
+      label: "Trips",
       description: "Upcoming organization-scoped ride activity and schedules.",
       to: "/portal/organization/rides",
       icon: <CalendarMonthRoundedIcon fontSize="small" />,
@@ -61,7 +61,7 @@ export const organizationPortalNavigationItems: OrganizationPortalNavigationItem
       icon: <AttachMoneyRoundedIcon fontSize="small" />,
     },
     {
-      label: "Notifications",
+      label: "Alerts",
       description: "Unread operational, billing, and account messages.",
       to: "/portal/organization/notifications",
       icon: <NotificationsRoundedIcon fontSize="small" />,

@@ -74,6 +74,16 @@ export function OrganizationPortalLayout() {
       organizationPortalNavigationItems[0],
     [location.pathname],
   );
+  const mobileNavigationItems = [
+    { path: "/portal/organization", label: "Home" },
+    { path: "/portal/organization/roster", label: "Riders" },
+    { path: "/portal/organization/rides", label: "Trips" },
+    { path: "/portal/organization/billing", label: "Billing" },
+    { path: "/portal/organization/profile", label: "Profile" },
+  ];
+  const mobileCurrentPath = mobileNavigationItems.some((item) => item.path === currentItem.to)
+    ? currentItem.to
+    : false;
 
   useEffect(() => {
     let cancelled = false;
@@ -194,10 +204,7 @@ export function OrganizationPortalLayout() {
     <Box
       sx={{
         minHeight: "100vh",
-        background: (theme) =>
-          theme.palette.mode === "dark"
-            ? `radial-gradient(circle at top left, ${alpha(theme.palette.primary.main, 0.14)}, transparent 28%), radial-gradient(circle at right, ${alpha(theme.palette.secondary.main, 0.12)}, transparent 24%), linear-gradient(180deg, ${theme.palette.background.default} 0%, ${theme.palette.background.paper} 48%, ${theme.palette.background.default} 100%)`
-            : "radial-gradient(circle at top left, rgba(18, 102, 214, 0.10), transparent 28%), radial-gradient(circle at right, rgba(77, 148, 238, 0.10), transparent 24%), linear-gradient(180deg, #f6f8fc 0%, #edf3fb 48%, #f6f8fc 100%)",
+        background: (theme) => `radial-gradient(circle at top left, ${alpha(theme.palette.primary.main, theme.palette.mode === "dark" ? 0.14 : 0.08)}, transparent 28%), radial-gradient(circle at right, ${alpha(theme.palette.secondary.main, theme.palette.mode === "dark" ? 0.12 : 0.06)}, transparent 24%), linear-gradient(180deg, ${theme.palette.background.default} 0%, ${theme.palette.background.paper} 48%, ${theme.palette.background.default} 100%)`,
         pb: { xs: 9, md: 0 },
       }}
     >
@@ -292,15 +299,15 @@ export function OrganizationPortalLayout() {
           zIndex: (theme) => theme.zIndex.appBar,
         }}
       >
-        <BottomNavigation showLabels value={currentItem.to}>
-          {organizationPortalNavigationItems.map((item) => (
+        <BottomNavigation showLabels value={mobileCurrentPath}>
+          {mobileNavigationItems.map((item) => (
             <BottomNavigationAction
-              key={item.to}
+              key={item.path}
               component={RouterLink}
-              to={item.to}
-              value={item.to}
+              to={item.path}
+              value={item.path}
               label={item.label}
-              icon={item.icon}
+              icon={organizationPortalNavigationItems.find((navItem) => navItem.to === item.path)?.icon}
             />
           ))}
         </BottomNavigation>

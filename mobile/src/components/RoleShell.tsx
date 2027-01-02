@@ -16,10 +16,14 @@ export function RoleShell({ role, children }: { role: 'driver' | 'rider' | 'guar
   const home = page === 'index';
   const roleGroup = `(${role})` as '(driver)' | '(rider)' | '(guardian)';
   const detail = segments.length > 2 && segments[2] !== 'index';
-  const titles: Record<string, string> = { rides: detail ? 'Trip details' : role === 'guardian' ? 'Riders’ trips' : 'My trips', routes: detail ? 'Route manifest' : 'My routes', profile: 'Profile', notifications: 'Alerts', compliance: 'Documents & compliance', vehicle: 'My vehicles', riders: 'Linked riders', billing: 'Billing & payments', payments: 'Earnings' };
+  const titles: Record<string, string> = { rides: detail ? 'Trip details' : 'Trips', routes: detail ? 'Route manifest' : 'Routes', profile: 'Profile', notifications: 'Alerts', compliance: 'Documents & compliance', vehicle: 'My vehicles', riders: 'Linked riders', billing: 'Billing & payments', payments: 'Earnings' };
   const back = () => {
-    if (router.canGoBack()) router.back();
-    else router.replace((detail && ['rides', 'routes'].includes(page) ? `/(${role})/${page}` : `/(${role})`) as never);
+    // Keep portal navigation deterministic when a screen is opened from a
+    // notification, dashboard shortcut, or external deep link.
+    const destination = detail && ['rides', 'routes'].includes(page)
+      ? `/(${role})/${page}`
+      : `/(${role})`;
+    router.replace(destination as never);
   };
   if (!session || session.identity.mustChangePassword || mobileRoleGroup(session) !== roleGroup
     || !mobileCanAccessPage(session, roleGroup, page)) return <Redirect href={mobileDefaultRoute(session) as never} />;

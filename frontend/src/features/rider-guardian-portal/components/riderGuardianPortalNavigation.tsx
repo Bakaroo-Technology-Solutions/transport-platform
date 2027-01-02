@@ -16,20 +16,20 @@ export interface RiderGuardianPortalNavigationItem {
 export const riderGuardianPortalNavigationItems: RiderGuardianPortalNavigationItem[] =
   [
     {
-      label: "Dashboard",
+      label: "Home",
       description: "Upcoming rides, recurring schedules, billing, and alerts.",
       to: "/portal/rider",
       icon: <DashboardRoundedIcon fontSize="small" />,
     },
     {
-      label: "My Profile / My Riders",
+      label: "Profile and riders",
       description:
         "Contact details and linked rider visibility for the current scope.",
       to: "/portal/rider/profile",
       icon: <BadgeRoundedIcon fontSize="small" />,
     },
     {
-      label: "Upcoming Rides",
+      label: "Trips",
       description: "Scheduled trips that still need attention.",
       to: "/portal/rider/rides",
       icon: <CalendarMonthRoundedIcon fontSize="small" />,
@@ -47,7 +47,7 @@ export const riderGuardianPortalNavigationItems: RiderGuardianPortalNavigationIt
       icon: <AttachMoneyRoundedIcon fontSize="small" />,
     },
     {
-      label: "Notifications",
+      label: "Alerts",
       description: "Account and ride-related alerts for the portal user.",
       to: "/portal/rider/notifications",
       icon: <NotificationsRoundedIcon fontSize="small" />,

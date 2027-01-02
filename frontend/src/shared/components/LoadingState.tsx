@@ -29,7 +29,7 @@ export function LoadingState({
             display: "grid",
             placeItems: "center",
             borderRadius: "50%",
-            bgcolor: "rgba(18, 102, 214, 0.08)",
+            bgcolor: "action.hover",
           }}
         >
           <CircularProgress color="secondary" size={28} />

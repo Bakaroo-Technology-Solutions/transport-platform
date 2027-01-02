@@ -8,7 +8,7 @@ export default function RiderLayout() {
   const screenOptions = useRoleTabOptions();
   const { hasPermission } = useAuth();
   return (
-    <RoleShell role="rider"><Tabs backBehavior="history"
+    <RoleShell role="rider"><Tabs backBehavior="initialRoute"
       screenOptions={screenOptions}
     >
       <Tabs.Screen
@@ -23,6 +23,7 @@ export default function RiderLayout() {
         name="rides"
         options={{
           href: hasPermission('RIDER_PORTAL_TRIP_VIEW') ? undefined : null,
+          popToTopOnBlur: true, // Reopening Trips should return to its list, not an old tracking detail.
           title: 'Trips',
           tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'car' : 'car-outline'} size={size} color={color} />,
         }}

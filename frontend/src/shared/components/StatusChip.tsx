@@ -160,7 +160,7 @@ export function StatusChip({ value, size = "small", sx }: StatusChipProps) {
       color={color}
       variant="outlined"
       size={size}
-      sx={{ borderWidth: 0, bgcolor: color === "default" ? "action.hover" : `${color}.main`, color: color === "default" ? "text.primary" : "common.white", "& .MuiChip-label": { px: 1.25 }, ...sx }}
+      sx={{ borderWidth: 0, bgcolor: color === "default" ? "action.hover" : `${color}.main`, color: color === "default" ? "text.primary" : `${color}.contrastText`, "& .MuiChip-label": { px: 1.25 }, ...sx }}
     />
   );
 }
